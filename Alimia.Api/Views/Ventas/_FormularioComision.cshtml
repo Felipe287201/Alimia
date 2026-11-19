@@ -1,0 +1,60 @@
+@model FormaVendedorDto
+@* Forma de pago del vendedor: el fijo (por día trabajado o por quincena), el porcentaje con su base y, si se quiere,
+   tramos: desde cierta base en la quincena, otro porcentaje. ventas.js agrega y quita tramos (filasRepetibles). *@
+@{
+    var f = Model.Forma;
+    var tramos = f?.Tramos ?? [];
+}
+<div class="row g-3" data-id="@Model.VendedorId" data-titulo="Forma de pago de @Model.Vendedor">
+  <div class="col-12 col-sm-6">
+    <label class="form-label" for="cmTipoFijo">Fijo *</label>
+    <select id="cmTipoFijo" class="form-select">
+      @foreach (var tipo in Enum.GetValues<TipoFijoComision>())
+      {
+        <option value="@tipo" selected="@(f?.TipoFijo == tipo)">@ReglasComision.Nombre(tipo)</option>
+      }
+    </select>
+    <div class="form-text">Por día: lo gana cada día que vende o tiene planilla. Por quincena: uno solo.</div>
+  </div>
+  <div class="col-12 col-sm-6">
+    <label class="form-label" for="cmValorFijo">Valor del fijo *</label>
+    <input id="cmValorFijo" class="form-control" type="number" min="0" step="any" inputmode="decimal" required
+           value="@FormularioInvarianteFactory.ParaCampo(f?.ValorFijo ?? 0)" data-error="El fijo no puede ser negativo (0 si no tiene).">
+  </div>
+  <div class="col-12 col-sm-6">
+    <label class="form-label" for="cmPorcentaje">Porcentaje *</label>
+    <div class="input-group">
+      <input id="cmPorcentaje" class="form-control" type="number" min="0" max="100" step="any" inputmode="decimal" required
+             value="@FormularioInvarianteFactory.ParaCampo(f?.Porcentaje ?? 0)" data-error="El porcentaje va de 0 a 100.">
+      <span class="input-group-text">%</span>
+    </div>
+    <div class="form-text">Desde $0. Con tramos, vale hasta donde empieza el primero.</div>
+  </div>
+  <div class="col-12 col-sm-6">
+    <label class="form-label" for="cmBase">Sobre *</label>
+    <select id="cmBase" class="form-select">
+      @foreach (var baseComision in Enum.GetValues<BaseComision>())
+      {
+        <option value="@baseComision" selected="@(f?.Base == baseComision)">@ReglasComision.Nombre(baseComision)</option>
+      }
+    </select>
+    <div class="form-text">Todo lo vendido: contado, crédito y planillas. Lo cobrado: contado, planillas y abonos a sus créditos.</div>
+  </div>
+
+  <div class="col-12">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+      <span class="form-label mb-0">Tramos</span>
+      <button type="button" class="btn btn-sm btn-outline-primary" id="agregarTramo"><icono nombre="mas" /> Agregar tramo</button>
+    </div>
+    <div class="d-flex flex-column gap-2" id="filasTramos">
+      @for (var i = 0; i < tramos.Count; i++)
+      {
+        <partial name="_FilaTramo" model="new FilaTramoVista(i, tramos[i])" />
+      }
+    </div>
+    <p class="small text-body-secondary mb-0" id="sinTramos" hidden="@(tramos.Count > 0)">
+      Sin tramos: siempre el porcentaje de arriba. Con tramos, si la quincena llega a un tramo, gana su porcentaje sobre toda la base.
+    </p>
+    <template id="plantillaTramo"><partial name="_FilaTramo" model="new FilaTramoVista(0, null)" /></template>
+  </div>
+</div>

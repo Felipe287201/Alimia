@@ -1,0 +1,153 @@
+@model CierrePlanillaVista
+@* Cierre de la planilla: por cada referencia que llevó, lo que devolvió, cambió y le queda (lo vendido a clientes desde
+   la ruta ya se cobró en sus ventas). Lo demás es lo vendido, a su precio. Luego el dinero: domicilios, descuentos,
+   transferencias a las cuentas y gastos de la ruta; ventas.js suma el total y el efectivo a entregar mientras se escribe. *@
+@{
+    var p = Model.Datos.Planilla;
+    var filas = p.Filas.Where(f => f.Disponible > 0).ToList();
+    Func<decimal, string?> valor = v => v == 0 ? null : FormularioInvarianteFactory.ParaCampo(v);
+}
+<p class="small text-body-secondary mb-3">
+  Devoluciones vuelven a la planta, cambios se pierden y lo que queda pasa a «Ayer» en la próxima planilla.
+  Lo demás es lo vendido, a su precio. «A clientes» ya se cobró en esas ventas.
+</p>
+<div class="table-responsive">
+  <table class="table table-sm align-middle mb-0 tabla-datos tabla-apilable">
+    <thead>
+      <tr>
+        <th>Referencia</th><th class="celda-numero">Llevó</th><th class="celda-numero">A clientes</th>
+        <th>Devoluciones</th><th>Cambios</th><th>Queda</th>
+      </tr>
+    </thead>
+    <tbody>
+      @foreach (var f in filas)
+      {
+        var maximo = FormularioInvarianteFactory.ParaCampo(f.PorCerrar);
+        var limite = $"De {f.Nombre} le quedan {Formatos.Numero(f.PorCerrar)}";
+        <tr class="fila-cierre" data-referencia="@f.ReferenciaId" data-por-cerrar="@maximo"
+            data-precio="@FormularioInvarianteFactory.ParaCampo(f.Precio)">
+          <td><div class="fw-semibold lh-sm">@f.Nombre</div><div class="codigo-producto text-body-secondary">@f.Codigo</div></td>
+          <td data-label="Llevó" class="celda-numero">@Formatos.Numero(f.Disponible)</td>
+          <td data-label="A clientes" class="celda-numero">@Formatos.Numero(f.AClientes)</td>
+          <td data-label="Devoluciones">
+            <input class="form-control form-control-sm" type="number" min="0" max="@maximo" step="any" inputmode="decimal"
+                   data-campo="devoluciones" value="@valor(f.Devoluciones)" aria-label="Devoluciones de @f.Nombre"
+                   data-error="@limite: no puede devolver más.">
+          </td>
+          <td data-label="Cambios">
+            <input class="form-control form-control-sm" type="number" min="0" max="@maximo" step="any" inputmode="decimal"
+                   data-campo="cambios" value="@valor(f.Cambios)" aria-label="Cambios de @f.Nombre"
+                   data-error="@limite: no puede cambiar más.">
+          </td>
+          <td data-label="Queda">
+            <input class="form-control form-control-sm" type="number" min="0" max="@maximo" step="any" inputmode="decimal"
+                   data-campo="queda" value="@valor(f.Queda)" aria-label="Lo que queda de @f.Nombre"
+                   data-error="@limite: no le puede quedar más.">
+          </td>
+        </tr>
+      }
+      @if (filas.Count == 0)
+      {
+        <tr class="tabla-vacia"><td colspan="6" class="text-center text-body-secondary py-4">No llevó nada: al cerrar, lo vendido queda en cero.</td></tr>
+      }
+    </tbody>
+  </table>
+</div>
+
+<h3 class="h6 fw-semibold mt-4 mb-2">Domicilios y descuentos</h3>
+<div class="row g-2">
+  <div class="col-6 col-md-3">
+    <label class="form-label small mb-1" for="cierreDomicilios">Domicilios</label>
+    <input id="cierreDomicilios" class="form-control form-control-sm" type="number" min="0" step="1" inputmode="numeric"
+           value="@(p.Domicilios == 0 ? null : p.Domicilios)" data-error="Los domicilios son un número entero desde cero.">
+  </div>
+  <div class="col-6 col-md-3">
+    <label class="form-label small mb-1" for="cierreValorDomicilio">Valor de cada uno</label>
+    <input id="cierreValorDomicilio" class="form-control form-control-sm" type="number" min="0" step="any" inputmode="decimal"
+           value="@valor(Model.Datos.ValorDomicilio)" data-error="El valor del domicilio no puede ser negativo.">
+  </div>
+  <div class="col-6 col-md-3">
+    <label class="form-label small mb-1" for="cierreDescuentos">Descuentos</label>
+    <input id="cierreDescuentos" class="form-control form-control-sm" type="number" min="0" step="any" inputmode="decimal"
+           value="@valor(p.Descuentos)" data-error="Los descuentos no pueden ser negativos.">
+  </div>
+  <div class="col-6 col-md-3">
+    <label class="form-label small mb-1" for="cierreMotivoDescuentos">Motivo de los descuentos</label>
+    <input id="cierreMotivoDescuentos" class="form-control form-control-sm" maxlength="150" value="@p.MotivoDescuentos">
+  </div>
+</div>
+
+@if (Model.Cuentas.Count > 0)
+{
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-4 mb-2">
+    <h3 class="h6 fw-semibold mb-0">Transferencias</h3>
+    <button type="button" class="btn btn-sm btn-outline-primary" id="agregarTransferencia"><icono nombre="mas" /> Agregar transferencia</button>
+  </div>
+  <div class="d-flex flex-column gap-2" id="filasTransferencias"></div>
+  <p class="small text-body-secondary mb-0" id="sinTransferencias">Lo que le pagaron por transferencia: cada una entra a su cuenta.</p>
+  <template id="plantillaTransferencia">
+    <div class="row g-2 align-items-end fila-transferencia">
+      <div class="col-12 col-sm-6">
+        <label class="form-label small mb-1" for="transferencia0-cuenta">Cuenta *</label>
+        <select id="transferencia0-cuenta" class="form-select form-select-sm" data-campo="cuenta" required data-error="Elige a qué cuenta llegó la transferencia.">
+          <option value="">Elige…</option>
+          @foreach (var c in Model.Cuentas)
+          {
+            <option value="@c.Id">@c.Nombre</option>
+          }
+        </select>
+      </div>
+      <div class="col-10 col-sm-5">
+        <label class="form-label small mb-1" for="transferencia0-valor">Valor *</label>
+        <input id="transferencia0-valor" class="form-control form-control-sm" type="number" min="1" step="any" inputmode="decimal"
+               data-campo="valor" required data-error="Escribe el valor de la transferencia (mayor que cero).">
+      </div>
+      <div class="col-2 col-sm-1 text-end">
+        <button type="button" class="btn btn-sm btn-outline-secondary quitar-fila" title="Quitar transferencia" aria-label="Quitar transferencia"><icono nombre="papelera" /></button>
+      </div>
+    </div>
+  </template>
+}
+
+@if (Model.CategoriasGasto.Count > 0)
+{
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-4 mb-2">
+    <h3 class="h6 fw-semibold mb-0">Gastos de la ruta</h3>
+    <button type="button" class="btn btn-sm btn-outline-primary" id="agregarGasto"><icono nombre="mas" /> Agregar gasto</button>
+  </div>
+  <div class="d-flex flex-column gap-2" id="filasGastos"></div>
+  <p class="small text-body-secondary mb-0" id="sinGastos">Lo que pagó en la ruta (combustible, peajes…): sale de su caja.</p>
+  <template id="plantillaGasto">
+    <div class="row g-2 align-items-end fila-gasto">
+      <div class="col-12 col-sm-4">
+        <label class="form-label small mb-1" for="gasto0-categoria">En qué *</label>
+        <select id="gasto0-categoria" class="form-select form-select-sm" data-campo="categoria" required data-error="Elige en qué fue el gasto.">
+          <option value="">Elige…</option>
+          @foreach (var c in Model.CategoriasGasto)
+          {
+            <option value="@c.Id">@c.Nombre</option>
+          }
+        </select>
+      </div>
+      <div class="col-12 col-sm-3">
+        <label class="form-label small mb-1" for="gasto0-valor">Valor *</label>
+        <input id="gasto0-valor" class="form-control form-control-sm" type="number" min="1" step="any" inputmode="decimal"
+               data-campo="valor" required data-error="Escribe el valor del gasto (mayor que cero).">
+      </div>
+      <div class="col-10 col-sm-4">
+        <label class="form-label small mb-1" for="gasto0-detalle">Detalle</label>
+        <input id="gasto0-detalle" class="form-control form-control-sm" maxlength="250" data-campo="detalle">
+      </div>
+      <div class="col-2 col-sm-1 text-end">
+        <button type="button" class="btn btn-sm btn-outline-secondary quitar-fila" title="Quitar gasto" aria-label="Quitar gasto"><icono nombre="papelera" /></button>
+      </div>
+    </div>
+  </template>
+}
+
+<dl class="row small border-top pt-3 mt-4 mb-0">
+  <dt class="col-7 col-sm-9 fw-normal">Total de la planilla (vendido + domicilios − descuentos)</dt>
+  <dd class="col-5 col-sm-3 text-end fw-semibold mb-1" id="totalCierre">@Formatos.Pesos(0)</dd>
+  <dt class="col-7 col-sm-9 fw-normal">Efectivo a entregar (total − transferencias − gastos)</dt>
+  <dd class="col-5 col-sm-3 text-end fw-semibold fs-6 mb-0" id="efectivoCierre">@Formatos.Pesos(0)</dd>
+</dl>

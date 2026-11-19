@@ -1,0 +1,5 @@
+@model AlertasInventarioDto
+@* Tres tarjetas: Agotado, Por agotarse y Por vencer, con sus primeros insumos y el botón «Pedir». *@
+<partial name="_TarjetaAlerta" model='new TarjetaAlertaVista(ReglasInventario.Agotado, Model.Agotados)' />
+<partial name="_TarjetaAlerta" model='new TarjetaAlertaVista(ReglasInventario.PorAgotarse, Model.PorAgotarse)' />
+<partial name="_TarjetaAlerta" model='new TarjetaAlertaVista(ReglasInventario.PorVencer, Model.PorVencer)' />

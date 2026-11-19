@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200">
+  <!-- Salón visto desde arriba: piso de madera, cuatro mesas redondas con sillas y platos, plantas en las esquinas. -->
+  <defs>
+    <pattern id="madera" width="48" height="16" patternUnits="userSpaceOnUse">
+      <rect width="48" height="16" fill="#f1e4d0"/><rect y="15" width="48" height="1" fill="#e2cfb3"/><rect x="30" width="1" height="16" fill="#e2cfb3"/>
+    </pattern>
+    <g id="mesa">
+      <rect x="-6" y="-34" width="12" height="9" rx="3" fill="#8b5e34"/>
+      <rect x="-6" y="25" width="12" height="9" rx="3" fill="#8b5e34"/>
+      <rect x="-34" y="-6" width="9" height="12" rx="3" fill="#8b5e34"/>
+      <rect x="25" y="-6" width="9" height="12" rx="3" fill="#8b5e34"/>
+      <circle r="22" fill="#c99560"/><circle r="18" fill="#d8aa74"/>
+      <circle cx="-8" cy="-6" r="5" fill="#fbf8f2" stroke="#e5ddcf"/><circle cx="8" cy="7" r="5" fill="#fbf8f2" stroke="#e5ddcf"/>
+      <circle cx="8" cy="7" r="2.5" fill="#f2c14e"/>
+    </g>
+    <g id="planta"><circle r="13" fill="#5b8c4a"/><circle cx="-5" cy="-4" r="7" fill="#78a85f"/><circle cx="5" cy="4" r="6" fill="#4a7a3c"/></g>
+  </defs>
+  <rect width="320" height="200" fill="url(#madera)"/>
+  <use href="#mesa" x="62" y="58"/><use href="#mesa" x="258" y="58"/>
+  <use href="#mesa" x="62" y="148"/><use href="#mesa" x="258" y="148"/>
+  <use href="#planta" x="160" y="16"/><use href="#planta" x="160" y="186"/>
+</svg>

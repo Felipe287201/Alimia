@@ -1,0 +1,12 @@
+@* Común a todas las páginas: metadatos, ícono de la pestaña, Bootstrap y estilos de la marca. *@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<link rel="alternate icon" href="/favicon.ico" sizes="32x32">
+<title>@ViewData["Title"] · Alimia</title>
+<link rel="stylesheet" href="/lib/bootstrap/dist/css/bootstrap.min.css" asp-append-version="true">
+<link rel="stylesheet" href="/css/app.css" asp-append-version="true">
+@* comun.js va sin defer: aplica el tema guardado antes de pintar la página. *@
+<script src="/js/comun.js" asp-append-version="true"></script>
+<script src="/lib/bootstrap/dist/js/bootstrap.bundle.min.js" asp-append-version="true" defer></script>
+<script src="/js/ayuda.js" asp-append-version="true" defer></script>

@@ -1,0 +1,203 @@
+using System.ComponentModel.DataAnnotations;
+
+namespace Alimia.Api.Models.Dtos;
+
+/// <summary>
+/// Lo que se puede vender a un cliente: cada referencia activa con su precio (según su lista) y lo que hay, y los insumos
+/// que tienen precio de venta (solo desde la planta; vacío en la ruta y en los cargues).
+/// </summary>
+public record PreciosVentaDto(int? ClienteId, string ListaPrecio, IReadOnlyList<PrecioVentaDto> Referencias,
+    IReadOnlyList<InsumoVentaDto> Insumos);
+
+/// <summary>Un insumo que se vende: a su precio de venta (las listas no le aplican), por unidad de medida.</summary>
+public record InsumoVentaDto(int ProductoId, string Codigo, string Nombre, string Unidad, decimal Precio, decimal Existencias);
+
+public record PrecioVentaDto(int ReferenciaId, string Codigo, string Nombre, decimal Precio, decimal Existencias);
+
+/// <summary>Cliente para elegir al vender.</summary>
+public record ClienteVentaDto(int Id, string Nombre);
+
+public class RegistrarVentaDto
+{
+    /// <summary>Vacío: venta sin cliente, a precio base (no se puede a crédito).</summary>
+    public int? ClienteId { get; set; }
+
+    [EnumDataType(typeof(FormaPago), ErrorMessage = "Elige cómo pagó.")]
+    public FormaPago FormaPago { get; set; }
+
+    /// <summary>Transferencia o tarjeta: a qué cuenta llegó la plata (vacío si no hay cuentas creadas).</summary>
+    public int? CuentaId { get; set; }
+
+    [StringLength(250, ErrorMessage = "La observación admite hasta 250 caracteres.")]
+    public string? Observacion { get; set; }
+
+    /// <summary>Sale de lo que lleva el vendedor en su planilla de hoy (abierta), no de la planta.</summary>
+    public bool DesdeRuta { get; set; }
+
+    /// <summary>Referencias vendidas (puede ir vacía si se venden insumos).</summary>
+    public List<LineaVentaDto> Lineas { get; set; } = [];
+
+    /// <summary>Insumos vendidos (solo desde la planta).</summary>
+    public List<LineaInsumoVentaDto> Insumos { get; set; } = [];
+}
+
+public class LineaInsumoVentaDto
+{
+    [Range(1, int.MaxValue, ErrorMessage = "Elige el insumo.")]
+    public int ProductoId { get; set; }
+
+    [Range(typeof(decimal), "0.01", "9999999", ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true,
+        ErrorMessage = "La cantidad debe ser mayor que cero.")]
+    public decimal Cantidad { get; set; }
+}
+
+public class LineaVentaDto
+{
+    [Range(1, int.MaxValue, ErrorMessage = "Elige la referencia.")]
+    public int ReferenciaId { get; set; }
+
+    // Límites con formato invariante: en es-CO el separador decimal es la coma.
+    [Range(typeof(decimal), "0.01", "9999999", ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true,
+        ErrorMessage = "La cantidad debe ser mayor que cero.")]
+    public decimal Cantidad { get; set; }
+}
+
+public record VentaRegistradaDto(int Id, string Cliente, decimal Total, FormaPago FormaPago);
+
+/// <summary>Venta en la lista del día.</summary>
+public record VentaDto(int Id, DateTime FechaVenta, string Cliente, string Vendedor, FormaPago FormaPago, decimal Total, bool Anulada);
+
+/// <summary>
+/// Una venta con lo que se vendió y, si se anuló, quién, cuándo y por qué. RutaDel: si salió de una planilla de ruta,
+/// su día. CambioDeVentaId y SaldoCambio: si es la venta nueva de un cambio, de qué tiquete y cuánto se descontó.
+/// </summary>
+public record VentaDetalleDto(
+    int Id, DateTime FechaVenta, string Cliente, string Vendedor, FormaPago FormaPago, decimal Total,
+    string? Observacion, IReadOnlyList<LineaVentaDetalleDto> Lineas,
+    bool Anulada, DateTime? FechaAnulacion, string? AnuladaPor, string? MotivoAnulacion, DateOnly? RutaDel,
+    int? CambioDeVentaId, decimal SaldoCambio)
+{
+    /// <summary>Lo que pagó el cliente: el total menos lo devuelto en el cambio (negativo: se le devolvió plata).</summary>
+    public decimal APagar => Total - SaldoCambio;
+}
+
+/// <summary>Cantidad: lo vigente (sin lo devuelto). Devuelta: lo que el cliente devolvió de esa línea.</summary>
+public record LineaVentaDetalleDto(string Codigo, string Nombre, decimal Cantidad, decimal PrecioUnitario, decimal Devuelta = 0)
+{
+    public decimal Valor => Cantidad * PrecioUnitario;
+}
+
+/// <summary>Prendas que el cliente devuelve de un tiquete. Las demás líneas de la venta no cambian.</summary>
+public class DevolverVentaDto
+{
+    [Range(1, int.MaxValue, ErrorMessage = "Busca el tiquete de la venta.")]
+    public int VentaId { get; set; }
+
+    [MinLength(1, ErrorMessage = "Escribe cuántas devuelve de al menos una prenda.")]
+    public List<LineaInsumoVentaDto> Lineas { get; set; } = [];
+}
+
+/// <summary>Un tiquete para devolver: cada prenda con lo vendido, lo ya devuelto y su precio.</summary>
+public record VentaParaDevolverDto(int Id, DateTime FechaVenta, FormaPago FormaPago, IReadOnlyList<LineaParaDevolverDto> Lineas);
+
+public record LineaParaDevolverDto(int ProductoId, string Codigo, string Nombre, decimal Vendidas, decimal Devueltas, decimal PrecioUnitario)
+{
+    public decimal Quedan => Vendidas - Devueltas;
+}
+
+/// <summary>Lo que se le devolvió al cliente y por dónde (como pagó).</summary>
+public record DevolucionRegistradaDto(decimal Valor, FormaPago FormaPago);
+
+public class AnularVentaDto
+{
+    [Required(ErrorMessage = "Escribe por qué se anula."), StringLength(250, ErrorMessage = "El motivo admite hasta 250 caracteres.")]
+    public string Motivo { get; set; } = string.Empty;
+}
+
+/// <summary>Las ventas de un día (una página) y lo vendido ese día, sin las anuladas.</summary>
+public record VentasDiaDto(DateOnly Fecha, PaginaResultado<VentaDto> Ventas, decimal Total);
+
+/// <summary>
+/// Quincena (del 1 al 15 o del 16 al fin de mes): lo vendido y la comisión de cada vendedor. Terminada: ya llegó su
+/// último día y se puede pagar.
+/// </summary>
+public record QuincenaDto(DateOnly Desde, DateOnly Hasta, bool Terminada, IReadOnlyList<ComisionQuincenaDto> Vendedores)
+{
+    public decimal Vendido => Vendedores.Sum(v => v.Vendido);
+    public decimal APagar => Vendedores.Sum(v => Math.Max(0, v.Total));
+}
+
+/// <summary>
+/// Cómo se le paga a un vendedor: fijo (por día o por quincena) y porcentaje (sobre lo vendido o lo cobrado). El
+/// porcentaje vale desde $0; los tramos dan otro porcentaje desde cierta base de la quincena.
+/// </summary>
+public record FormaComisionDto(TipoFijoComision TipoFijo, decimal ValorFijo, decimal Porcentaje, BaseComision Base,
+    IReadOnlyList<TramoComisionDto> Tramos);
+
+/// <summary>Desde esa base en la quincena, ese porcentaje (sobre toda la base).</summary>
+public class TramoComisionDto
+{
+    [Range(typeof(decimal), "1", "999999999999", ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true,
+        ErrorMessage = "Cada tramo empieza desde un valor mayor que cero.")]
+    public decimal Desde { get; set; }
+
+    [Range(typeof(decimal), "0", "100", ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true,
+        ErrorMessage = "El porcentaje de cada tramo va de 0 a 100.")]
+    public decimal Porcentaje { get; set; }
+}
+
+/// <summary>
+/// Un vendedor en la quincena: lo vendido (ventas de contado, a crédito y planillas cerradas, sin anuladas), los días
+/// que vendió, la base del porcentaje, el porcentaje que le toca (según el tramo) y su comisión: fijo + porcentaje −
+/// vales. Pagada: los valores son los guardados.
+/// </summary>
+public record ComisionQuincenaDto(
+    int VendedorId, string Vendedor, int Ventas, decimal Contado, decimal Credito, decimal Planillas, int Dias,
+    FormaComisionDto? Forma, decimal Base, decimal Porcentaje, decimal Fijo, decimal ValorPorcentaje, decimal Vales,
+    DateTime? Pagada)
+{
+    public decimal Vendido => Contado + Credito + Planillas;
+    /// <summary>Lo que se le paga; negativo: los vales pasaron de lo que ganó.</summary>
+    public decimal Total => Fijo + ValorPorcentaje - Vales;
+}
+
+public class ComisionGuardarDto
+{
+    [EnumDataType(typeof(TipoFijoComision), ErrorMessage = "Elige si el fijo es por día o por quincena.")]
+    public TipoFijoComision TipoFijo { get; set; }
+
+    [Range(typeof(decimal), "0", "999999999999", ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true,
+        ErrorMessage = "El fijo no puede ser negativo.")]
+    public decimal ValorFijo { get; set; }
+
+    [Range(typeof(decimal), "0", "100", ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true,
+        ErrorMessage = "El porcentaje va de 0 a 100.")]
+    public decimal Porcentaje { get; set; }
+
+    [EnumDataType(typeof(BaseComision), ErrorMessage = "Elige sobre qué se saca el porcentaje.")]
+    public BaseComision BasePorcentaje { get; set; }
+
+    /// <summary>Otros porcentajes desde cierta base de la quincena (vacío: siempre el porcentaje de arriba).</summary>
+    public List<TramoComisionDto> Tramos { get; set; } = [];
+}
+
+public class PagarComisionDto
+{
+    [Range(1, int.MaxValue, ErrorMessage = "Elige el vendedor.")]
+    public int VendedorId { get; set; }
+
+    [Range(2000, 9999, ErrorMessage = "Elige el año.")]
+    public int Anio { get; set; }
+
+    [Range(1, 12, ErrorMessage = "Elige el mes.")]
+    public int Mes { get; set; }
+
+    [Range(1, 2, ErrorMessage = "Elige la quincena.")]
+    public int Numero { get; set; }
+
+    /// <summary>De dónde sale la plata (no hace falta si no hay qué pagar).</summary>
+    public int? CajaId { get; set; }
+}
+
+/// <summary>Un vendedor y su forma de pago (vacía si aún no se le ha puesto).</summary>
+public record FormaVendedorDto(int VendedorId, string Vendedor, FormaComisionDto? Forma);

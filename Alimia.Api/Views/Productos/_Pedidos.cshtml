@@ -1,0 +1,31 @@
+@model PaginaResultado<PedidoDto>
+@* Pedidos por confirmar, de 2 en 2 para que la tarjeta mantenga siempre el mismo alto. *@
+<div class="d-flex align-items-center gap-2 mb-1">
+  <span class="punto bg-secondary flex-shrink-0"></span>
+  <h2 class="h6 fw-semibold card-title mb-0">Pedidos por confirmar <span class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis ms-1">@Model.TotalRegistros</span></h2>
+</div>
+<div class="list-group list-group-flush lista-pedidos" id="listaPedidos" aria-live="polite">
+  @foreach (var p in Model.Elementos)
+  {
+    var cantidad = Presentaciones.Cantidad(p);
+    var texto = $"{cantidad} de {p.Producto}";
+    <div class="list-group-item d-flex flex-wrap align-items-center gap-2 px-0 py-1">
+      <div class="min-w-0 flex-grow-1">
+        <div class="text-truncate">@p.Producto</div>
+        <small class="text-body-secondary">Esperando @cantidad · @p.Proveedor</small>
+      </div>
+      <button class="btn btn-sm btn-outline-primary py-0 boton-confirmar" type="button" data-id="@p.Id" data-texto="@texto">Confirmar llegada</button>
+    </div>
+  }
+  @if (Model.TotalRegistros == 0)
+  {
+    <div class="small text-body-secondary py-2">No hay pedidos pendientes.</div>
+  }
+</div>
+<div class="d-flex align-items-center justify-content-between gap-2 border-top pt-2 mt-auto small text-body-secondary" hidden="@(Model.TotalPaginas <= 1)">
+  <span>@Model.Pagina / @Math.Max(1, Model.TotalPaginas)</span>
+  <div class="btn-group">
+    <button class="btn btn-sm btn-outline-secondary" type="button" data-pagina="@(Model.Pagina - 1)" disabled="@(Model.Pagina <= 1)" aria-label="Pedidos anteriores"><icono nombre="anterior" /></button>
+    <button class="btn btn-sm btn-outline-secondary" type="button" data-pagina="@(Model.Pagina + 1)" disabled="@(Model.Pagina >= Model.TotalPaginas)" aria-label="Pedidos siguientes"><icono nombre="siguiente" /></button>
+  </div>
+</div>

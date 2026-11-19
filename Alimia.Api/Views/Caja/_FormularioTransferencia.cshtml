@@ -1,0 +1,35 @@
+@model FormularioTransferenciaVista
+@* Campos de la transferencia: sale de una caja que ve y va a cualquier caja activa. *@
+<div class="row g-3">
+  <div class="col-12 col-sm-6">
+    <label class="form-label" for="trOrigen">Sale de *</label>
+    <select id="trOrigen" class="form-select" required data-error="Elige de qué caja sale.">
+      @if (Model.Origenes.Count == 0)
+      {
+        <option value="">No tienes cajas a tu cargo</option>
+      }
+      @foreach (var c in Model.Origenes)
+      {
+        <option value="@c.Id" selected="@(c.Id == Model.CajaId)">@c.Nombre · @Formatos.Pesos(c.Saldo)</option>
+      }
+    </select>
+  </div>
+  <div class="col-12 col-sm-6">
+    <label class="form-label" for="trDestino">Va a *</label>
+    <select id="trDestino" class="form-select" required data-error="Elige a qué caja va.">
+      <option value="">Elige…</option>
+      @foreach (var c in Model.Destinos)
+      {
+        <option value="@c.Id">@c.Nombre</option>
+      }
+    </select>
+  </div>
+  <div class="col-12 col-sm-6">
+    <label class="form-label" for="trValor">Valor *</label>
+    <input id="trValor" class="form-control" type="number" min="1" step="any" inputmode="decimal" required data-error="El valor debe ser mayor que cero.">
+  </div>
+  <div class="col-12">
+    <label class="form-label" for="trDetalle">Detalle</label>
+    <input id="trDetalle" class="form-control" maxlength="250" placeholder="Ej.: entrega del efectivo del día">
+  </div>
+</div>

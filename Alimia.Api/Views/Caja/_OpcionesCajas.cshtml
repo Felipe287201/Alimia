@@ -1,0 +1,10 @@
+@model IReadOnlyList<CajaDto>
+@* Opciones del filtro de movimientos: todas las cajas que ve o una sola. *@
+<option value="">@(Model.Count == 1 ? Model[0].Nombre : "Todas las cajas")</option>
+@if (Model.Count > 1)
+{
+  @foreach (var c in Model)
+  {
+    <option value="@c.Id">@c.Nombre</option>
+  }
+}

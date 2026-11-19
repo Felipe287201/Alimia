@@ -1,0 +1,64 @@
+@model FormularioMovimientoVista
+@* Campos de un ingreso o egreso. Las categorías de ingreso y las de costo o gasto van en listas aparte: caja.js
+   muestra la que corresponde a «Entra» o «Sale». *@
+@{
+    var hoy = FormularioInvarianteFactory.ParaCampo(DateOnly.FromDateTime(DateTime.Today));
+    var egresos = Model.Categorias.Where(c => c.Clasificacion != ClasificacionCaja.Ingreso).ToList();
+    var ingresos = Model.Categorias.Where(c => c.Clasificacion == ClasificacionCaja.Ingreso).ToList();
+}
+<div class="row g-3">
+  <div class="col-12">
+    <label class="form-label" for="movCaja">Caja *</label>
+    <select id="movCaja" class="form-select" required data-error="Elige la caja.">
+      @if (Model.Cajas.Count == 0)
+      {
+        <option value="">No tienes cajas a tu cargo</option>
+      }
+      @foreach (var c in Model.Cajas)
+      {
+        <option value="@c.Id" selected="@(c.Id == Model.CajaId)">@c.Nombre · @Formatos.Pesos(c.Saldo)</option>
+      }
+    </select>
+  </div>
+  <div class="col-12">
+    <span class="form-label d-block">¿Entra o sale plata? *</span>
+    <div class="btn-group w-100" role="group" aria-label="Entra o sale plata">
+      <input type="radio" class="btn-check" name="movTipo" id="movEgreso" value="@TipoMovimientoCaja.Egreso" checked>
+      <label class="btn btn-outline-primary" for="movEgreso">Sale (costo o gasto)</label>
+      <input type="radio" class="btn-check" name="movTipo" id="movIngreso" value="@TipoMovimientoCaja.Ingreso">
+      <label class="btn btn-outline-primary" for="movIngreso">Entra</label>
+    </div>
+  </div>
+  <div class="col-12" data-categorias="@TipoMovimientoCaja.Egreso">
+    <label class="form-label" for="movCategoriaEgreso">Categoría *</label>
+    <select id="movCategoriaEgreso" class="form-select" required data-error="Elige la categoría del gasto.">
+      <option value="">@(egresos.Count == 0 ? "No hay categorías de costo o gasto: pídele al administrador que las cree" : "Elige…")</option>
+      @foreach (var c in egresos)
+      {
+        <option value="@c.Id">@c.Nombre · @ReglasCaja.Nombre(c.Clasificacion)</option>
+      }
+    </select>
+  </div>
+  <div class="col-12" data-categorias="@TipoMovimientoCaja.Ingreso" hidden>
+    <label class="form-label" for="movCategoriaIngreso">Categoría *</label>
+    <select id="movCategoriaIngreso" class="form-select" required data-error="Elige de dónde entra la plata.">
+      <option value="">@(ingresos.Count == 0 ? "No hay categorías de ingreso: pídele al administrador que las cree" : "Elige…")</option>
+      @foreach (var c in ingresos)
+      {
+        <option value="@c.Id">@c.Nombre</option>
+      }
+    </select>
+  </div>
+  <div class="col-12 col-sm-6">
+    <label class="form-label" for="movValor">Valor *</label>
+    <input id="movValor" class="form-control" type="number" min="1" step="any" inputmode="decimal" required data-error="El valor debe ser mayor que cero.">
+  </div>
+  <div class="col-12 col-sm-6">
+    <label class="form-label" for="movFecha">Fecha *</label>
+    <input id="movFecha" class="form-control" type="date" max="@hoy" value="@hoy" required data-error="La fecha no puede ser posterior a hoy.">
+  </div>
+  <div class="col-12">
+    <label class="form-label" for="movDetalle">Detalle</label>
+    <input id="movDetalle" class="form-control" maxlength="250" placeholder="Ej.: factura 123, a quién se le pagó…">
+  </div>
+</div>

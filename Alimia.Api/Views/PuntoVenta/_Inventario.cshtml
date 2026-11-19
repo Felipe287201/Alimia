@@ -1,0 +1,64 @@
+@model InventarioPrendasDto
+@* La hoja de cálculo de la tienda: cada encabezado ordena (otro toque invierte), las marcadas se etiquetan y ✏️ edita.
+   Los totales son de lo que se ve con el filtro. *@
+@{
+    var filtro = Model.Filtro;
+}
+<div class="table-responsive">
+  <table class="table table-hover table-sm align-middle mb-0 tabla-datos tabla-apilable tabla-inventario-pos">
+    <thead>
+      <tr>
+        <th><input class="form-check-input" type="checkbox" id="marcarTodas" aria-label="Marcar todas"></th>
+        <th>Código</th>
+        @foreach (var (texto, orden, numero) in PuntoVentaVista.Columnas)
+        {
+          var activa = filtro.Orden == orden;
+          <th class="@(numero ? "celda-numero" : "")" aria-sort="@(activa ? (filtro.Descendente ? "descending" : "ascending") : null)">
+            <button class="btn btn-link btn-sm p-0 text-reset fw-semibold text-decoration-none text-nowrap" type="button" data-orden="@orden"
+                    data-descendente="@((activa && !filtro.Descendente).ToString().ToLowerInvariant())">@texto@(activa ? (filtro.Descendente ? " ▼" : " ▲") : "")</button>
+          </th>
+        }
+        <th><span class="visually-hidden">Editar</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      @foreach (var f in Model.Filas)
+      {
+        <tr>
+          <td data-label="Marcar"><input class="form-check-input marcar-prenda" type="checkbox" value="@f.Id" aria-label="Marcar @f.Nombre"></td>
+          <td data-label="Código" class="codigo-producto text-body-secondary text-nowrap">@f.Codigo</td>
+          <td class="fw-semibold">@f.Nombre</td>
+          <td data-label="Categoría">@f.Categoria</td>
+          <td data-label="Costo" class="celda-numero">@(f.Costo > 0 ? Formatos.Pesos(f.Costo) : "—")</td>
+          <td data-label="Precio" class="celda-numero">@(f.Precio is { } precio ? Formatos.Pesos(precio) : "—")</td>
+          <td data-label="Hay" class="celda-numero fw-semibold @(f.Agotada ? "texto-estado estado-agotado" : "")" title="@(f.Agotada ? "Agotada" : null)">@Formatos.Numero(f.Hay)</td>
+          <td data-label="Vendidas (mes)" class="celda-numero">@Formatos.Numero(f.VendidasMes)</td>
+          <td data-label="Valor en tienda" class="celda-numero">@Formatos.Pesos(f.Valor)</td>
+          <td class="text-end celda-acciones">
+            <button class="btn btn-sm btn-outline-secondary editar-prenda" type="button" title="Editar" aria-label="Editar @f.Nombre"
+                    data-id="@f.Id" data-nombre="@f.Nombre" data-categoria="@f.Categoria"
+                    data-precio="@f.Precio?.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                    data-costo="@f.Costo.ToString(System.Globalization.CultureInfo.InvariantCulture)"><icono nombre="lapiz" /><span class="solo-apilada ms-1">Editar</span></button>
+          </td>
+        </tr>
+      }
+      @if (Model.Filas.Count == 0)
+      {
+        <tr class="tabla-vacia"><td colspan="10" class="text-center text-body-secondary py-4">No hay prendas que coincidan. Créalas en Entrada › Prenda nueva.</td></tr>
+      }
+    </tbody>
+    @if (Model.Filas.Count > 0)
+    {
+      <tfoot>
+        <tr class="fw-bold">
+          <td colspan="6" class="text-end">TOTAL · @Formatos.Plural(Model.Filas.Count, "prenda")</td>
+          <td data-label="Hay" class="celda-numero">@Formatos.Numero(Model.TotalHay)</td>
+          <td data-label="Vendidas (mes)" class="celda-numero">@Formatos.Numero(Model.TotalVendidas)</td>
+          <td data-label="Valor en tienda" class="celda-numero">@Formatos.Pesos(Model.TotalValor)</td>
+          <td></td>
+        </tr>
+      </tfoot>
+    }
+  </table>
+</div>
+<p class="small text-body-secondary mt-2 mb-0">A costo hay @Formatos.Pesos(Model.TotalCosto) en mercancía. En rojo, las agotadas.</p>

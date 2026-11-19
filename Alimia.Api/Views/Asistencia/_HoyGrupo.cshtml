@@ -1,0 +1,46 @@
+@model SedePlano
+@* Una sede en la lista de hoy: fila de título, la página de sus registros y su paginador (va dentro de su <tbody>). *@
+<tr><th colspan="@HoyAsistenciaVista.ColumnasLista" class="bg-body-tertiary">@Model.Nombre
+  <span class="fw-normal small text-body-secondary">· @Formatos.Plural(Model.Activos, "activo") de @Model.Personas</span></th></tr>
+@foreach (var r in Model.Registros.Elementos)
+{
+  <tr>
+    <td data-label="Persona" class="fw-semibold">@r.Nombre</td>
+    <td data-label="Cargo">@r.Cargo</td>
+    <td data-label="Área">@HoyAsistenciaVista.AreaDe(r)</td>
+    <td data-label="Entrada">@Formatos.Hora(r.FechaEntrada)</td>
+    <td data-label="Salida">@Formatos.Hora(r.FechaSalida)</td>
+    <td data-label="Medio">@r.MedioEntrada</td>
+    <td data-label="Estado">
+      @if (r.EnTurno)
+      {
+        <span class="badge text-bg-success">En turno</span>
+      }
+      else if (r.FechaSalida is null)
+      {
+        <span class="badge text-bg-warning">Sin salida</span>
+      }
+      else
+      {
+        <span class="badge text-bg-secondary">Salió</span>
+      }
+    </td>
+    <td class="celda-acciones text-end">
+      @if (r.TieneFoto)
+      {
+        <button class="btn btn-sm btn-outline-secondary" type="button" data-foto="@r.Id" data-nombre="@r.Nombre" aria-label="Ver foto de @r.Nombre" title="Ver foto"><icono nombre="camara" /></button>
+      }
+    </td>
+  </tr>
+}
+@if (Model.Registros.TotalPaginas > 1)
+{
+  <tr>
+    <td colspan="@HoyAsistenciaVista.ColumnasLista">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 small text-body-secondary">
+        <span>Mostrando @Model.Registros.Desde–@Model.Registros.Hasta de @Model.Registros.TotalRegistros</span>
+        <nav aria-label="Páginas de @Model.Nombre"><ul class="pagination pagination-sm mb-0"><partial name="_Paginacion" model="new Paginacion(Model.Registros.Pagina, Model.Registros.TotalPaginas)" /></ul></nav>
+      </div>
+    </td>
+  </tr>
+}

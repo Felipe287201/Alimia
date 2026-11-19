@@ -1,0 +1,103 @@
+@{
+    Layout = "_LayoutAcceso";
+    ViewData["Title"] = "Ingresar";
+}
+@section Scripts {
+  <script src="/js/paginas/login.js" asp-append-version="true" defer></script>
+}
+<ol class="pasos-ingreso" id="pasosIngreso" aria-label="Pasos para ingresar">
+  <li class="activo"><span>1</span> Contraseña</li>
+  <li><span>2</span> Verificación</li>
+</ol>
+@* Paso 1: cédula y contraseña *@
+<form id="pasoClave" class="card tarjeta-acceso" novalidate data-validar>
+  <div class="card-body p-3 p-sm-4">
+    <h1 class="h5 mb-1">Bienvenido</h1>
+    <p class="text-body-secondary small mb-3">Ingresa para gestionar tu inventario.</p>
+    <div class="alert d-none" data-mensaje role="alert"></div>
+    <partial name="_CampoAcceso" model='new CampoAcceso("cedula", "Cédula", "usuario", "Ej. 1015479081", "username",
+      ModoTeclado: "numeric", Maximo: CampoAcceso.MaximoCedula, Enfocar: true, Error: "Escribe la cédula.")' />
+    <partial name="_CampoAcceso" model='new CampoAcceso("clave", "Contraseña", "candado", "Contraseña", "current-password", Tipo: "password", Error: "Escribe la contraseña.")' />
+    <button type="submit" class="btn btn-sm btn-primary w-100">Ingresar</button>
+    <a class="d-block text-center small link-secondary mt-3" href="/autenticacion/recuperar">¿Olvidaste tu contraseña?</a>
+  </div>
+</form>
+
+@* Paso 2: código de la app autenticadora o passkey *@
+<form id="pasoCodigo" class="card tarjeta-acceso" novalidate hidden data-validar>
+  <div class="card-body p-3 p-sm-4">
+    <h1 class="h5 mb-1">Verificación</h1>
+    <p class="text-body-secondary small mb-3">Abre tu app autenticadora y escribe el código de 6 dígitos. <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-ayuda="app" data-paso="3">¿Dónde lo veo?</button></p>
+    <div class="alert d-none" data-mensaje role="alert"></div>
+    <input id="codigo" class="form-control campo-codigo mb-3" placeholder="000000" inputmode="numeric" autocomplete="one-time-code" maxlength="7" pattern="\s*(\d\s*){6}" data-error="El código tiene 6 dígitos." required aria-label="Código de 6 dígitos">
+    <button type="submit" class="btn btn-sm btn-primary w-100">Verificar</button>
+    <div id="opcionPasskey" hidden>
+      <div class="d-flex align-items-center gap-2 my-3 text-body-secondary small"><hr class="flex-grow-1 m-0">o<hr class="flex-grow-1 m-0"></div>
+      <button type="button" class="btn btn-sm btn-outline-primary w-100" id="usarPasskey">🔑 Usar passkey</button>
+      <div class="text-center mt-2"><button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-ayuda="passkey">¿Qué es una passkey?</button></div>
+    </div>
+    <a class="d-block text-center small link-secondary mt-3" href="#" id="irSolicitud">No puedo acceder a mis métodos de autenticación</a>
+    <a class="d-block text-center small link-secondary mt-3" href="#" data-volver>← Volver</a>
+  </div>
+</form>
+
+@* Paso 2 (primera vez): configurar la app autenticadora *@
+<form id="pasoConfigurar" class="card tarjeta-acceso ancha" novalidate hidden data-validar>
+  <div class="card-body p-3 p-sm-4">
+    <h1 class="h5 mb-1">Protege tu cuenta</h1>
+    <p class="text-body-secondary small mb-3">Además de la contraseña, Alimia te pedirá un código que solo tu celular puede generar.</p>
+    <button type="button" class="btn btn-sm btn-outline-info w-100 mb-3" data-ayuda="app">📖 Ver la guía paso a paso con dibujos</button>
+    <div class="alert d-none" data-mensaje role="alert"></div>
+    <ol class="small ps-3 mb-3">
+      <li class="mb-2">Instala una app autenticadora en tu celular: Google Authenticator, Microsoft Authenticator o Authy.</li>
+      <li class="mb-2">
+        Escanea este código QR con la app.
+        <div class="qr-codigo"><img id="imagenQr" alt="Código QR para la app autenticadora"></div>
+        <div class="text-body-secondary">¿No puedes escanearlo? Escribe esta clave en la app:</div>
+        <code id="claveManual" class="d-block p-2 my-1 rounded bg-body-tertiary border text-center text-body texto-mayusculas"></code>
+        <div class="text-body-secondary">Si ya tenías una cuenta «Alimia» con tu cédula en la app, bórrala antes y escanea este código.</div>
+      </li>
+      <li>Escribe el código de 6 dígitos que muestra la app.</li>
+    </ol>
+    <input id="codigoNuevo" class="form-control campo-codigo mb-3" placeholder="000000" inputmode="numeric" autocomplete="one-time-code" maxlength="7" pattern="\s*(\d\s*){6}" data-error="El código tiene 6 dígitos." required aria-label="Código de 6 dígitos">
+    <button type="submit" class="btn btn-sm btn-primary w-100">Activar y entrar</button>
+    <div class="text-center mt-2"><button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-ayuda="app" data-paso="4">¿No te toma el código?</button></div>
+    <a class="d-block text-center small link-secondary mt-3" href="#" data-volver>← Volver</a>
+  </div>
+</form>
+
+@* Perdí mis métodos *@
+<form id="pasoSolicitud" class="card tarjeta-acceso ancha" novalidate hidden data-validar>
+  <div class="card-body p-3 p-sm-4">
+    <h1 class="h5 mb-1">Pedir ayuda</h1>
+    <p class="text-body-secondary small mb-3">Un administrador te llamará para verificar tu identidad y, si todo está bien, reiniciará tus métodos.
+      Después configurarás una app nueva en tu siguiente ingreso.</p>
+    <div class="alert d-none" data-mensaje role="alert"></div>
+    <partial name="_CampoAcceso" model='new CampoAcceso("telefonoSolicitud", "Teléfono de contacto", "celular", "Teléfono de contacto", "tel",
+      Tipo: "tel", Maximo: CampoAcceso.MaximoTelefono, Error: "Escribe un teléfono de contacto.")' />
+    <label class="form-label small fw-semibold mb-1" for="mensajeSolicitud">¿Qué pasó? (opcional)</label>
+    <textarea id="mensajeSolicitud" class="form-control mb-3" rows="3" placeholder="Cuéntale qué pasó (por ejemplo: perdí el celular)" maxlength="500"></textarea>
+    <button type="submit" class="btn btn-sm btn-primary w-100">Enviar solicitud</button>
+    <a class="d-block text-center small link-secondary mt-3" href="#" id="volverCodigo">← Volver</a>
+  </div>
+</form>
+
+<div id="pasoSolicitudEnviada" class="card tarjeta-acceso" hidden>
+  <div class="card-body p-3 p-sm-4">
+    <h1 class="h5 mb-2">Solicitud enviada</h1>
+    <p class="text-body-secondary small">Avisamos a los administradores. Te contactarán al teléfono que dejaste.
+      Ningún administrador te pedirá tu contraseña.</p>
+    <a class="btn btn-sm btn-primary w-100" href="@Paginas.Ingreso">Volver al inicio</a>
+  </div>
+</div>
+
+@* Oferta de passkey tras configurar la app *@
+<div id="pasoOfertaPasskey" class="card tarjeta-acceso" hidden>
+  <div class="card-body p-3 p-sm-4">
+    <h1 class="h5 mb-2">¡Listo!</h1>
+    <p class="text-body-secondary small">Tu cuenta quedó protegida con la app autenticadora.</p>
+    <p class="small">¿Quieres entrar todavía más rápido? Agrega una <strong>passkey</strong> y usa tu huella, tu rostro o el PIN de este equipo en lugar del código.</p>
+    <a class="btn btn-sm btn-primary w-100" href="/seguridad?agregar=1">Agregar ahora</a>
+    <a class="d-block text-center small link-secondary mt-3" href="@Paginas.Inicio">Ahora no</a>
+  </div>
+</div>

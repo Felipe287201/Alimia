@@ -1,0 +1,8 @@
+@model ProveedoresCompraVista
+@* Opciones de «Proveedor» en una compra: cómo vende cada uno (presentación y cuánto trae) y su último precio. *@
+<option value="">Sin proveedor de la lista</option>
+@foreach (var pr in Model.Proveedores)
+{
+  <option value="@pr.Id" selected="@(pr.Id == Model.Elegido)" data-unidad="@pr.UnidadCompra"
+          data-factor="@FormularioInvarianteFactory.ParaCampo(pr.FactorCompra)" data-precio="@FormularioInvarianteFactory.ParaCampo(pr.PrecioCompra)">@pr.Nombre · @Presentaciones.Texto(pr.UnidadCompra, pr.FactorCompra, pr.UnidadMedida) · @Formatos.Pesos(pr.PrecioCompra)</option>
+}

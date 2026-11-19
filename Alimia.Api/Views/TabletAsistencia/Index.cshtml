@@ -1,0 +1,70 @@
+@model EstadoPuntoDto
+@inject Microsoft.AspNetCore.Mvc.ViewFeatures.IFileVersionProvider Versiones
+@{
+    // Pantalla propia, sin menú ni sesión: la tablet de la entrada.
+    Layout = null;
+    ViewData["Title"] = "Marcar asistencia";
+}
+<!doctype html>
+<html lang="es" data-bs-theme="dark" data-iconos="@IconoTagHelper.DireccionSprite(Versiones, Context)">
+<head>
+  <partial name="_Cabeza" />
+  <script src="/js/ayuda-opciones.js" asp-append-version="true" defer></script>
+  <script src="/js/camara.js" asp-append-version="true" defer></script>
+  <script src="/js/paginas/tablet.js" asp-append-version="true" defer></script>
+</head>
+<body class="fondo-pagina">
+  @* Cada persona marca con su cédula. La API exige que el equipo esté autorizado. *@
+  <main class="container pantalla-tablet min-vh-100 py-4 d-flex flex-column justify-content-center">
+    <div class="text-center mb-3">
+      <div class="marca justify-content-center mb-2"><span class="marca-logo"><icono nombre="caja" /></span> Alimia</div>
+      <div class="display-5 fw-semibold" id="reloj" aria-live="off"></div>
+      <div class="small text-body-secondary">@Model.Nombre</div>
+      <button type="button" class="btn btn-link btn-sm p-0" data-ayuda="opcion:asistencia/tablet">¿Cómo marco mi asistencia?</button>
+    </div>
+
+    <section class="card shadow-sm">
+      <div class="card-body">
+        <div id="mensaje" class="alert d-none" role="alert"></div>
+
+        <div id="pasoNoAutorizado" hidden="@Model.Autorizado">
+          <h1 class="h5">Este equipo no está autorizado</h1>
+          <p class="small text-body-secondary mb-0">Un administrador debe iniciar sesión aquí, ir a Asistencia › Tablets de marcación y elegir «Autorizar este equipo».</p>
+        </div>
+
+        <form id="pasoCedula" novalidate data-validar="mensaje" hidden="@(!Model.Autorizado)">
+          <h1 class="h5">Marcar asistencia</h1>
+          <label class="form-label" for="cedula">Cédula</label>
+          <input id="cedula" class="form-control mb-3" inputmode="numeric" autocomplete="off" maxlength="20" required autofocus="@Model.Autorizado" data-error="Escribe tu cédula.">
+          <button type="submit" class="btn btn-sm btn-primary w-100" id="continuar">Continuar</button>
+        </form>
+
+        <form id="pasoEntrada" novalidate data-validar="mensaje" hidden>
+          <h1 class="h5 mb-0 text-break" id="entradaNombre"></h1>
+          <p class="small text-body-secondary">Marca tu <strong>entrada</strong>. Tómate una foto; solo se guarda mientras dura tu turno.</p>
+          <div id="camara" class="mb-3"><partial name="_Camara" /></div>
+          <div class="d-grid d-sm-flex justify-content-sm-end gap-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-cancelar>Cancelar</button>
+            <button type="submit" class="btn btn-sm btn-primary" id="marcarEntrada">Marcar entrada</button>
+          </div>
+        </form>
+
+        <div id="pasoSalida" hidden>
+          <h1 class="h5 mb-0 text-break" id="salidaNombre"></h1>
+          <p class="small text-body-secondary" id="salidaDetalle"></p>
+          <div class="d-grid d-sm-flex justify-content-sm-end gap-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-cancelar>Cancelar</button>
+            <button type="button" class="btn btn-sm btn-primary" id="marcarSalida">Marcar salida</button>
+          </div>
+        </div>
+
+        <div id="pasoListo" class="text-center py-3" hidden>
+          <div class="text-success mb-2"><icono nombre="hecho" /></div>
+          <h1 class="h5" id="listoTitulo"></h1>
+          <p class="small text-body-secondary mb-0" id="listoDetalle"></p>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

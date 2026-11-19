@@ -1,0 +1,16 @@
+@model CajaDto
+@* Cuadre: lo que dice el sistema y lo que hay de verdad. caja.js muestra la diferencia mientras se escribe; el
+   servidor vuelve a tomar el saldo al guardar. *@
+<div data-titulo="Cuadrar @Model.Nombre" data-id="@Model.Id" data-saldo="@FormularioInvarianteFactory.ParaCampo(Model.Saldo)">
+  <p class="mb-3">En el sistema: <strong>@Formatos.Pesos(Model.Saldo)</strong></p>
+  <div class="mb-3">
+    <label class="form-label" for="cuSaldo">¿Cuánta plata hay de verdad? *</label>
+    <input id="cuSaldo" class="form-control" type="number" min="0" step="any" inputmode="decimal" required data-error="Escribe cuánta plata hay (0 o más).">
+    <div class="form-text" id="cuDiferencia" aria-live="polite">Cuenta la plata y escribe el total.</div>
+  </div>
+  <div>
+    <label class="form-label" for="cuObservacion">Observación</label>
+    <input id="cuObservacion" class="form-control" maxlength="250" placeholder="Ej.: faltó un billete de $10.000">
+  </div>
+  <p class="small text-body-secondary mt-3 mb-0">Si no cuadra, la diferencia queda como faltante o sobrante y el saldo pasa a ser lo que contaste.</p>
+</div>

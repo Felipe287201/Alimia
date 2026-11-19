@@ -1,0 +1,5 @@
+@* Errores de un formulario que procesó el servidor (validación o regla de negocio), como alerta junto al formulario. *@
+@{
+    var errores = ViewData.ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).Distinct().ToList();
+}
+<div id="mensaje" class="alert @(errores.Count > 0 ? "alert-danger py-2" : "d-none")" role="alert">@string.Join(" ", errores)</div>

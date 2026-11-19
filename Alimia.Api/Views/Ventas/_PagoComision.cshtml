@@ -1,0 +1,30 @@
+@model PagoComisionVista
+@* Cómo queda la quincena del vendedor y de qué caja sale el pago (si no hay qué pagar, solo se cierra). *@
+@{
+    var c = Model.Comision;
+    var hayQuePagar = c.Total > 0;
+}
+<div data-id="@c.VendedorId" data-titulo="Pagar a @c.Vendedor" data-pagar="@hayQuePagar.ToString().ToLowerInvariant()">
+  <dl class="row small mb-3">
+    <dt class="col-7">Días trabajados</dt><dd class="col-5 text-end mb-1">@c.Dias</dd>
+    <dt class="col-7">Fijo</dt><dd class="col-5 text-end mb-1">@Formatos.Pesos(c.Fijo)</dd>
+    <dt class="col-7">Porcentaje (@Formatos.Numero(c.Porcentaje) % de @Formatos.Pesos(c.Base))</dt><dd class="col-5 text-end mb-1">@Formatos.Pesos(c.ValorPorcentaje)</dd>
+    <dt class="col-7">Vales</dt><dd class="col-5 text-end mb-1">− @Formatos.Pesos(c.Vales)</dd>
+    <dt class="col-7 fs-6">A pagar</dt><dd class="col-5 text-end mb-0 fs-6 fw-semibold @(c.Total < 0 ? "text-danger" : "")">@Formatos.Pesos(c.Total)</dd>
+  </dl>
+  @if (hayQuePagar)
+  {
+    <label class="form-label" for="pcCaja">Sale de *</label>
+    <select id="pcCaja" class="form-select" required data-error="Elige de qué caja sale la plata.">
+      <option value="">Elige…</option>
+      @foreach (var caja in Model.Cajas)
+      {
+        <option value="@caja.Id">@caja.Nombre · @Formatos.Pesos(caja.Saldo)</option>
+      }
+    </select>
+  }
+  else
+  {
+    <p class="small text-body-secondary mb-0">No hay qué pagar: la quincena se cierra sin sacar plata y ya no recibe vales.</p>
+  }
+</div>

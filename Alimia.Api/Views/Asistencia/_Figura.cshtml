@@ -1,0 +1,26 @@
+@model AsistenciaHoyDto
+@* Una persona en el plano: su dibujo con el punto de estado; al pulsarla abre su ficha. *@
+@{
+    var estado = PersonaTurno.Estado(Model);
+    var salida = PersonaTurno.Salida(Model);
+}
+<div class="dropdown d-flex flex-column align-items-center gap-1 @(Model.EnTurno ? "turno-activo" : "turno-fuera")">
+  <button class="figura" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" aria-label="@Model.Nombre, @estado">
+    <span class="figura-marco"><span class="figura-dibujo tono-@(Model.UsuarioId % HoyAsistenciaVista.TonosRopa)"></span><span class="punto-estado"></span></span>
+    <span class="figura-nombre bg-body rounded-pill px-2 small shadow-sm text-truncate">@Model.Nombre.Split(' ')[0]</span>
+  </button>
+  @if (salida is not null)
+  {
+    <span class="small text-body-secondary">@salida</span>
+  }
+  <div class="dropdown-menu shadow border-0 p-3 ficha-persona">
+    <div class="fw-semibold">@Model.Nombre</div>
+    <div class="small text-body-secondary mb-2">@Model.Cargo · @HoyAsistenciaVista.AreaDe(Model)</div>
+    <span class="badge rounded-pill insignia-estado d-inline-flex align-items-center gap-1"><span class="punto-estado"></span>@estado</span>
+    <div class="small text-body-secondary mt-2">Entró a las @Formatos.Hora(Model.FechaEntrada)@(salida is null ? "" : $" · {salida.ToLower()}")</div>
+    @if (Model.TieneFoto)
+    {
+      <button class="btn btn-sm btn-outline-secondary w-100 mt-2" type="button" data-foto="@Model.Id" data-nombre="@Model.Nombre"><icono nombre="camara" /> Ver foto</button>
+    }
+  </div>
+</div>

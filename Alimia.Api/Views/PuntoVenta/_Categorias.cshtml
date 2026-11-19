@@ -1,0 +1,20 @@
+@model IReadOnlyList<CategoriaPrendasDto>
+@* Categorías de la tienda: cambiar el nombre y 💾, o 🗑 para desactivar (solo si no tiene prendas). *@
+@if (Model.Count == 0)
+{
+  <p class="small text-body-secondary mb-0">Aún no hay categorías. Crea la primera arriba.</p>
+}
+<ul class="list-group list-group-flush">
+  @foreach (var c in Model)
+  {
+    <li class="list-group-item px-0">
+      <form class="d-flex align-items-center gap-2" data-categoria="@c.Id" novalidate>
+        <input class="form-control form-control-sm" maxlength="60" required value="@c.Nombre" aria-label="Nombre de la categoría">
+        <span class="small text-body-secondary text-nowrap">@Formatos.Plural(c.Prendas, "prenda")</span>
+        <button class="btn btn-sm btn-outline-secondary" type="submit" title="Guardar nombre" aria-label="Guardar nombre de @c.Nombre"><icono nombre="hecho" /></button>
+        <button class="btn btn-sm btn-outline-secondary desactivar-categoria" type="button" title="Desactivar" aria-label="Desactivar @c.Nombre"
+                data-nombre="@c.Nombre" disabled="@(c.Prendas > 0)"><icono nombre="papelera" /></button>
+      </form>
+    </li>
+  }
+</ul>

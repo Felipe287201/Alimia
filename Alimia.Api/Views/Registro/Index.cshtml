@@ -1,0 +1,154 @@
+@model RegistroVista
+@{
+    ViewData["Title"] = "Registro";
+    var datos = Model.Datos;
+    var insumo = Model.Insumo;
+}
+@section Scripts {
+  <script src="/js/paginas/registro.js" asp-append-version="true" defer></script>
+}
+<div class="encabezado-pagina mb-3"><h1 class="h3 mb-0">Registro</h1></div>
+<partial name="_Avisos" />
+
+@* Cualquier empleado registra lo que entra y sale de la bodega y el conteo físico; analizarlo es del Inventario.
+   Entrada y Salida se envían a /registro; Conteo, a /registro/conteo (registro.js cambia el destino). *@
+<div class="row g-3 align-items-start">
+  <div class="col-12 col-lg-6 col-xxl-5">
+    <form method="post" class="card shadow-sm" id="formRegistro" novalidate data-validar>
+      <div class="card-body">
+        <div class="btn-group btn-group-sm w-100 mb-3" role="group" aria-label="Qué vas a registrar">
+          @* Cada tipo trae su texto y su destino: entrada suma (y pide motivo, valor y vencimiento), salida resta y conteo
+             deja las existencias en lo contado. *@
+          <input type="radio" class="btn-check" name="tipo" id="tipoEntrada" value="@RegistroVista.Entrada" autocomplete="off" checked="@Model.EsEntrada"
+                 data-boton="Registrar entrada" data-destino="/registro" data-explicacion="Lo que llega a la bodega: compras o lo que vuelve sin usar.">
+          <label class="btn btn-outline-primary" for="tipoEntrada">Entrada</label>
+          <input type="radio" class="btn-check" name="tipo" id="tipoSalida" value="@RegistroVista.Salida" autocomplete="off" checked="@(Model.Tipo == RegistroVista.Salida)"
+                 data-boton="Registrar salida" data-destino="/registro" data-explicacion="Lo que sale de la bodega: lo que se usa o lo que se daña o vence.">
+          <label class="btn btn-outline-primary" for="tipoSalida">Salida</label>
+          <input type="radio" class="btn-check" name="tipo" id="tipoConteo" value="@RegistroVista.Conteo" autocomplete="off" checked="@(Model.Tipo == RegistroVista.Conteo)"
+                 data-boton="Guardar conteo" data-destino="/registro/@RegistroVista.Conteo" data-explicacion="Cuenta lo que hay de verdad en la bodega. Si no cuadra con el sistema, queda un ajuste con tu nombre.">
+          <label class="btn btn-outline-primary" for="tipoConteo">Conteo</label>
+        </div>
+        <p class="small text-body-secondary" id="explicacionRegistro"></p>
+
+        @* Los insumos los crea quien administra (Inventario); aquí se registra lo que entra y sale de los que ya existen. *@
+        <label class="form-label small fw-semibold mb-1" for="insumoBuscar">Insumo *</label>
+        <div class="buscador-insumo mb-3">
+          <input id="insumoBuscar" name="Insumo.Nombre" value="@insumo.Nombre" class="form-control" type="search" autocomplete="off" required data-error="Elige el insumo de la lista."
+                 placeholder="Escribe el nombre o el código…" role="combobox" aria-expanded="false"
+                 aria-controls="insumoSugerencias" aria-autocomplete="list">
+          <ul class="dropdown-menu w-100 shadow-sm" id="insumoSugerencias" role="listbox" aria-label="Insumos"></ul>
+          <input type="hidden" id="productoId" name="Datos.ProductoId" value="@(datos.ProductoId == 0 ? null : datos.ProductoId)">
+          <input type="hidden" id="unidadInsumo" name="Insumo.Unidad" value="@insumo.Unidad">
+        </div>
+
+        @* Motivo: cada tipo trae los suyos (registro.js deja activo solo el del tipo elegido). *@
+        <div class="mb-3" id="grupoMotivoEntrada">
+          <label class="form-label small fw-semibold mb-1" for="motivoEntrada">Motivo *</label>
+          <select id="motivoEntrada" name="Datos.Motivo" class="form-select">
+            @foreach (var motivo in Model.MotivosEntrada)
+            {
+              <option value="@motivo" selected="@(datos.Motivo == motivo)">@MotivosMovimientoVista.Nombre(motivo)</option>
+            }
+          </select>
+        </div>
+        <div class="mb-3" id="grupoMotivoSalida">
+          <label class="form-label small fw-semibold mb-1" for="motivoSalida">Motivo *</label>
+          <select id="motivoSalida" name="Datos.Motivo" class="form-select">
+            @foreach (var motivo in ReglasInventario.MotivosSalida)
+            {
+              <option value="@motivo" selected="@(datos.Motivo == motivo)">@MotivosMovimientoVista.Nombre(motivo)</option>
+            }
+          </select>
+        </div>
+
+        @* Solo en una compra. Las opciones las pinta el servidor al elegir el insumo (_ProveedoresCompra). *@
+        <div class="mb-3" id="grupoProveedor">
+          <label class="form-label small fw-semibold mb-1" for="proveedorCompra">Proveedor</label>
+          <select id="proveedorCompra" name="Datos.ProveedorId" class="form-select" data-elegido="@datos.ProveedorId">
+            <option value="">Sin proveedor de la lista</option>
+          </select>
+          <div class="form-text">Con proveedor, la cantidad va en cómo él lo vende (bultos, bloques…) y se convierte sola.</div>
+        </div>
+
+        <div id="grupoCantidad">
+          <label class="form-label small fw-semibold mb-1" for="cantidad">Cantidad *</label>
+          <div class="input-group">
+            <input id="cantidad" name="Datos.Cantidad" value="@(datos.Cantidad == 0 ? null : FormularioInvarianteFactory.ParaCampo(datos.Cantidad))"
+                   class="form-control" type="number" min="0.01" step="any" inputmode="decimal" required data-error="Escribe una cantidad mayor que cero.">
+            <span class="input-group-text" id="unidadCantidad">@(insumo.Unidad ?? "—")</span>
+          </div>
+          <div class="form-text mb-3" id="equivaleCompra"></div>
+        </div>
+
+        <div id="grupoConteo">
+          <label class="form-label small fw-semibold mb-1" for="cantidadContada">Cantidad contada *</label>
+          <div class="input-group mb-1">
+            <input id="cantidadContada" name="Datos.CantidadContada" value="@(Model.CantidadContada is { } contada ? FormularioInvarianteFactory.ParaCampo(contada) : null)"
+                   class="form-control" type="number" min="0" step="any" inputmode="decimal" required data-error="Escribe lo que contaste (0 o más).">
+            <span class="input-group-text unidad-insumo">@(insumo.Unidad ?? "—")</span>
+          </div>
+          <div class="form-text mb-3">Lo que hay de verdad, en la unidad de medida del insumo.</div>
+        </div>
+
+        @* Precio por unidad y valor pagado van unidos (enlazarPrecioTotal); solo el valor pagado se envía. *@
+        <div class="mb-3" id="grupoValor">
+          <div class="row g-2">
+            <div class="col-12 col-sm-6">
+              <label class="form-label small fw-semibold mb-1" for="precioCompra">Precio por <span id="unidadPrecio">@(insumo.Unidad ?? "unidad")</span></label>
+              <div class="input-group">
+                <span class="input-group-text">$</span>
+                <input id="precioCompra" class="form-control" type="number" min="0" step="any" inputmode="decimal" data-error="El precio no puede ser negativo.">
+              </div>
+            </div>
+            <div class="col-12 col-sm-6">
+              <label class="form-label small fw-semibold mb-1" for="valorPagado">Valor pagado</label>
+              <div class="input-group">
+                <span class="input-group-text">$</span>
+                <input id="valorPagado" name="Datos.ValorPagado" value="@(datos.ValorPagado is { } valor ? FormularioInvarianteFactory.ParaCampo(valor) : null)"
+                       class="form-control" type="number" min="0" step="any" inputmode="decimal" data-error="El valor pagado no puede ser negativo.">
+              </div>
+            </div>
+          </div>
+          <div class="form-text">Llena el que sepas; el otro sale solo. Actualiza el costo del insumo y el precio del proveedor. Vacíos, entra al costo de hoy.</div>
+        </div>
+
+        <div class="mb-3" id="grupoVencimiento">
+          <label class="form-label small fw-semibold mb-1" for="vencimiento">Fecha de vencimiento</label>
+          <input id="vencimiento" name="Datos.FechaVencimiento" value="@FormularioInvarianteFactory.ParaCampo(datos.FechaVencimiento)" class="form-control" type="date">
+          <div class="form-text">La del empaque. Déjala vacía si el insumo no vence.</div>
+        </div>
+
+        <partial name="_ErroresFormulario" />
+        <button type="submit" class="btn btn-sm btn-primary w-100" id="registrar"></button>
+      </div>
+    </form>
+  </div>
+
+  @* Solo en Entrada: pedidos que hizo el Administrador y aún no llegan. *@
+  <div class="col-12 col-lg-6 col-xxl-5" id="columnaPedidos">
+    <section class="card shadow-sm">
+      <div class="card-body" id="pedidos">
+        <partial name="_Pedidos" model="Model.Pedidos" />
+      </div>
+    </section>
+  </div>
+</div>
+
+<ventana id="modalRecibir" titulo="Recibir pedido" titulo-id="tituloRecibir" formulario="formRecibir" recortar-titulo="true">
+  <div class="modal-body">
+    <p class="small text-body-secondary" id="detalleRecibir"></p>
+    <label class="form-label small fw-semibold mb-1" for="vencimientoPedido">Fecha de vencimiento</label>
+    <input id="vencimientoPedido" class="form-control" type="date">
+    <div class="form-text">La del empaque. Déjala vacía si el insumo no vence.</div>
+    <label class="form-label small fw-semibold mb-1 mt-3" for="valorPedido">Valor del pedido</label>
+    <input id="valorPedido" class="form-control" type="number" min="0" step="any" inputmode="decimal"
+           data-error="El valor del pedido no puede ser negativo.">
+    <div class="form-text">El de la factura. Si no es el que se pactó, corrígelo: con él se calcula el costo del insumo.</div>
+    <div id="recibirMensaje" class="alert d-none mt-3" role="alert"></div>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+    <button type="submit" class="btn btn-sm btn-primary" id="confirmarRecibir">Confirmar llegada</button>
+  </div>
+</ventana>

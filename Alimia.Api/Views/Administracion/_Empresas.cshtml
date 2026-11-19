@@ -1,0 +1,37 @@
+@model EmpresasVista
+@* Empresas cliente: la de la sesión dice «Estás aquí»; las demás, «Entrar». *@
+@if (Model.Lista.Count == 0)
+{
+  <p class="small text-body-secondary mb-0">Aún no hay empresas. Crea la primera con «Nueva empresa».</p>
+}
+else
+{
+  <ul class="list-group list-group-flush">
+    @foreach (var e in Model.Lista)
+    {
+      var actual = e.Id == Model.Actual;
+      <li class="list-group-item d-flex flex-wrap align-items-center gap-2 px-0">
+        <div class="min-w-0 me-auto">
+          <div class="fw-semibold text-truncate">@e.Nombre</div>
+          <div class="small text-body-secondary">@(e.Nit is null ? "" : $"NIT {e.Nit} · ")Desde @Formatos.Dia(DateOnly.FromDateTime(e.FechaCreacion))</div>
+        </div>
+        <span class="badge bg-secondary-subtle text-secondary-emphasis">@ReglasEmpresa.Nombre(e.TipoSistema)</span>
+        @if (!e.Activa)
+        {
+          <span class="badge bg-danger-subtle text-danger-emphasis">Suspendida</span>
+        }
+        @if (actual)
+        {
+          <span class="badge bg-success-subtle text-success-emphasis">Estás aquí</span>
+        }
+        else
+        {
+          <button class="btn btn-sm btn-outline-primary" type="button" data-empresa="entrar" data-id="@e.Id" data-nombre="@e.Nombre">Entrar</button>
+        }
+        <button class="btn btn-sm btn-outline-secondary" type="button" data-empresa="editar" data-id="@e.Id" title="Editar" aria-label="Editar @e.Nombre"><icono nombre="lapiz" /></button>
+        <button class="btn btn-sm @(e.Activa ? "btn-outline-danger" : "btn-outline-secondary")" type="button"
+                data-empresa="@(e.Activa ? "suspender" : "reactivar")" data-id="@e.Id" data-nombre="@e.Nombre">@(e.Activa ? "Suspender" : "Reactivar")</button>
+      </li>
+    }
+  </ul>
+}

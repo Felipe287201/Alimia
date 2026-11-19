@@ -1,0 +1,28 @@
+@model FilasClientesVista
+@* Filas de Clientes. Las acciones solo las ve el administrador. *@
+@foreach (var c in Model.Clientes)
+{
+  <tr>
+    <td>
+      <div class="fw-semibold text-truncate lh-sm">@c.Nombre</div>
+      @if (c.Documento is not null)
+      {
+        <div class="codigo-producto text-body-secondary">@c.Documento</div>
+      }
+    </td>
+    <td data-label="Contacto">@c.NombreContacto<div class="small text-body-secondary">@Formatos.Telefono(c.Telefono)</div>
+      <div class="small text-body-secondary">@c.Direccion</div></td>
+    <td data-label="Lista de precios">@(c.ListaPrecio ?? "Precio base")</td>
+    @if (Model.PuedeEditar)
+    {
+      <td class="text-end text-nowrap celda-acciones">
+        <button class="btn btn-sm btn-outline-secondary editar-cliente" type="button" data-id="@c.Id" title="Editar" aria-label="Editar @c.Nombre"><icono nombre="lapiz" /><span class="solo-apilada ms-1">Editar</span></button>
+        <button class="btn btn-sm btn-outline-secondary desactivar-cliente" type="button" data-id="@c.Id" data-nombre="@c.Nombre" title="Desactivar" aria-label="Desactivar @c.Nombre"><icono nombre="papelera" /><span class="solo-apilada ms-1">Desactivar</span></button>
+      </td>
+    }
+  </tr>
+}
+@if (Model.Clientes.Count == 0)
+{
+  <tr class="tabla-vacia"><td colspan="4" class="text-center text-body-secondary py-4">@(Model.PuedeEditar ? "Aún no hay clientes. Créalos con «Nuevo cliente»." : "Aún no hay clientes.")</td></tr>
+}

@@ -1,0 +1,43 @@
+@model ResultadosVista
+@{
+    ViewData["Title"] = "Resultados";
+}
+@section Scripts {
+  <script src="/js/paginas/resultados.js" asp-append-version="true" defer></script>
+}
+<div class="encabezado-pagina mb-3"><h1 class="h3 mb-0">Resultados</h1></div>
+<partial name="_Avisos" />
+<div id="mensaje" class="alert d-none" role="alert"></div>
+
+<form class="d-flex flex-wrap align-items-end gap-2 mb-3 d-print-none" id="formPeriodo" novalidate data-validar="mensaje">
+  <div>
+    <label class="form-label small fw-semibold mb-1" for="desdeResultados">Desde</label>
+    <input id="desdeResultados" class="form-control form-control-sm" type="date" required value="@FormularioInvarianteFactory.ParaCampo(Model.Estado.Desde)" data-error="Elige desde qué día.">
+  </div>
+  <div>
+    <label class="form-label small fw-semibold mb-1" for="hastaResultados">Hasta</label>
+    <input id="hastaResultados" class="form-control form-control-sm" type="date" required value="@FormularioInvarianteFactory.ParaCampo(Model.Estado.Hasta)" data-error="Elige hasta qué día.">
+  </div>
+  <button type="submit" class="btn btn-sm btn-primary" id="verResultados">Ver</button>
+</form>
+
+<partial name="_Pestanas" model='new PestanasVista("Secciones de resultados", [new("estado", "Estado de resultados"), new("inventario", "Inventario valorizado")])' />
+
+<section class="card shadow-sm" data-seccion="estado">
+  <div class="card-body">
+    <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+      <h2 class="h6 fw-semibold card-title mb-0">Estado de resultados</h2>
+      <button type="button" class="btn btn-sm btn-outline-secondary d-print-none" id="imprimirEstado">Imprimir</button>
+    </div>
+    <p class="small text-body-secondary mb-3">Ventas menos lo que costó producir lo vendido (por receta), las pérdidas y los costos y gastos anotados en Caja.</p>
+    <div id="estado"><partial name="_Estado" model="Model.Estado" /></div>
+  </div>
+</section>
+
+<section class="card shadow-sm" data-seccion="inventario" hidden>
+  <div class="card-body">
+    <h2 class="h6 fw-semibold card-title mb-1">Inventario valorizado</h2>
+    <p class="small text-body-secondary mb-3">Lo que había al empezar y al terminar el período, por su costo de hoy.</p>
+    <div id="inventario"><partial name="_Inventario" model="Model.Inventario" /></div>
+  </div>
+</section>

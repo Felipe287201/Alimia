@@ -1,0 +1,38 @@
+@model MovimientosDiaDto
+@* Movimientos de un día (una página) y lo que entró y salió ese día. *@
+@{
+    var movimientos = Model.Movimientos;
+}
+<div class="table-responsive">
+  <table class="table table-hover align-middle mb-0 tabla-datos tabla-apilable">
+    <thead>
+      <tr><th>Concepto</th><th>Caja</th><th>Anotó</th><th class="celda-numero">Entró</th><th class="celda-numero">Salió</th></tr>
+    </thead>
+    <tbody>
+      @foreach (var m in movimientos.Elementos)
+      {
+        var ingreso = m.Tipo == TipoMovimientoCaja.Ingreso;
+        <tr>
+          <td>
+            <div class="fw-semibold lh-sm">@m.Concepto</div>
+            <div class="small text-body-secondary">@Formatos.Hora(m.FechaRegistro)@(m.Descripcion is null ? "" : $" · {m.Descripcion}")</div>
+          </td>
+          <td data-label="Caja">@m.Caja</td>
+          <td data-label="Anotó">@m.Registro</td>
+          <td data-label="Entró" class="celda-numero text-success">@(ingreso ? Formatos.Pesos(m.Valor) : "")</td>
+          <td data-label="Salió" class="celda-numero text-danger">@(ingreso ? "" : Formatos.Pesos(m.Valor))</td>
+        </tr>
+      }
+      @if (movimientos.TotalRegistros == 0)
+      {
+        <tr class="tabla-vacia"><td colspan="5" class="text-center text-body-secondary py-4">No hay movimientos ese día.</td></tr>
+      }
+    </tbody>
+  </table>
+</div>
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2">
+  <div class="small text-body-secondary">Entró: <strong>@Formatos.Pesos(Model.Ingresos)</strong> · Salió: <strong>@Formatos.Pesos(Model.Egresos)</strong></div>
+  <nav aria-label="Páginas de los movimientos" hidden="@(movimientos.TotalPaginas <= 1)">
+    <ul class="pagination pagination-sm mb-0"><partial name="_Paginacion" model="new Paginacion(movimientos.Pagina, movimientos.TotalPaginas)" /></ul>
+  </nav>
+</div>

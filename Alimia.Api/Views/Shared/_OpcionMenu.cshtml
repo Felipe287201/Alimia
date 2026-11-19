@@ -1,0 +1,2 @@
+@model (string Clave, string Nombre, string Icono, bool Abierta)
+<a class="nav-link @(Model.Abierta ? "active" : "")" href="/@Model.Clave" title="@Model.Nombre" aria-current="@(Model.Abierta ? "page" : null)"><icono nombre="@Model.Icono" /><span class="texto-menu">@Model.Nombre</span></a>

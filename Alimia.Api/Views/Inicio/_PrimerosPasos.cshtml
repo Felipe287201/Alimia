@@ -1,0 +1,32 @@
+@model PrimerosPasosVista
+@* Guía «Primeros pasos» dentro de la ayuda «?» (la pide ayuda.js): el orden para registrar todo; cada paso se marca
+   solo cuando ya existe lo que pide. *@
+<div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2 mb-2">
+  <span class="small text-body-secondary">@(Model.Terminada ? "¡Todo listo! Ya registraste lo necesario." : "Hazlos en este orden: cada uno usa lo de los anteriores.")</span>
+  <span class="small fw-semibold">@Model.Hechos de @Model.Obligatorios hechos</span>
+</div>
+<div class="progress mb-3" role="progressbar" aria-label="Avance de los primeros pasos"
+     aria-valuenow="@Model.Hechos" aria-valuemin="0" aria-valuemax="@Model.Obligatorios" style="height:.4rem">
+  <div class="progress-bar" style="width:@(Model.Hechos * 100 / Model.Obligatorios)%"></div>
+</div>
+<ol class="list-group list-group-numbered">
+  @foreach (var p in Model.Pasos)
+  {
+    <li class="list-group-item d-flex align-items-start gap-2 @(p.Hecho ? "text-body-secondary" : "")">
+      <div class="me-auto">
+        <div class="fw-semibold">@p.Titulo
+          @if (p.Opcional) { <span class="badge text-bg-secondary ms-1">Opcional</span> }
+        </div>
+        <div class="small">@p.ComoHacerlo</div>
+      </div>
+      @if (p.Hecho)
+      {
+        <span class="text-success flex-shrink-0" title="Hecho"><icono nombre="hecho" /><span class="visually-hidden">Hecho</span></span>
+      }
+      else
+      {
+        <a class="btn btn-sm btn-outline-primary flex-shrink-0" href="@p.Enlace">Ir</a>
+      }
+    </li>
+  }
+</ol>

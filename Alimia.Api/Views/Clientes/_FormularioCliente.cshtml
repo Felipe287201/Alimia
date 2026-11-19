@@ -1,0 +1,23 @@
+@model FormularioClienteVista
+@* Campos del formulario de cliente (crear o editar): el servidor los trae llenos al editar. *@
+@{
+    var c = Model.Cliente;
+}
+<div class="row g-3" data-id="@c?.Id" data-titulo="@(c is null ? "Nuevo cliente" : $"Editar {c.Nombre}")" data-boton="@(c is null ? "Crear cliente" : "Guardar cambios")">
+  <div class="col-12 col-sm-8"><label class="form-label" for="clNombre">Nombre *</label><input id="clNombre" class="form-control" maxlength="120" required value="@c?.Nombre" data-error="Escribe el nombre."></div>
+  <div class="col-12 col-sm-4"><label class="form-label" for="clDocumento">NIT o cédula</label><input id="clDocumento" class="form-control" maxlength="20" value="@c?.Documento"></div>
+  <div class="col-12 col-sm-6"><label class="form-label" for="clContacto">Contacto</label><input id="clContacto" class="form-control" maxlength="100" value="@c?.NombreContacto"></div>
+  <div class="col-12 col-sm-6"><label class="form-label" for="clTelefono">Teléfono</label><input id="clTelefono" class="form-control" type="tel" maxlength="20" value="@c?.Telefono"></div>
+  <div class="col-12"><label class="form-label" for="clDireccion">Dirección</label><input id="clDireccion" class="form-control" maxlength="150" value="@c?.Direccion"></div>
+  <div class="col-12">
+    <label class="form-label" for="clLista">Lista de precios</label>
+    <select id="clLista" class="form-select">
+      <option value="" selected="@(c?.ListaPrecioId is null)">Precio base (sin descuento)</option>
+      @foreach (var l in Model.Listas)
+      {
+        <option value="@l.Id" selected="@(c?.ListaPrecioId == l.Id)">@l.Nombre · @Formatos.Numero(l.Descuento) %</option>
+      }
+    </select>
+    <div class="form-text">Lo que paga por cada referencia. Las listas se crean en la pestaña «Listas de precios».</div>
+  </div>
+</div>

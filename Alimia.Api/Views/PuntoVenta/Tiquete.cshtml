@@ -1,0 +1,53 @@
+@model TiqueteDto
+@{
+    Layout = "_LayoutImpresion";
+    var v = Model.Venta;
+    ViewData["Title"] = $"Tiquete {v.Id}";
+    ViewData["Volver"] = PuntoVentaVista.Regreso(Context.Request.Query["volver"], "vender");
+    ViewData["TextoVolver"] = "Nueva venta";
+}
+@* Tiquete para el cliente, en el ancho del rollo. No es factura electrónica. *@
+<main class="tiquete-pos">
+  <div class="text-center">
+    <div class="tiquete-tienda">@Model.Empresa</div>
+    @if (Model.Nit is not null)
+    {
+      <div>NIT @Model.Nit</div>
+    }
+    <div class="tiquete-linea-punteada"></div>
+    <div>Tiquete de venta N.º @v.Id</div>
+    <div>@Formatos.Fecha(v.FechaVenta)</div>
+    <div>Atendió: @v.Vendedor</div>
+    @if (v.Anulada)
+    {
+      <div class="fw-bold">*** VENTA ANULADA ***</div>
+    }
+  </div>
+  <div class="tiquete-linea-punteada"></div>
+  @foreach (var l in v.Lineas)
+  {
+    <div class="tiquete-item">@l.Nombre</div>
+    <div class="d-flex justify-content-between"><span>@Formatos.Numero(l.Cantidad) × @Formatos.Pesos(l.PrecioUnitario)</span><span>@Formatos.Pesos(l.Valor)</span></div>
+    @if (l.Devuelta > 0)
+    {
+      <div>(Devolvió @Formatos.Numero(l.Devuelta))</div>
+    }
+  }
+  <div class="tiquete-linea-punteada"></div>
+  <div class="d-flex justify-content-between tiquete-total"><span>TOTAL</span><span>@Formatos.Pesos(v.Total)</span></div>
+  @if (v.CambioDeVentaId is { } devuelta)
+  {
+    <div class="d-flex justify-content-between"><span>Cambio del N.º @devuelta</span><span>-@Formatos.Pesos(v.SaldoCambio)</span></div>
+    <div class="d-flex justify-content-between tiquete-total">
+      <span>@(v.APagar < 0 ? "SE DEVOLVIÓ" : "PAGÓ")</span><span>@Formatos.Pesos(Math.Abs(v.APagar))</span>
+    </div>
+  }
+  <div class="d-flex justify-content-between"><span>Pago</span><span>@ReglasVentas.Nombre(v.FormaPago)</span></div>
+  @if (Model.Recibido is { } recibido && Model.Cambio is { } cambio)
+  {
+    <div class="d-flex justify-content-between"><span>Recibido</span><span>@Formatos.Pesos(recibido)</span></div>
+    <div class="d-flex justify-content-between"><span>Cambio</span><span>@Formatos.Pesos(cambio)</span></div>
+  }
+  <div class="tiquete-linea-punteada"></div>
+  <div class="text-center">¡Gracias por su compra!</div>
+</main>

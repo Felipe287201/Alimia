@@ -1,0 +1,3 @@
+@model TablaInsumosVista
+@* El valor es de todos los insumos del filtro (no solo de esta página): existencias × costo. *@
+Mostrando @Model.Insumos.Desde–@Model.Insumos.Hasta de @Model.Insumos.TotalRegistros insumos · <span class="text-nowrap">En bodega: @Formatos.Pesos(Model.ValorEnBodega)</span>

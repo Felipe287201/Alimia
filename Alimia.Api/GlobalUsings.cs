@@ -1,0 +1,21 @@
+// Capas del modelo MVC disponibles en todo el proyecto: datos que entran y salen (DTOs) y servicios de cada opción.
+global using Alimia.Api.Models.Dtos;
+global using Alimia.Api.Servicios.Administracion;
+global using Alimia.Api.Servicios.Asistencia;
+global using Alimia.Api.Servicios.Cajas;
+global using Alimia.Api.Servicios.Autenticacion;
+global using Alimia.Api.Servicios.Clientes;
+global using Alimia.Api.Servicios.Consumo;
+global using Alimia.Api.Servicios.Empresas;
+global using Alimia.Api.Servicios.Inicio;
+global using Alimia.Api.Servicios.MiSeguridad;
+global using Alimia.Api.Servicios.Pedidos;
+global using Alimia.Api.Servicios.Produccion;
+global using Alimia.Api.Servicios.Productos;
+global using Alimia.Api.Servicios.Proveedores;
+global using Alimia.Api.Servicios.PuntoVenta;
+global using Alimia.Api.Servicios.Referencias;
+global using Alimia.Api.Servicios.Registro;
+global using Alimia.Api.Servicios.Resultados;
+global using Alimia.Api.Servicios.Temporadas;
+global using Alimia.Api.Servicios.Ventas;

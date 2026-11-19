@@ -1,0 +1,21 @@
+@model SolicitudClaveDto
+@{
+    Layout = "_LayoutAcceso";
+    ViewData["Title"] = "Recuperar contraseña";
+}
+<form method="post" class="card tarjeta-acceso" id="formulario" novalidate data-validar>
+  <div class="card-body p-3 p-sm-4">
+    <h1 class="h5 mb-1">¿Olvidaste tu contraseña?</h1>
+    <p class="text-body-secondary small mb-3">Deja tu solicitud. Un administrador te llamará para confirmar que eres tú
+      y te entregará <strong>en persona</strong> una contraseña temporal, que cambiarás al entrar.</p>
+    <partial name="_ErroresFormulario" />
+    <partial name="_CampoAcceso" model='new CampoAcceso("cedula", "Cédula", "usuario", "Ej. 1015479081", "username",
+      ModoTeclado: "numeric", Maximo: CampoAcceso.MaximoCedula, Enfocar: true, Nombre: nameof(Model.Cedula), Valor: Model.Cedula, Error: "Escribe tu cédula.")' />
+    <partial name="_CampoAcceso" model='new CampoAcceso("telefono", "Teléfono de contacto", "celular", "Ej. 300 123 4567", "tel",
+      Tipo: "tel", Maximo: CampoAcceso.MaximoTelefono, Nombre: nameof(Model.Telefono), Valor: Model.Telefono, Error: "Escribe un teléfono de contacto.")' />
+    <label class="form-label small fw-semibold mb-1" asp-for="Mensaje">Mensaje para el administrador (opcional)</label>
+    <textarea asp-for="Mensaje" class="form-control mb-3" rows="2" maxlength="500" placeholder="Ej. Estoy en la sede norte, llámame en la tarde"></textarea>
+    <button type="submit" class="btn btn-sm btn-primary w-100">Enviar solicitud</button>
+    <a class="d-block text-center small link-secondary mt-3" href="@Paginas.Ingreso">← Volver al ingreso</a>
+  </div>
+</form>

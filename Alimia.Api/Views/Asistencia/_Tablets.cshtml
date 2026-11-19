@@ -1,0 +1,31 @@
+@model PaginaResultado<PuntoMarcacionDto>
+<div class="list-group">
+  @foreach (var t in Model.Elementos)
+  {
+    <div class="list-group-item d-flex flex-wrap align-items-center gap-2 @(t.Activo ? "" : "opacity-50")">
+      <div class="min-w-0 me-auto">
+        <div class="fw-semibold text-truncate">@t.Nombre @if (t.EsEsteEquipo) { <span class="badge text-bg-primary">Este equipo</span> }</div>
+        <div class="small text-body-secondary">Autorizada por @t.CreadoPor · @Formatos.Fecha(t.FechaCreacion)</div>
+      </div>
+      @if (!t.Activo)
+      {
+        <span class="badge text-bg-secondary">Inactiva</span>
+      }
+      else
+      {
+        if (t.EsEsteEquipo)
+        {
+          <a class="btn btn-sm btn-outline-primary" href="/asistencia/tablet">Abrir marcación</a>
+        }
+        <button class="btn btn-sm btn-outline-secondary boton-borrar" type="button" data-desactivar="@t.Id" data-nombre="@t.Nombre">Desactivar</button>
+      }
+    </div>
+  }
+</div>
+@if (Model.TotalRegistros == 0)
+{
+  <p class="small text-body-secondary mb-0">Aún no hay tablets autorizadas.</p>
+}
+<nav class="d-flex justify-content-end mt-2" aria-label="Paginación de las tablets" hidden="@(Model.TotalPaginas <= 1)">
+  <ul class="pagination pagination-sm mb-0"><partial name="_Paginacion" model="new Paginacion(Model.Pagina, Model.TotalPaginas)" /></ul>
+</nav>

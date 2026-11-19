@@ -1,0 +1,33 @@
+@model FormularioAreaVista
+@* Campos del área (crear o editar): nombre, sede y dibujo. administracion.js cambia la muestra al elegir el dibujo. *@
+@{
+    var a = Model.Area;
+    var sedeElegida = a?.SedeId ?? Model.SedeId;
+    var escena = a?.Escena ?? EscenasArea.Generica;
+}
+<div class="row g-3" data-id="@a?.Id" data-titulo="@(a is null ? "Nueva área" : $"Editar {a.Nombre}")" data-boton="@(a is null ? "Crear área" : "Guardar cambios")">
+  <div class="col-12 col-sm-7"><label class="form-label" for="arNombre">Nombre *</label><input id="arNombre" class="form-control" maxlength="60" required value="@a?.Nombre" placeholder="Ej.: Horno" data-error="Escribe el nombre."></div>
+  <div class="col-12 col-sm-5">
+    <label class="form-label" for="arSede">Sede *</label>
+    <select id="arSede" class="form-select" required data-error="Elige la sede.">
+      <option value="">Elige…</option>
+      @foreach (var s in Model.Sedes)
+      {
+        <option value="@s.Id" selected="@(s.Id == sedeElegida)">@s.Nombre</option>
+      }
+    </select>
+  </div>
+  <div class="col-12 col-sm-6">
+    <label class="form-label" for="arEscena">Dibujo en el plano *</label>
+    <select id="arEscena" class="form-select">
+      @foreach (var (clave, nombre) in EscenasArea.Todas)
+      {
+        <option value="@clave" selected="@(clave == escena)">@nombre</option>
+      }
+    </select>
+    <div class="form-text">Así se ve el cuarto en el plano; las personas de turno salen encima.</div>
+  </div>
+  <div class="col-12 col-sm-6">
+    <span class="escena-muestra escena-@escena" id="arMuestra" data-escena="@escena" role="img" aria-label="Muestra del dibujo"></span>
+  </div>
+</div>

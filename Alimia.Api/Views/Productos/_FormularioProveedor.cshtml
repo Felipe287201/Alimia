@@ -1,0 +1,13 @@
+@model ProveedorDto?
+@* Campos del formulario de proveedor (crear o editar): el servidor los trae llenos al editar. *@
+@{
+    var p = Model;
+}
+<div class="row g-3" data-id="@p?.Id" data-titulo="@(p is null ? "Nuevo proveedor" : $"Editar {p.Nombre}")" data-boton="@(p is null ? "Crear proveedor" : "Guardar cambios")">
+  <div class="col-12 col-sm-8"><label class="form-label" for="prNombre">Nombre *</label><input id="prNombre" class="form-control" maxlength="120" required value="@p?.Nombre" data-error="Escribe el nombre."></div>
+  <div class="col-12 col-sm-4"><label class="form-label" for="prNit">NIT *</label><input id="prNit" class="form-control" maxlength="20" required value="@p?.Nit" data-error="Escribe el NIT."></div>
+  <div class="col-12 col-sm-6"><label class="form-label" for="prContacto">Contacto</label><input id="prContacto" class="form-control" maxlength="100" value="@p?.NombreContacto"></div>
+  <div class="col-12 col-sm-6"><label class="form-label" for="prTelefono">Teléfono</label><input id="prTelefono" class="form-control" type="tel" maxlength="20" value="@p?.Telefono"></div>
+  <div class="col-12"><label class="form-label" for="prCorreo">Correo</label><input id="prCorreo" class="form-control" type="email" maxlength="120" value="@p?.CorreoElectronico" data-error="El correo no es válido."></div>
+  <div class="col-12"><label class="form-label" for="prDireccion">Dirección</label><input id="prDireccion" class="form-control" maxlength="150" value="@p?.Direccion"></div>
+</div>

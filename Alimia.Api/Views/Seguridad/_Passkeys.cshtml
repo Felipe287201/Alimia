@@ -1,0 +1,16 @@
+@model PasskeysVista
+<p class="small text-body-secondary" id="avisoPasskeys" data-habilitadas="@(Model.Habilitadas ? "1" : "0")">@Model.Aviso</p>
+<div class="list-group mb-3">
+  @foreach (var p in Model.Lista)
+  {
+    <div class="list-group-item d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <div class="min-w-0">
+        <strong>@p.Nombre</strong>
+        <small class="d-block text-body-secondary">Agregada: @Formatos.Fecha(p.FechaCreacion) · Último uso: @Formatos.Fecha(p.FechaUltimoUso)</small>
+      </div>
+      <button class="btn btn-sm btn-outline-danger boton-eliminar" type="button" data-id="@p.Id" data-nombre="@p.Nombre">
+        <icono nombre="papelera" /> Eliminar
+      </button>
+    </div>
+  }
+</div>

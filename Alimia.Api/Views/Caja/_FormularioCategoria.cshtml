@@ -1,0 +1,27 @@
+@model CategoriaCajaDto?
+@* Campos de la categoría (crear o editar). *@
+@{
+    var c = Model;
+}
+<div class="row g-3" data-id="@c?.Id" data-titulo="@(c is null ? "Nueva categoría" : $"Editar {c.Nombre}")" data-boton="@(c is null ? "Crear categoría" : "Guardar cambios")">
+  <div class="col-12"><label class="form-label" for="ctNombre">Nombre *</label><input id="ctNombre" class="form-control" maxlength="80" required value="@c?.Nombre" placeholder="Ej.: Gasolina" data-error="Escribe el nombre."></div>
+  <div class="col-12 col-sm-6">
+    <label class="form-label" for="ctClasificacion">Clasificación *</label>
+    <select id="ctClasificacion" class="form-select">
+      @foreach (var clasificacion in Enum.GetValues<ClasificacionCaja>())
+      {
+        <option value="@clasificacion" selected="@(c?.Clasificacion == clasificacion)">@ReglasCaja.Nombre(clasificacion)</option>
+      }
+    </select>
+    <div class="form-text">Costo: lo que cuesta producir. Gasto: lo demás. Ingreso: plata que entra fuera de las ventas.</div>
+  </div>
+  <div class="col-12 col-sm-6">
+    <label class="form-label" for="ctArea">Área *</label>
+    <select id="ctArea" class="form-select">
+      @foreach (var area in Enum.GetValues<AreaCaja>())
+      {
+        <option value="@area" selected="@(c?.Area == area)">@ReglasCaja.Nombre(area)</option>
+      }
+    </select>
+  </div>
+</div>

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200">
+  <!-- Preparación de masa vista desde arriba: mesa larga de acero con bandejas de masa, molino y bultos de maíz. -->
+  <rect width="320" height="200" fill="#f5f1e6"/>
+  <rect width="320" height="12" fill="#ddd3bf"/>
+  <rect x="262" y="16" width="46" height="40" rx="6" fill="#9aa2ab"/>
+  <circle cx="285" cy="36" r="13" fill="#7c848d"/><circle cx="285" cy="36" r="7" fill="#f2d27a"/>
+  <rect x="30" y="74" width="230" height="52" rx="6" fill="#cdd2d8"/>
+  <rect x="30" y="121" width="230" height="5" rx="2" fill="#aab1b9"/>
+  <g fill="#f7f4ee" stroke="#d6cfc3" stroke-width="1.5"><rect x="44" y="82" width="56" height="36" rx="5"/><rect x="117" y="82" width="56" height="36" rx="5"/><rect x="190" y="82" width="56" height="36" rx="5"/></g>
+  <g fill="#f0d17c"><ellipse cx="72" cy="100" rx="18" ry="11"/><ellipse cx="145" cy="100" rx="18" ry="11"/><ellipse cx="218" cy="100" rx="14" ry="9"/></g>
+  <g fill="#e6d3ac" stroke="#c8ae7c" stroke-width="1.5"><rect x="268" y="138" width="38" height="26" rx="6"/><rect x="268" y="168" width="38" height="26" rx="6"/></g>
+  <g fill="#c8ae7c"><rect x="283" y="138" width="8" height="4" rx="1"/><rect x="283" y="168" width="8" height="4" rx="1"/></g>
+</svg>

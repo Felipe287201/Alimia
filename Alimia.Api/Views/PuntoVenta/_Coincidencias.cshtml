@@ -1,0 +1,12 @@
+@model IReadOnlyList<PrendaDto>
+@* Varias prendas tienen ese nombre: se escoge una (se vuelve a buscar por su código). *@
+<div class="list-group mb-3" aria-label="Prendas que coinciden">
+  @foreach (var p in Model)
+  {
+    <button type="button" class="list-group-item list-group-item-action d-flex align-items-center gap-2" data-escoger="@p.Codigo">
+      <span class="me-auto text-start"><span class="fw-semibold d-block lh-sm">@p.Nombre</span><span class="small text-body-secondary">@p.Codigo</span></span>
+      <span class="small text-body-secondary text-nowrap">Hay @Formatos.Numero(p.StockActual)</span>
+      <span class="fw-semibold text-nowrap">@(p.PrecioVenta is { } precio ? Formatos.Pesos(precio) : "Sin precio")</span>
+    </button>
+  }
+</div>

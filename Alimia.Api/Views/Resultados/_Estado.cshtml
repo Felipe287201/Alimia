@@ -1,0 +1,98 @@
+@model EstadoResultadosDto
+@* Estado de resultados del período: ventas por vendedor y por cliente y, debajo, de las ventas a la utilidad. Cada valor con la parte
+   de las ventas que representa. *@
+@{
+    var e = Model;
+    Func<decimal, string> parte = valor => e.PorcentajeDeVentas(valor) is { } p ? $"{Formatos.Numero(Math.Round(p, 1))} %" : "";
+    Func<decimal, string> color = valor => valor < 0 ? "text-danger" : "";
+}
+<div class="small text-body-secondary mb-2">Del @Formatos.Dia(e.Desde) al @Formatos.Dia(e.Hasta)</div>
+
+<h3 class="h6 fw-semibold mt-1">Ventas por vendedor</h3>
+<div class="table-responsive mb-4">
+  <table class="table table-sm align-middle mb-0 tabla-datos tabla-apilable">
+    <thead><tr><th>Vendedor</th><th class="celda-numero">A clientes</th><th class="celda-numero">Planillas</th><th class="celda-numero">Total</th><th class="celda-numero">Participación</th></tr></thead>
+    <tbody>
+      @foreach (var v in e.Ventas)
+      {
+        <tr>
+          <td class="fw-semibold">@v.Vendedor</td>
+          <td data-label="A clientes" class="celda-numero">@Formatos.Pesos(v.Clientes)</td>
+          <td data-label="Planillas" class="celda-numero">@Formatos.Pesos(v.Planillas)</td>
+          <td data-label="Total" class="celda-numero fw-semibold">@Formatos.Pesos(v.Total)</td>
+          <td data-label="Participación" class="celda-numero">@parte(v.Total)</td>
+        </tr>
+      }
+      @if (e.Ventas.Count == 0)
+      {
+        <tr class="tabla-vacia"><td colspan="5" class="text-center text-body-secondary py-4">No hubo ventas en este período.</td></tr>
+      }
+    </tbody>
+  </table>
+</div>
+
+<h3 class="h6 fw-semibold mt-1">Ventas por cliente</h3>
+<div class="table-responsive mb-4">
+  <table class="table table-sm align-middle mb-0 tabla-datos tabla-apilable">
+    <thead><tr><th>Cliente</th><th class="celda-numero">Vendido</th><th class="celda-numero">Participación</th></tr></thead>
+    <tbody>
+      @foreach (var c in e.PorCliente)
+      {
+        <tr>
+          <td class="fw-semibold">@c.Concepto</td>
+          <td data-label="Vendido" class="celda-numero">@Formatos.Pesos(c.Valor)</td>
+          <td data-label="Participación" class="celda-numero">@parte(c.Valor)</td>
+        </tr>
+      }
+      @if (e.PorCliente.Count == 0)
+      {
+        <tr class="tabla-vacia"><td colspan="3" class="text-center text-body-secondary py-4">No hubo ventas en este período.</td></tr>
+      }
+    </tbody>
+  </table>
+</div>
+
+<div class="table-responsive">
+  <table class="table table-sm align-middle mb-0">
+    <thead><tr><th>Concepto</th><th class="celda-numero">Valor</th><th class="celda-numero">De las ventas</th></tr></thead>
+    <tbody>
+      <tr class="fw-semibold"><td>Ventas</td><td class="celda-numero">@Formatos.Pesos(e.TotalVentas)</td><td class="celda-numero">@parte(e.TotalVentas)</td></tr>
+      <tr><td>− Costo de lo vendido (por receta; insumos, a su costo)</td><td class="celda-numero">@Formatos.Pesos(e.CostoVendido)</td><td class="celda-numero">@parte(e.CostoVendido)</td></tr>
+      @if (e.Perdidas.Count > 0)
+      {
+        <tr><td colspan="3" class="small text-body-secondary pt-3">Pérdidas y ajustes</td></tr>
+        @foreach (var l in e.Perdidas)
+        {
+          <tr><td class="ps-3">− @l.Concepto</td><td class="celda-numero @color(l.Valor)">@Formatos.Pesos(l.Valor)</td><td class="celda-numero">@parte(l.Valor)</td></tr>
+        }
+      }
+      @if (e.Costos.Count > 0)
+      {
+        <tr><td colspan="3" class="small text-body-secondary pt-3">Costos anotados en Caja</td></tr>
+        @foreach (var l in e.Costos)
+        {
+          <tr><td class="ps-3">− @l.Concepto</td><td class="celda-numero">@Formatos.Pesos(l.Valor)</td><td class="celda-numero">@parte(l.Valor)</td></tr>
+        }
+      }
+      <tr class="fw-semibold table-group-divider"><td>Utilidad bruta</td><td class="celda-numero @color(e.UtilidadBruta)">@Formatos.Pesos(e.UtilidadBruta)</td><td class="celda-numero">@parte(e.UtilidadBruta)</td></tr>
+      @foreach (var g in e.Gastos)
+      {
+        <tr><td colspan="3" class="small text-body-secondary pt-3">Gastos de @ReglasCaja.Nombre(g.Area).ToLowerInvariant()</td></tr>
+        @foreach (var l in g.Lineas)
+        {
+          <tr><td class="ps-3">− @l.Concepto</td><td class="celda-numero">@Formatos.Pesos(l.Valor)</td><td class="celda-numero">@parte(l.Valor)</td></tr>
+        }
+      }
+      @if (e.OtrosIngresos.Count > 0)
+      {
+        <tr><td colspan="3" class="small text-body-secondary pt-3">Otros ingresos</td></tr>
+        @foreach (var l in e.OtrosIngresos)
+        {
+          <tr><td class="ps-3">+ @l.Concepto</td><td class="celda-numero">@Formatos.Pesos(l.Valor)</td><td class="celda-numero">@parte(l.Valor)</td></tr>
+        }
+      }
+      <tr class="fw-semibold fs-6 table-group-divider"><td>Utilidad del período</td><td class="celda-numero @color(e.Utilidad)">@Formatos.Pesos(e.Utilidad)</td><td class="celda-numero">@parte(e.Utilidad)</td></tr>
+    </tbody>
+  </table>
+</div>
+<p class="small text-body-secondary mt-2 mb-0">Los pagos a proveedores no se restan: lo comprado ya está en el costo de lo vendido. Las comisiones cuentan en la quincena que termina en el período.</p>

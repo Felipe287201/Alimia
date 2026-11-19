@@ -1,0 +1,69 @@
+@model ConsumoDto?
+@using System.Globalization
+@* Gráfica de consumo del insumo elegido: 4 barras del periodo y la línea de lo esperado. *@
+@if (Model is null)
+{
+  <div data-producto-id="" data-producto="" class="text-body-secondary small text-center py-5">Aún no hay insumos. Cuando los crees, aquí verás su consumo.</div>
+  return;
+}
+@{
+    var periodo = GraficaConsumo.DePeriodo(Model.Periodo);
+    var unidad = Model.UnidadMedida;
+    var maximo = Math.Max(Model.Barras.Max(b => b.Cantidad), Model.Esperado) * GraficaConsumo.MargenSuperior;
+    if (maximo == 0) maximo = 1;
+    var sinDatos = Model.Barras.All(b => b.Cantidad == 0);
+    var ultima = Model.Barras.Count - 1;
+    string Porcentaje(decimal valor) => (valor / maximo * 100).ToString("0.##", CultureInfo.InvariantCulture);
+    var descripcion = string.Join(", ", Model.Barras.Select((b, i) => $"{periodo.Barras[i]} {Formatos.Numero(b.Cantidad)} {unidad}"));
+    var claseNivel = GraficaConsumo.ClaseNivel(Model.Nivel);
+}
+<div data-producto-id="@Model.ProductoId" data-producto="@Model.Producto">
+  <div class="grafica-consumo">
+    @if (sinDatos)
+    {
+      <div class="text-body-secondary small text-center py-5">Aún no hay consumo registrado para @Model.Producto.<br>
+        Usa el botón <icono nombre="restar" /> de la tabla para registrar lo que se usa.</div>
+    }
+    else
+    {
+      <div class="grafica-zona" role="img" aria-label="Consumo de @Model.Producto @periodo.Texto: @descripcion. Esperado @Formatos.Numero(Model.Esperado) @unidad.">
+        @if (Model.Esperado > 0)
+        {
+          <div class="linea-esperado" style="bottom:@Porcentaje(Model.Esperado)%"></div>
+        }
+        @for (var i = 0; i < Model.Barras.Count; i++)
+        {
+          var barra = Model.Barras[i];
+          var alto = Porcentaje(barra.Cantidad);
+          <div class="grafica-columna" title="@barra.Desde.ToString("yyyy-MM-dd") a @barra.Hasta.ToString("yyyy-MM-dd")">
+            <span class="grafica-valor" style="bottom:calc(@alto% + .3rem)">@Formatos.Numero(barra.Cantidad) @unidad</span>
+            <div class="grafica-barra @(i == ultima && Model.Nivel == NivelesConsumo.Alto ? "barra-alta" : "")" style="height:@alto%"></div>
+          </div>
+        }
+      </div>
+      <div class="grafica-etiquetas">
+        @foreach (var etiqueta in periodo.Barras)
+        {
+          <span>@etiqueta</span>
+        }
+      </div>
+      @if (Model.Esperado > 0)
+      {
+        <div class="grafica-leyenda"><span class="muestra-esperado"></span>Esperado: @Formatos.Numero(Model.Esperado) @unidad @periodo.Texto</div>
+      }
+    }
+  </div>
+  <div class="d-flex flex-wrap align-items-center gap-2 border-top pt-3 mt-3 small">
+    @if (claseNivel is null)
+    {
+      <span class="text-body-secondary">Aún no hay historial suficiente para comparar con lo esperado.</span>
+    }
+    else
+    {
+      <span class="badge rounded-pill insignia-estado @claseNivel">@Model.Nivel</span>
+      <span>Gastas @Formatos.Numero(Model.Actual) @unidad @periodo.Texto@(Model.Nivel == NivelesConsumo.Normal
+        ? ", dentro de lo esperado"
+        : $": {Math.Abs(Model.Variacion)} % {(Model.Variacion > 0 ? "más" : "menos")} de lo esperado").</span>
+    }
+  </div>
+</div>

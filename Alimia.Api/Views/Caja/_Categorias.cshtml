@@ -1,0 +1,18 @@
+@model IReadOnlyList<CategoriaCajaDto>
+@* Filas de Caja › Categorías (solo el administrador). *@
+@foreach (var c in Model)
+{
+  <tr>
+    <td class="fw-semibold">@c.Nombre</td>
+    <td data-label="Área">@ReglasCaja.Nombre(c.Area)</td>
+    <td data-label="Clasificación">@ReglasCaja.Nombre(c.Clasificacion)</td>
+    <td class="text-end text-nowrap celda-acciones">
+      <button class="btn btn-sm btn-outline-secondary editar-categoria" type="button" data-id="@c.Id" title="Editar" aria-label="Editar @c.Nombre"><icono nombre="lapiz" /><span class="solo-apilada ms-1">Editar</span></button>
+      <button class="btn btn-sm btn-outline-secondary desactivar-categoria" type="button" data-id="@c.Id" data-nombre="@c.Nombre" title="Desactivar" aria-label="Desactivar @c.Nombre"><icono nombre="papelera" /><span class="solo-apilada ms-1">Desactivar</span></button>
+    </td>
+  </tr>
+}
+@if (Model.Count == 0)
+{
+  <tr class="tabla-vacia"><td colspan="4" class="text-center text-body-secondary py-4">Aún no hay categorías. Créalas con «Nueva categoría» (ej.: Luz, Arriendo, Gasolina) para poder anotar gastos.</td></tr>
+}

@@ -1,0 +1,35 @@
+@model FilasCajasVista
+@* Filas de Caja › Cajas, con su saldo. Cuadrar lo hace quien la ve; editar y desactivar, el administrador. *@
+@foreach (var c in Model.Cajas)
+{
+  <tr>
+    <td>
+      <div class="fw-semibold lh-sm">@c.Nombre</div>
+      <div class="small text-body-secondary">
+        @ReglasCaja.Nombre(c.Tipo)
+        @if (c.Principal)
+        {
+          <span class="badge text-bg-primary ms-1">Principal</span>
+        }
+      </div>
+    </td>
+    <td data-label="Responsable">@(c.Responsable ?? "Administrador")</td>
+    <td data-label="Saldo" class="celda-numero fw-semibold @(c.Saldo < 0 ? "text-danger" : "")">@Formatos.Pesos(c.Saldo)</td>
+    <td data-label="Último cuadre">@(c.UltimoCuadre is null ? "Nunca" : Formatos.Fecha(c.UltimoCuadre))</td>
+    <td class="text-end text-nowrap celda-acciones">
+      <button class="btn btn-sm btn-outline-primary cuadrar-caja" type="button" data-id="@c.Id">Cuadrar</button>
+      @if (Model.EsAdministrador)
+      {
+        <button class="btn btn-sm btn-outline-secondary editar-caja" type="button" data-id="@c.Id" title="Editar" aria-label="Editar @c.Nombre"><icono nombre="lapiz" /><span class="solo-apilada ms-1">Editar</span></button>
+        @if (!c.Principal)
+        {
+          <button class="btn btn-sm btn-outline-secondary desactivar-caja" type="button" data-id="@c.Id" data-nombre="@c.Nombre" title="Desactivar" aria-label="Desactivar @c.Nombre"><icono nombre="papelera" /><span class="solo-apilada ms-1">Desactivar</span></button>
+        }
+      }
+    </td>
+  </tr>
+}
+@if (Model.Cajas.Count == 0)
+{
+  <tr class="tabla-vacia"><td colspan="5" class="text-center text-body-secondary py-4">No tienes cajas a tu cargo. Lo que vendes en efectivo entra a la caja principal; si necesitas una propia, pídesela al administrador.</td></tr>
+}

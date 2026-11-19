@@ -1,0 +1,42 @@
+@model TarjetaAlertaVista
+<div class="card h-100 shadow-sm tarjeta-estado @Model.ClaseEstado">
+  <div class="card-body py-2 px-3">
+    <div class="d-flex align-items-center gap-2 mb-2">
+      <span class="punto flex-shrink-0"></span>
+      <h2 class="h6 fw-semibold mb-0 text-nowrap">@Model.Estado <span class="badge rounded-pill insignia-estado ms-1">@Model.Productos.Count</span></h2>
+      <button class="btn btn-link btn-sm link-secondary ms-auto p-0 text-decoration-none text-nowrap flex-shrink-0 ver-todos" type="button" data-estado="@Model.Estado">Ver todos <icono nombre="flecha-derecha" /></button>
+    </div>
+    @foreach (var p in Model.Productos.Take(TarjetaAlertaVista.Visibles))
+    {
+      var unidad = p.UnidadMedida;
+      var sugerida = ReglasInventario.CantidadSugerida(p.StockActual, p.StockMinimo);
+      <div class="d-flex align-items-center justify-content-between gap-2 py-1 border-top">
+        <a href="/productos/editar/@p.Id" class="link-body-emphasis link-underline-opacity-0 link-underline-opacity-75-hover text-truncate min-w-0">@p.Nombre</a>
+        <span class="d-flex align-items-center gap-2 flex-shrink-0 small">
+          <span class="texto-estado">
+            @if (Model.Estado == ReglasInventario.Agotado)
+            {
+              @($"{Formatos.Numero(p.StockActual)} {unidad}")
+            }
+            else if (Model.Estado == ReglasInventario.PorAgotarse)
+            {
+              @($"{Formatos.Numero(p.StockActual)}/{Formatos.Numero(p.StockMinimo)} {unidad}")
+            }
+            else
+            {
+              var dias = ReglasInventario.DiasParaVencer(p.FechaVencimiento!.Value);
+              @(dias < 0 ? "Vencido" : dias == 0 ? "Vence hoy" : $"Vence en {dias} día{(dias == 1 ? "" : "s")}")
+            }
+          </span>
+          <button class="btn btn-outline-primary btn-sm py-0 boton-pedir" type="button" data-id="@p.Id"
+                  data-titulo="Pedir @p.Nombre.ToLower()" data-unidad="@unidad" data-sugerida="@FormularioInvarianteFactory.ParaCampo(sugerida)"
+                  data-explicacion="Hay @Formatos.Numero(p.StockActual) @unidad y el mínimo es @Formatos.Numero(p.StockMinimo) @unidad. Se sugiere llegar al doble del mínimo (@Formatos.Numero(p.StockMinimo * ReglasInventario.FactorReposicion) @unidad).">Pedir</button>
+        </span>
+      </div>
+    }
+    @if (Model.Productos.Count == 0)
+    {
+      <div class="small text-body-secondary">Sin productos</div>
+    }
+  </div>
+</div>

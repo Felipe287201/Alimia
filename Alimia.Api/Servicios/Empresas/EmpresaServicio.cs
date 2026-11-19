@@ -1,0 +1,157 @@
+using Alimia.Api.Data;
+using Alimia.Api.Excepciones;
+using Alimia.Api.Models;
+using Alimia.Api.Seguridad;
+using Microsoft.EntityFrameworkCore;
+
+namespace Alimia.Api.Servicios.Empresas;
+
+/// <summary>
+/// Empresas cliente (Administración › Empresas, solo el Desarrollador): crearlas con su primer Administrador, editar
+/// sus datos y su tipo de sistema (POS con opciones fijas, o completo con las que se escojan), suspenderlas o
+/// reactivarlas, y entrar a una para darle soporte. No se borran: sus ventas, caja e inventario se conservan. El Desarrollador es global: su sesión cambia de
+/// empresa y todo lo que hace queda en la auditoría de esa empresa.
+/// </summary>
+public class EmpresaServicio : IEmpresaServicio
+{
+    private readonly AlimiaDbContext _contexto;
+    private readonly IHttpContextAccessor _http;
+    private readonly ContextoEmpresa _empresa;
+    private readonly Auditoria _auditoria;
+
+    public EmpresaServicio(AlimiaDbContext contexto, IHttpContextAccessor http, ContextoEmpresa empresa, Auditoria auditoria)
+    {
+        _contexto = contexto;
+        _http = http;
+        _empresa = empresa;
+        _auditoria = auditoria;
+    }
+
+    private HttpContext Http => _http.HttpContext ?? throw new InvalidOperationException("Sin petición HTTP.");
+    private int DesarrolladorId => Http.User.UsuarioId();
+
+    public async Task<IReadOnlyList<EmpresaDto>> ListarAsync(CancellationToken cancelacion) =>
+        await _contexto.Empresas.AsNoTracking().OrderBy(e => e.Nombre)
+            .Select(e => new EmpresaDto(e.Id, e.Nombre, e.Nit, e.Activa, e.TipoSistema, e.FechaCreacion))
+            .ToListAsync(cancelacion);
+
+    public async Task<EmpresaCreadaDto> CrearAsync(CrearEmpresaDto datos)
+    {
+        var cedula = datos.CedulaAdministrador.Trim();
+        if (await _contexto.CedulasIngreso.AnyAsync(c => c.Cedula == cedula))
+            throw new ConflictoException($"La cédula {cedula} ya tiene una cuenta en Alimia.");
+        var modulos = ModulosElegidos(datos);
+
+        var empresaSesion = _empresa.EmpresaId;
+        await using var transaccion = await _contexto.Database.BeginTransactionAsync();
+        var empresa = new Empresa();
+        AplicarDatos(empresa, datos);
+        _contexto.Empresas.Add(empresa);
+        await _contexto.SaveChangesAsync();
+
+        // Lo que sigue (datos iniciales, administrador y su auditoría) queda en la empresa nueva.
+        _empresa.Usar(empresa.Id);
+        var claveTemporal = Claves.GenerarTemporal();
+        var administrador = new Usuario
+        {
+            Cedula = cedula,
+            Nombres = datos.NombresAdministrador.Trim(),
+            Apellidos = datos.ApellidosAdministrador.Trim(),
+            Cargo = await DatosInicialesEmpresa.AgregarAsync(_contexto, datos.TipoNegocio),
+            RolId = await _contexto.Roles.Where(r => r.NivelAcceso == NivelesAcceso.Total).Select(r => r.Id).FirstAsync(),
+            Telefono = Limpiar(datos.TelefonoAdministrador),
+            FechaIngreso = DateOnly.FromDateTime(DateTime.Today)
+        };
+        PoliticaClaves.Asignar(administrador, claveTemporal, debeCambiarla: true);
+        _contexto.Usuarios.Add(administrador);
+        _contexto.EmpresasModulos.AddRange(modulos.Select(m => new EmpresaModulo { EmpresaId = empresa.Id, Modulo = m }));
+        await _contexto.SaveChangesAsync();
+        await _auditoria.RegistrarYGuardarAsync(EventosAuditoria.EmpresaCreada, true, administrador,
+            $"Empresa «{empresa.Nombre}» y su primer administrador, por el usuario {DesarrolladorId}");
+        await transaccion.CommitAsync();
+        _empresa.Usar(empresaSesion);
+
+        return new EmpresaCreadaDto(empresa.Id, administrador.Cedula, claveTemporal);
+    }
+
+    /// <summary>Suspendida: sus sesiones se cierran en la siguiente petición y nadie de ella puede entrar. No se borra nada.</summary>
+    public async Task CambiarActivaAsync(int id, CambiarActivoDto datos)
+    {
+        var empresa = await EmpresaAsync(id);
+        empresa.Activa = datos.Activo;
+        _auditoria.Registrar(datos.Activo ? EventosAuditoria.EmpresaReactivada : EventosAuditoria.EmpresaSuspendida, true,
+            detalle: $"«{empresa.Nombre}» por el usuario {DesarrolladorId}");
+        await _contexto.SaveChangesAsync();
+    }
+
+    /// <summary>La sesión del Desarrollador pasa a trabajar con esa empresa (también si está suspendida, para revisarla).</summary>
+    public async Task EntrarAsync(int id)
+    {
+        var empresa = await EmpresaAsync(id);
+        var usuario = await _contexto.Usuarios.Include(u => u.Rol).FirstAsync(u => u.Id == DesarrolladorId);
+        if (usuario.EmpresaId is not null) throw new AccesoDenegadoException("Solo las cuentas globales cambian de empresa.");
+
+        _empresa.Usar(empresa.Id);
+        await _auditoria.RegistrarYGuardarAsync(EventosAuditoria.EmpresaEntrada, true, usuario, $"Entró a «{empresa.Nombre}» para dar soporte");
+        await Sesiones.IniciarAsync(Http, usuario, empresa.Id);
+    }
+
+    /// <summary>De vuelta al panel general: la sesión queda sin empresa.</summary>
+    public async Task SalirAsync()
+    {
+        var usuario = await _contexto.Usuarios.Include(u => u.Rol).FirstAsync(u => u.Id == DesarrolladorId);
+        await _auditoria.RegistrarYGuardarAsync(EventosAuditoria.EmpresaSalida, true, usuario, "Volvió a su panel general");
+        _empresa.Usar(null);
+        await Sesiones.IniciarAsync(Http, usuario, null);
+    }
+
+    public async Task<EmpresaEdicionDto> ObtenerAsync(int id, CancellationToken cancelacion)
+    {
+        var empresa = await EmpresaAsync(id);
+        var modulos = await _contexto.EmpresasModulos.AsNoTracking().Where(m => m.EmpresaId == id).Select(m => m.Modulo).ToListAsync(cancelacion);
+        return new EmpresaEdicionDto(empresa.Id, empresa.Nombre, empresa.Nit, empresa.TipoSistema, modulos);
+    }
+
+    /// <summary>
+    /// Las opciones nuevas se aplican en la siguiente pantalla de cada persona de la empresa (el menú y los permisos se
+    /// leen en cada petición).
+    /// </summary>
+    public async Task EditarAsync(int id, DatosEmpresaDto datos)
+    {
+        var empresa = await EmpresaAsync(id);
+        var modulos = ModulosElegidos(datos);
+        AplicarDatos(empresa, datos);
+
+        var actuales = await _contexto.EmpresasModulos.Where(m => m.EmpresaId == id).ToListAsync();
+        _contexto.EmpresasModulos.RemoveRange(actuales.Where(m => !modulos.Contains(m.Modulo)));
+        _contexto.EmpresasModulos.AddRange(modulos.Where(m => actuales.All(a => a.Modulo != m))
+            .Select(m => new EmpresaModulo { EmpresaId = id, Modulo = m }));
+        var nombres = ModulosSistema.Todos.Where(m => modulos.Contains(m.Clave)).Select(m => m.Nombre);
+        _auditoria.Registrar(EventosAuditoria.EmpresaEditada, true,
+            detalle: $"«{empresa.Nombre}», {ReglasEmpresa.Nombre(empresa.TipoSistema)}: {string.Join(", ", nombres)}. Por el usuario {DesarrolladorId}");
+        await _contexto.SaveChangesAsync();
+    }
+
+    private static void AplicarDatos(Empresa empresa, DatosEmpresaDto datos)
+    {
+        empresa.Nombre = datos.Nombre.Trim();
+        empresa.Nit = Limpiar(datos.Nit);
+        empresa.TipoSistema = datos.TipoSistema;
+    }
+
+    /// <summary>POS: siempre las mismas. Completo: las escogidas (al menos una, y que existan).</summary>
+    private static IReadOnlyList<string> ModulosElegidos(DatosEmpresaDto datos)
+    {
+        if (datos.TipoSistema == TipoSistema.Pos) return ModulosSistema.SistemaPos;
+        var modulos = datos.Modulos.Distinct().ToList();
+        var desconocido = modulos.FirstOrDefault(m => !ModulosSistema.Existe(m));
+        if (desconocido is not null) throw new ReglaNegocioException($"La opción '{desconocido}' no existe.");
+        if (modulos.Count == 0) throw new ReglaNegocioException("Enciende al menos una opción del menú.");
+        return modulos;
+    }
+
+    private async Task<Empresa> EmpresaAsync(int id) =>
+        await _contexto.Empresas.FirstOrDefaultAsync(e => e.Id == id) ?? throw new RecursoNoEncontradoException("La empresa", id);
+
+    private static string? Limpiar(string? texto) => string.IsNullOrWhiteSpace(texto) ? null : texto.Trim();
+}

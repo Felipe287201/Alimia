@@ -1,0 +1,62 @@
+@model ProduccionVista
+@{
+    ViewData["Title"] = "Producción";
+}
+@section Scripts {
+  <script src="/js/paginas/produccion.js" asp-append-version="true" defer></script>
+}
+<div class="encabezado-pagina mb-3"><h1 class="h3 mb-0">Producción</h1></div>
+<partial name="_Avisos" />
+<div id="mensaje" class="alert d-none" role="alert"></div>
+<partial name="_Pestanas" model='new PestanasVista("Secciones de producción", [new("plan", "Plan del día"), new("terminado", "Producto terminado")])' />
+
+<section class="card shadow-sm" data-seccion="plan">
+  <div class="card-body">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+      <h2 class="h6 fw-semibold card-title mb-0">Plan del día</h2>
+      <input id="fechaPlan" class="form-control form-control-sm w-auto" type="date" value="@Model.Plan.Plan.Fecha.ToString("yyyy-MM-dd")" aria-label="Fecha del plan">
+    </div>
+    <p class="small text-body-secondary mb-3">Cuánto producir de cada referencia. Al registrar lo que salió se descuentan los insumos de la receta y se suma al producto terminado.</p>
+    <div id="plan"><partial name="_Plan" model="Model.Plan" /></div>
+  </div>
+</section>
+
+<section class="card shadow-sm" data-seccion="terminado" hidden>
+  <div class="card-body">
+    <h2 class="h6 fw-semibold card-title mb-1">Producto terminado</h2>
+    <p class="small text-body-secondary mb-3">Lo que está listo para vender, a su costo. Al cerrar la semana, cuenta lo que hay de verdad con «Contar».</p>
+    <div id="terminado"><partial name="_Terminado" model="Model.Terminado" /></div>
+  </div>
+</section>
+
+<ventana id="modalProducido" titulo="Registrar lo producido" titulo-id="tituloProducido" formulario="formProducido" recortar-titulo="true">
+  <div class="modal-body">
+    <p class="small text-body-secondary">Se descuentan de la bodega los insumos que gasta según la receta y se suma al producto terminado.</p>
+    <label class="form-label small fw-semibold mb-1" for="cantidadProducida">¿Cuántas salieron? *</label>
+    <div class="input-group">
+      <input id="cantidadProducida" class="form-control" type="number" min="0.01" step="any" inputmode="decimal" required data-error="Escribe cuántas salieron (mayor que cero).">
+      <span class="input-group-text">@ProduccionServicio.UnidadTerminado</span>
+    </div>
+    <div id="producidoMensaje" class="alert d-none mt-3" role="alert"></div>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+    <button type="submit" class="btn btn-sm btn-primary" id="guardarProducido">Registrar</button>
+  </div>
+</ventana>
+
+<ventana id="modalContar" titulo="Contar" titulo-id="tituloContar" formulario="formContar" recortar-titulo="true">
+  <div class="modal-body">
+    <p class="small text-body-secondary">Cuenta lo que hay de verdad. Si no cuadra con el sistema, queda un ajuste con tu nombre.</p>
+    <label class="form-label small fw-semibold mb-1" for="cantidadContada">Cantidad contada *</label>
+    <div class="input-group">
+      <input id="cantidadContada" class="form-control" type="number" min="0" step="any" inputmode="decimal" required data-error="Escribe lo que contaste (0 o más).">
+      <span class="input-group-text">@ProduccionServicio.UnidadTerminado</span>
+    </div>
+    <div id="contarMensaje" class="alert d-none mt-3" role="alert"></div>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+    <button type="submit" class="btn btn-sm btn-primary" id="guardarConteo">Guardar conteo</button>
+  </div>
+</ventana>

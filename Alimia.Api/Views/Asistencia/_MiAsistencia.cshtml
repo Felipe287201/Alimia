@@ -1,0 +1,23 @@
+@model EstadoMarcacionDto
+@* Sin turno abierto pide marcar el ingreso; con turno abierto muestra el ingreso (✓) y pide la salida. *@
+<section class="card shadow-sm mb-3 mi-asistencia @(Model.EnTurno ? "en-turno" : "por-ingresar")" aria-live="polite" data-en-turno="@(Model.EnTurno ? "1" : "0")">
+<div class="card-body d-flex flex-wrap align-items-center gap-3">
+  <span class="mi-asistencia-icono flex-shrink-0" aria-hidden="true"><icono nombre="@(Model.EnTurno ? "hecho" : "reloj")" /></span>
+  <div class="me-auto min-w-0">
+    <h2 class="h6 fw-semibold card-title mb-1">@(Model.EnTurno ? $"Ingreso marcado a las {Formatos.Hora(Model.FechaEntrada)}" : "Marca tu ingreso")</h2>
+    <div class="small text-body-secondary">
+      @(Model.EnTurno
+          ? $"Llevas {PersonaTurno.TiempoEnTurno(Model.FechaEntrada!.Value)} en turno. Al terminar, marca tu salida."
+          : "No estás en turno. Al llegar, marca tu ingreso con tu foto.")
+    </div>
+  </div>
+  @if (Model.EnTurno)
+  {
+    <button class="btn btn-sm btn-success" type="button" id="marcarMia"><icono nombre="hecho" /> Marcar salida</button>
+  }
+  else
+  {
+    <button class="btn btn-sm btn-primary" type="button" id="marcarMia"><icono nombre="camara" /> Marcar ingreso</button>
+  }
+</div>
+</section>

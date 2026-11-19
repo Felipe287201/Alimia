@@ -1,0 +1,55 @@
+@model SesionDto
+@{
+    var controlador = ViewContext.RouteData.Values["controller"]!.ToString()!.ToLowerInvariant();
+    var accion = ViewContext.RouteData.Values["action"]!.ToString()!.ToLowerInvariant();
+    // Guía del botón «?»: opcion:<opción> u opcion:<opción>/<página> (ver ayuda-opciones.js). La vista puede fijar otra.
+    var guia = ViewData["Guia"] as string ?? (accion == "index" ? $"opcion:{controlador}" : $"opcion:{controlador}/{accion}");
+    var sinLeer = Model.NotificacionesSinLeer;
+    var iniciales = FormatoSesion.Iniciales(Model.Nombre);
+}
+@* Botones redondos de ayuda, notificaciones y tema, y el avatar con su menú (seguridad y salir). *@
+<div class="d-flex align-items-center gap-2 ms-auto">
+  @* Al administrador, la ayuda le ofrece además la guía «Primeros pasos». *@
+  <button class="boton-redondo" type="button" data-ayuda="@guia" title="Ayuda de esta pantalla" aria-label="Ayuda de esta pantalla"
+          data-primeros-pasos="@(Model.NivelAcceso >= NivelesAcceso.Total ? InicioController.RutaPrimerosPasos : null)"><icono nombre="pregunta" /></button>
+  <button class="boton-redondo" type="button" id="abrirNotificaciones" title="Notificaciones"
+          aria-label="Notificaciones@(sinLeer > 0 ? $", {sinLeer} sin leer" : "")">
+    <icono nombre="campana" />
+    <span class="punto-notificacion" id="puntoNotificaciones" hidden="@(sinLeer == 0)"></span>
+  </button>
+  <button class="boton-redondo" type="button" id="cambiarTema"></button>
+  <div class="dropdown">
+    <button class="tarjeta-usuario dropdown-toggle @FormatoSesion.ClaseRol(Model.NivelAcceso)" type="button" data-bs-toggle="dropdown"
+            aria-expanded="false" aria-label="Menú de @Model.Nombre">
+      <span class="avatar" aria-hidden="true">
+        @if (iniciales.Length > 0) { @iniciales } else { <icono nombre="usuario" /> }
+        <span class="avatar-insignia"><icono nombre="usuario" /></span>
+      </span>
+      <span class="d-none d-md-flex flex-column lh-sm min-w-0 text-start">
+        <span class="usuario-nombre text-truncate">@Model.Nombre</span>
+        <span class="usuario-rol">@Model.Rol</span>
+      </span>
+    </button>
+    <ul class="dropdown-menu dropdown-menu-end shadow menu-cuenta">
+      <li class="px-3 pt-2 pb-1">
+        <div class="fw-semibold text-truncate">@Model.Nombre</div>
+        <div class="small text-body-secondary">Rol @Model.Rol</div>
+        <div class="small text-body-secondary text-truncate">@(Model.Empresa ?? "Panel general")</div>
+      </li>
+      <li><hr class="dropdown-divider"></li>
+      @if (Model.NivelAcceso >= NivelesAcceso.Desarrollador && Model.Empresa is not null)
+      {
+        <li><button class="dropdown-item" type="submit" form="formSalirEmpresa"><icono nombre="anterior" /><span>Volver a mis empresas</span></button></li>
+      }
+      <li><a class="dropdown-item" href="/seguridad"><icono nombre="llave" /><span>Mi cuenta y seguridad</span></a></li>
+      <li><hr class="dropdown-divider"></li>
+      <li><button class="dropdown-item text-danger" type="submit" form="formSalir"><icono nombre="salir" /><span>Cerrar sesión</span></button></li>
+    </ul>
+  </div>
+</div>
+@* También lo envía sesion.js, con motivo «inactividad», al cerrar la sesión por inactividad. *@
+<form method="post" action="@Paginas.Salir" asp-antiforgery="true" id="formSalir"><input type="hidden" name="motivo"></form>
+@if (Model.NivelAcceso >= NivelesAcceso.Desarrollador && Model.Empresa is not null)
+{
+  <form method="post" action="/administracion/salir-empresa" asp-antiforgery="true" id="formSalirEmpresa"></form>
+}

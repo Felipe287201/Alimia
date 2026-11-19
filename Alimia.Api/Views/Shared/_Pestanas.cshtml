@@ -1,0 +1,12 @@
+@model PestanasVista
+<nav class="nav nav-pills nav-compacta d-print-none flex-nowrap overflow-auto gap-1 @Model.Margen pb-1" id="pestanas" aria-label="@Model.Nombre">
+  @foreach (var p in Model.Pestanas)
+  {
+    <button class="nav-link text-nowrap" type="button" data-pestana="@p.Clave">@p.Texto
+      @if (p.ContadorId is not null)
+      {
+        <span class="badge text-bg-danger" id="@p.ContadorId">@(p.Contador > 0 ? p.Contador : null)</span>
+      }
+    </button>
+  }
+</nav>

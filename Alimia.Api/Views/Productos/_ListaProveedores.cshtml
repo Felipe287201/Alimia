@@ -1,0 +1,21 @@
+@model IReadOnlyList<ProveedorDto>
+@* Filas de Inventario › Proveedores. *@
+@foreach (var p in Model)
+{
+  <tr>
+    <td>
+      <div class="fw-semibold text-truncate lh-sm">@p.Nombre</div>
+      <div class="codigo-producto text-body-secondary">NIT @p.Nit</div>
+    </td>
+    <td data-label="Contacto">@p.NombreContacto<div class="small text-body-secondary">@Formatos.Telefono(p.Telefono)</div></td>
+    <td data-label="Insumos" class="celda-numero">@p.Insumos</td>
+    <td class="text-end text-nowrap celda-acciones">
+      <button class="btn btn-sm btn-outline-secondary editar-proveedor" type="button" data-id="@p.Id" title="Editar" aria-label="Editar @p.Nombre"><icono nombre="lapiz" /><span class="solo-apilada ms-1">Editar</span></button>
+      <button class="btn btn-sm btn-outline-secondary desactivar-proveedor" type="button" data-id="@p.Id" data-nombre="@p.Nombre" title="Desactivar" aria-label="Desactivar @p.Nombre"><icono nombre="papelera" /><span class="solo-apilada ms-1">Desactivar</span></button>
+    </td>
+  </tr>
+}
+@if (Model.Count == 0)
+{
+  <tr class="tabla-vacia"><td colspan="4" class="text-center text-body-secondary py-4">Aún no hay proveedores. Créalos con «Nuevo proveedor».</td></tr>
+}

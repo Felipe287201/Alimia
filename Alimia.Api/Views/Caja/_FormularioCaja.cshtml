@@ -1,0 +1,45 @@
+@model FormularioCajaVista
+@* Campos de la caja (crear o editar). El saldo inicial solo se pone al crearla; la principal no se desmarca aquí
+   (se marca otra) y sigue siendo de efectivo. *@
+@{
+    var c = Model.Caja;
+    var esPrincipal = c?.Principal == true;
+}
+<div class="row g-3" data-id="@c?.Id" data-titulo="@(c is null ? "Nueva caja" : $"Editar {c.Nombre}")" data-boton="@(c is null ? "Crear caja" : "Guardar cambios")">
+  <div class="col-12 col-sm-7"><label class="form-label" for="cjNombre">Nombre *</label><input id="cjNombre" class="form-control" maxlength="80" required value="@c?.Nombre" placeholder="Ej.: Nequi Andrés" data-error="Escribe el nombre."></div>
+  <div class="col-12 col-sm-5">
+    <label class="form-label" for="cjTipo">Tipo *</label>
+    <select id="cjTipo" class="form-select" disabled="@esPrincipal">
+      @foreach (var tipo in Enum.GetValues<TipoCaja>())
+      {
+        <option value="@tipo" selected="@(c?.Tipo == tipo)">@ReglasCaja.Nombre(tipo)</option>
+      }
+    </select>
+  </div>
+  <div class="col-12">
+    <label class="form-label" for="cjResponsable">Responsable</label>
+    <select id="cjResponsable" class="form-select">
+      <option value="" selected="@(c?.ResponsableId is null)">Sin responsable (la maneja el administrador)</option>
+      @foreach (var r in Model.Responsables)
+      {
+        <option value="@r.Id" selected="@(c?.ResponsableId == r.Id)">@r.Nombre</option>
+      }
+    </select>
+    <div class="form-text">Quien la ve y la cuadra. Si es de efectivo, ahí entra lo que esa persona vende en efectivo.</div>
+  </div>
+  <div class="col-12">
+    <div class="form-check">
+      <input class="form-check-input" type="checkbox" id="cjPrincipal" checked="@esPrincipal" disabled="@esPrincipal">
+      <label class="form-check-label" for="cjPrincipal">Caja principal</label>
+    </div>
+    <div class="form-text">@(esPrincipal ? "Para quitarle la marca, marca otra caja como principal." : "De efectivo. Ahí entra el efectivo de quien no tiene caja propia; la anterior deja de ser la principal.")</div>
+  </div>
+  @if (c is null)
+  {
+    <div class="col-12 col-sm-6">
+      <label class="form-label" for="cjSaldo">Saldo inicial</label>
+      <input id="cjSaldo" class="form-control" type="number" min="0" step="any" inputmode="decimal" value="0" data-error="El saldo inicial no puede ser negativo.">
+      <div class="form-text">La plata que ya tiene hoy.</div>
+    </div>
+  }
+</div>

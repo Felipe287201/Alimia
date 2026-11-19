@@ -1,0 +1,66 @@
+@model DetalleVentaVista
+@* Una venta: lo vendido, a qué precio, cómo se pagó y de dónde salió. El administrador puede anularla (devuelve el
+   producto a la planta o, si salió de la ruta, a la planilla). *@
+@{
+    var v = Model.Venta;
+    var vuelveA = v.RutaDel is null ? "El producto vuelve a la bodega." : "El producto vuelve a la planilla de ruta.";
+}
+<div data-titulo="Venta #@v.Id · @v.Cliente">
+  <dl class="row small mb-3">
+    <dt class="col-5 col-sm-4">Fecha</dt><dd class="col-7 col-sm-8">@Formatos.Fecha(v.FechaVenta)</dd>
+    <dt class="col-5 col-sm-4">Vendedor</dt><dd class="col-7 col-sm-8">@v.Vendedor</dd>
+    <dt class="col-5 col-sm-4">Pago</dt><dd class="col-7 col-sm-8">@ReglasVentas.Nombre(v.FormaPago)</dd>
+    <dt class="col-5 col-sm-4">Salió de</dt>
+    <dd class="col-7 col-sm-8">@(v.RutaDel is { } ruta ? $"Planilla de ruta del {Formatos.Dia(ruta)}" : "La planta")</dd>
+    @if (v.CambioDeVentaId is { } devuelta)
+    {
+      <dt class="col-5 col-sm-4">Cambio</dt>
+      <dd class="col-7 col-sm-8">Del tiquete #@devuelta: se descontaron @Formatos.Pesos(v.SaldoCambio)</dd>
+    }
+    @if (v.Observacion is not null)
+    {
+      <dt class="col-5 col-sm-4">Observación</dt><dd class="col-7 col-sm-8">@v.Observacion</dd>
+    }
+  </dl>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0 tabla-datos tabla-apilable">
+      <thead><tr><th>Referencia</th><th class="celda-numero">Cantidad</th><th class="celda-numero">Precio</th><th class="celda-numero">Valor</th></tr></thead>
+      <tbody>
+        @foreach (var l in v.Lineas)
+        {
+          <tr>
+            <td><div class="fw-semibold lh-sm">@l.Nombre</div><div class="codigo-producto text-body-secondary">@l.Codigo</div></td>
+            <td data-label="Cantidad" class="celda-numero">
+              @Formatos.Numero(l.Cantidad)
+              @if (l.Devuelta > 0)
+              {
+                <div class="small text-body-secondary">Devolvió @Formatos.Numero(l.Devuelta)</div>
+              }
+            </td>
+            <td data-label="Precio" class="celda-numero">@Formatos.Pesos(l.PrecioUnitario)</td>
+            <td data-label="Valor" class="celda-numero">@Formatos.Pesos(l.Valor)</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <div class="text-end mt-2">Total: <strong>@Formatos.Pesos(v.Total)</strong></div>
+
+  @if (v.Anulada)
+  {
+    <div class="alert alert-secondary small mt-3 mb-0" role="status">
+      Anulada el @Formatos.Fecha(v.FechaAnulacion) por @v.AnuladaPor: @v.MotivoAnulacion
+    </div>
+  }
+  else if (Model.PuedeAnular)
+  {
+    <div class="border-top pt-3 mt-3">
+      <label class="form-label small fw-semibold mb-1" for="motivoAnulacion">Anular la venta</label>
+      <div class="input-group">
+        <input id="motivoAnulacion" class="form-control form-control-sm" maxlength="250" placeholder="¿Por qué se anula?">
+        <button type="button" class="btn btn-sm btn-outline-danger" id="anularVenta" data-id="@v.Id" data-vuelve="@vuelveA">Anular</button>
+      </div>
+      <div class="form-text">@vuelveA La venta queda en la lista como anulada.</div>
+    </div>
+  }
+</div>

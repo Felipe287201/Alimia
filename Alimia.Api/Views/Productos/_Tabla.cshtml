@@ -1,0 +1,5 @@
+@model TablaInsumosVista
+@* Cuerpo de la tabla de insumos y su pie (resumen y paginación). inventario.js lo reparte en la página. *@
+<template data-parte="filas"><partial name="_FilasInsumos" model="Model.Insumos" /></template>
+<template data-parte="resumen"><partial name="_ResumenInsumos" /></template>
+<template data-parte="paginacion"><partial name="_Paginacion" model="new Paginacion(Model.Insumos.Pagina, Model.Insumos.TotalPaginas)" /></template>

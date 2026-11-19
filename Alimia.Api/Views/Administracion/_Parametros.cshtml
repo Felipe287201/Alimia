@@ -1,0 +1,28 @@
+@model IReadOnlyList<ParametroDto>
+@foreach (var p in Model)
+{
+  <div class="list-group-item">
+    <div class="row g-2 align-items-center">
+      <div class="col-12 col-md"><strong class="text-break">@p.Clave</strong><small class="d-block text-body-secondary">@p.Descripcion</small></div>
+      <div class="col col-md-3">
+        @if (OpcionesParametro.PorClave.TryGetValue(p.Clave, out var opciones))
+        {
+          <select class="form-select form-select-sm" data-clave="@p.Clave" aria-label="@p.Clave">
+            @foreach (var o in opciones)
+            {
+              <option selected="@(o == p.Valor)">@o</option>
+            }
+          </select>
+        }
+        else
+        {
+          <input class="form-control form-control-sm" data-clave="@p.Clave" value="@p.Valor" maxlength="200" aria-label="@p.Clave">
+        }
+      </div>
+      <div class="col-auto">
+        <button class="btn btn-sm btn-outline-primary" type="button" data-guardar="@p.Clave"
+                data-confirmar="@(p.Clave == OpcionesParametro.DominioPasskeys ? "1" : null)">Guardar</button>
+      </div>
+    </div>
+  </div>
+}

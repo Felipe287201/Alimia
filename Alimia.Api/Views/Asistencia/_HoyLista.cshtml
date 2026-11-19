@@ -1,0 +1,11 @@
+@model HoyAsistenciaVista
+<thead><tr><th>Persona</th><th>Cargo</th><th>Área</th><th>Entrada</th><th>Salida</th><th>Medio</th><th>Estado</th><th><span class="visually-hidden">Acciones</span></th></tr></thead>
+@foreach (var sede in Model.Sedes.Where(s => s.Registros.TotalRegistros > 0))
+{
+  @* Una tabla agrupada por sede (fila de título); cada sede se pagina por separado, con su paginador al final. *@
+  <tbody data-sede="@sede.Nombre" data-pagina-actual="@sede.Registros.Pagina"><partial name="_HoyGrupo" model="sede" /></tbody>
+}
+@if (Model.Sedes.All(s => s.Registros.TotalRegistros == 0))
+{
+  <tbody><tr class="tabla-vacia"><td colspan="@HoyAsistenciaVista.ColumnasLista" class="text-body-secondary small">Nadie ha marcado entrada hoy.</td></tr></tbody>
+}

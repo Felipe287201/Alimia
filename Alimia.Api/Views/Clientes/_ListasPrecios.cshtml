@@ -1,0 +1,22 @@
+@model FilasListasVista
+@* Filas de Clientes › Listas de precios. Las acciones solo las ve el administrador. *@
+@foreach (var l in Model.Listas)
+{
+  <tr>
+    <td class="fw-semibold">@l.Nombre</td>
+    <td data-label="Descuento" class="celda-numero">@Formatos.Numero(l.Descuento) %</td>
+    <td data-label="Precios especiales" class="celda-numero">@l.Especiales</td>
+    <td data-label="Clientes" class="celda-numero">@l.Clientes</td>
+    @if (Model.PuedeEditar)
+    {
+      <td class="text-end text-nowrap celda-acciones">
+        <button class="btn btn-sm btn-outline-secondary editar-lista" type="button" data-id="@l.Id" title="Editar" aria-label="Editar @l.Nombre"><icono nombre="lapiz" /><span class="solo-apilada ms-1">Editar</span></button>
+        <button class="btn btn-sm btn-outline-secondary desactivar-lista" type="button" data-id="@l.Id" data-nombre="@l.Nombre" title="Desactivar" aria-label="Desactivar @l.Nombre"><icono nombre="papelera" /><span class="solo-apilada ms-1">Desactivar</span></button>
+      </td>
+    }
+  </tr>
+}
+@if (Model.Listas.Count == 0)
+{
+  <tr class="tabla-vacia"><td colspan="5" class="text-center text-body-secondary py-4">@(Model.PuedeEditar ? "Aún no hay listas. Sin lista, cada cliente paga el precio base. Créalas con «Nueva lista»." : "Aún no hay listas: todos pagan el precio base.")</td></tr>
+}

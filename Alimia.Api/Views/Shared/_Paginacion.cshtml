@@ -1,0 +1,24 @@
+@model Paginacion
+@* Botones con data-pagina: la página que los usa decide qué hacer al pulsarlos. Oculto si cabe en una página. *@
+@if (Model.Total > 1)
+{
+  <li class="page-item @(Model.Actual == 1 ? "disabled" : "")">
+    <button type="button" class="page-link" data-pagina="@(Model.Actual - 1)" aria-label="Anterior" disabled="@(Model.Actual == 1)"><icono nombre="anterior" /></button>
+  </li>
+  @foreach (var pagina in Model.Paginas())
+  {
+    if (pagina is null)
+    {
+      <li class="page-item disabled"><span class="page-link">…</span></li>
+    }
+    else
+    {
+      <li class="page-item @(pagina == Model.Actual ? "active" : "")">
+        <button type="button" class="page-link" data-pagina="@pagina" aria-current="@(pagina == Model.Actual ? "page" : null)">@pagina</button>
+      </li>
+    }
+  }
+  <li class="page-item @(Model.Actual == Model.Total ? "disabled" : "")">
+    <button type="button" class="page-link" data-pagina="@(Model.Actual + 1)" aria-label="Siguiente" disabled="@(Model.Actual == Model.Total)"><icono nombre="siguiente" /></button>
+  </li>
+}

@@ -1,0 +1,398 @@
+using Alimia.Api.Data;
+using Alimia.Api.Excepciones;
+using Alimia.Api.Models;
+using Alimia.Api.Seguridad;
+using Alimia.Api.Views.Ayudantes;
+using Microsoft.EntityFrameworkCore;
+
+namespace Alimia.Api.Servicios.Ventas;
+
+/// <summary>
+/// Ventas a clientes. El precio lo pone el sistema según la lista del cliente (el vendedor no lo cambia). Vender saca
+/// producto terminado de la planta o, desde la ruta, de lo que lleva el vendedor en su planilla abierta de hoy; desde
+/// la planta también se venden insumos con precio de venta. Anular (el administrador) lo devuelve a donde salió. En el
+/// Punto de venta el cliente puede devolver prendas de su tiquete (por su plata o en un cambio). El vendedor ve solo
+/// sus ventas; el administrador, todas.
+/// </summary>
+public class VentaServicio : IVentaServicio
+{
+    private const string RecursoVenta = "La venta";
+    private const string RecursoCliente = "El cliente";
+    private const string SinCliente = "Sin cliente";
+    private const int VentasPorPagina = 10;
+
+    private readonly AlimiaDbContext _contexto;
+    private readonly IHttpContextAccessor _http;
+    private readonly ICajaVentas _caja;
+
+    public VentaServicio(AlimiaDbContext contexto, IHttpContextAccessor http, ICajaVentas caja)
+    {
+        _contexto = contexto;
+        _http = http;
+        _caja = caja;
+    }
+
+    private System.Security.Claims.ClaimsPrincipal Usuario =>
+        (_http.HttpContext ?? throw new InvalidOperationException("Sin petición HTTP.")).User;
+    private int UsuarioId => Usuario.UsuarioId();
+    private bool VeTodas => Usuario.NivelAcceso() >= NivelesAcceso.Total;
+
+    /// <summary>Las ventas que esta persona puede ver.</summary>
+    private IQueryable<Venta> Visibles()
+    {
+        var ventas = _contexto.Ventas.AsNoTracking();
+        if (VeTodas) return ventas;
+        var usuarioId = UsuarioId;
+        return ventas.Where(v => v.UsuarioVendedorId == usuarioId);
+    }
+
+    // ---------------------------------------------------------------- Nueva venta
+    public async Task<IReadOnlyList<ClienteVentaDto>> ListarClientesAsync(CancellationToken cancelacion) =>
+        await _contexto.Clientes.AsNoTracking().Where(c => c.Activo).OrderBy(c => c.Nombre)
+            .Select(c => new ClienteVentaDto(c.Id, c.Nombre)).ToListAsync(cancelacion);
+
+    public Task<bool> TieneRutaHoyAsync(CancellationToken cancelacion) =>
+        CarroRuta.AbiertaDeHoy(_contexto, UsuarioId).AnyAsync(cancelacion);
+
+    public async Task<PreciosVentaDto> ObtenerPreciosAsync(int? clienteId, bool desdeRuta, CancellationToken cancelacion)
+    {
+        var lista = (await ClienteConListaAsync(clienteId, cancelacion))?.Lista;
+        var referencias = await _contexto.Referencias.AsNoTracking().Where(r => r.Activo).OrderBy(r => r.Nombre)
+            .Select(r => new { r.Id, r.Codigo, r.Nombre, r.PrecioVenta, r.StockActual }).ToListAsync(cancelacion);
+        // Desde la ruta solo se ofrece lo que lleva, con lo que le queda por vender.
+        var enRuta = desdeRuta ? await PorVenderEnRutaAsync(cancelacion) : null;
+
+        IReadOnlyList<InsumoVentaDto> insumos = desdeRuta ? [] : await InsumosEnVenta().AsNoTracking().OrderBy(p => p.Nombre)
+            .Select(p => new InsumoVentaDto(p.Id, p.Codigo, p.Nombre, p.UnidadMedida!.Abreviatura, p.PrecioVenta!.Value, p.StockActual))
+            .ToListAsync(cancelacion);
+
+        return new PreciosVentaDto(clienteId, PreciosLista.NombreDe(lista), referencias
+            .Where(r => enRuta is null || enRuta.ContainsKey(r.Id))
+            .Select(r => new PrecioVentaDto(r.Id, r.Codigo, r.Nombre, PreciosLista.Precio(lista, r.Id, r.PrecioVenta),
+                enRuta is null ? r.StockActual : enRuta[r.Id]))
+            .ToList(), insumos);
+    }
+
+    /// <summary>Los insumos que se venden: activos y con precio de venta.</summary>
+    private IQueryable<Producto> InsumosEnVenta() => _contexto.Productos.Where(p => p.Activo && p.PrecioVenta != null);
+
+    /// <summary>Por referencia, lo que le queda por vender en su planilla abierta de hoy.</summary>
+    private async Task<Dictionary<int, decimal>> PorVenderEnRutaAsync(CancellationToken cancelacion)
+    {
+        var planilla = await PlanillaDeHoyAsync(cancelacion);
+        var vendido = await CarroRuta.VendidoAClientesAsync(_contexto, planilla.Id, cancelacion);
+        return planilla.Lineas.ToDictionary(l => l.ReferenciaId, l => CarroRuta.PorVender(l, vendido));
+    }
+
+    private async Task<PlanillaRuta> PlanillaDeHoyAsync(CancellationToken cancelacion) =>
+        await CarroRuta.AbiertaDeHoy(_contexto, UsuarioId).Include(p => p.Lineas).FirstOrDefaultAsync(cancelacion)
+        ?? throw new ReglaNegocioException("No tienes la planilla de ruta de hoy abierta: vende desde la planta o ábrela en «Planilla de ruta».");
+
+    public async Task<VentaRegistradaDto> RegistrarAsync(RegistrarVentaDto datos)
+    {
+        var (venta, cliente) = await NuevaVentaAsync(datos);
+        await _caja.RegistrarVentaAsync(venta, datos.CuentaId);
+
+        // Un solo SaveChanges: la venta, la salida del producto terminado (de la planta) y la plata en la caja se guardan juntas o nada.
+        await _contexto.SaveChangesAsync();
+        return new VentaRegistradaDto(venta.Id, cliente ?? SinCliente, venta.Total, venta.FormaPago);
+    }
+
+    /// <summary>Arma la venta y saca lo vendido del inventario, sin guardar (la plata la pone quien llama).</summary>
+    private async Task<(Venta Venta, string? Cliente)> NuevaVentaAsync(RegistrarVentaDto datos)
+    {
+        if (datos.FormaPago == FormaPago.Credito && datos.ClienteId is null)
+            throw new ReglaNegocioException("A crédito solo se le vende a un cliente: elígelo o cambia la forma de pago.");
+        if (datos.Lineas.Count == 0 && datos.Insumos.Count == 0)
+            throw new ReglaNegocioException("Escribe cuánto vendiste de al menos una referencia o un insumo.");
+        if (datos.Lineas.GroupBy(l => l.ReferenciaId).Any(g => g.Count() > 1))
+            throw new ReglaNegocioException("Una referencia está repetida en la venta.");
+        if (datos.Insumos.GroupBy(l => l.ProductoId).Any(g => g.Count() > 1))
+            throw new ReglaNegocioException("Un insumo está repetido en la venta.");
+        if (datos.DesdeRuta && datos.Insumos.Count > 0)
+            throw new ReglaNegocioException("Los insumos se venden desde la planta, no desde la ruta.");
+
+        var cliente = await ClienteConListaAsync(datos.ClienteId, CancellationToken.None);
+        var ids = datos.Lineas.Select(l => l.ReferenciaId).ToList();
+        var referencias = await _contexto.Referencias.Where(r => ids.Contains(r.Id) && r.Activo).ToDictionaryAsync(r => r.Id);
+        if (referencias.Count != ids.Count)
+            throw new ReglaNegocioException("Alguna referencia ya no se vende. Recarga la página.");
+
+        // Desde la ruta: lo que lleva en la planilla, al costo con que lo lleva; si no, lo que hay en la planta.
+        var planilla = datos.DesdeRuta ? await PlanillaDeHoyAsync(CancellationToken.None) : null;
+        var enRuta = planilla is null ? null : await CarroRuta.VendidoAClientesAsync(_contexto, planilla.Id, CancellationToken.None);
+        var lineasRuta = planilla?.Lineas.ToDictionary(l => l.ReferenciaId);
+        decimal Hay(int referenciaId) => lineasRuta is null
+            ? referencias[referenciaId].StockActual
+            : lineasRuta.TryGetValue(referenciaId, out var l) ? CarroRuta.PorVender(l, enRuta!) : 0;
+
+        var faltantes = datos.Lineas.Where(l => l.Cantidad > Hay(l.ReferenciaId))
+            .Select(l => $"{referencias[l.ReferenciaId].Nombre} (vendes {l.Cantidad:0.##}, hay {Hay(l.ReferenciaId):0.##})")
+            .ToList();
+        if (faltantes.Count > 0)
+            throw new ReglaNegocioException(planilla is null
+                ? $"En el sistema no alcanza: {string.Join("; ", faltantes)}. Primero registra lo producido o cuenta en Producción."
+                : $"En la ruta no alcanza: {string.Join("; ", faltantes)}. Registra un cargue o vende desde la planta.");
+
+        var idsInsumos = datos.Insumos.Select(l => l.ProductoId).ToList();
+        var insumos = await InsumosEnVenta().Where(p => idsInsumos.Contains(p.Id)).ToDictionaryAsync(p => p.Id);
+        if (insumos.Count != idsInsumos.Count)
+            throw new ReglaNegocioException("Algún insumo ya no se vende. Recarga la página.");
+        var insumosFaltantes = datos.Insumos.Where(l => l.Cantidad > insumos[l.ProductoId].StockActual)
+            .Select(l => $"{insumos[l.ProductoId].Nombre} (vendes {l.Cantidad:0.##}, hay {insumos[l.ProductoId].StockActual:0.##})")
+            .ToList();
+        if (insumosFaltantes.Count > 0)
+            throw new ReglaNegocioException($"De insumos no alcanza: {string.Join("; ", insumosFaltantes)}.");
+
+        var ahora = DateTime.Now;
+        var venta = new Venta
+        {
+            ClienteId = datos.ClienteId,
+            FormaPago = datos.FormaPago,
+            Observacion = string.IsNullOrWhiteSpace(datos.Observacion) ? null : datos.Observacion.Trim(),
+            FechaVenta = ahora,
+            UsuarioVendedorId = UsuarioId,
+            PlanillaRutaId = planilla?.Id
+        };
+        foreach (var linea in datos.Lineas)
+        {
+            var referencia = referencias[linea.ReferenciaId];
+            venta.Lineas.Add(new VentaReferencia
+            {
+                ReferenciaId = referencia.Id,
+                Cantidad = linea.Cantidad,
+                PrecioUnitario = PreciosLista.Precio(cliente?.Lista, referencia.Id, referencia.PrecioVenta),
+                CostoUnitario = lineasRuta is null ? referencia.CostoPromedio : lineasRuta[referencia.Id].CostoUnitario
+            });
+            // Lo de la ruta ya salió de la planta en el cargue.
+            if (lineasRuta is not null) continue;
+            referencia.StockActual -= linea.Cantidad;
+            _contexto.MovimientosReferencias.Add(new MovimientoReferencia
+            {
+                ReferenciaId = referencia.Id,
+                Tipo = TipoMovimiento.Salida,
+                Motivo = MotivoMovimientoReferencia.Venta,
+                Cantidad = linea.Cantidad,
+                CostoUnitario = referencia.CostoPromedio,
+                FechaMovimiento = ahora,
+                Venta = venta,
+                UsuarioRegistroId = UsuarioId
+            });
+        }
+        foreach (var linea in datos.Insumos)
+        {
+            var insumo = insumos[linea.ProductoId];
+            venta.Insumos.Add(new VentaProducto
+            {
+                ProductoId = insumo.Id,
+                Cantidad = linea.Cantidad,
+                PrecioUnitario = insumo.PrecioVenta!.Value,
+                CostoUnitario = insumo.PrecioCompra
+            });
+            var salida = ReglasInventario.RegistrarRetiro(insumo, linea.Cantidad, MotivoMovimiento.Venta);
+            salida.UsuarioRegistroId = UsuarioId;
+            salida.Venta = venta;
+            _contexto.MovimientosInventario.Add(salida);
+        }
+        venta.Total = venta.Lineas.Sum(l => l.Cantidad * l.PrecioUnitario) + venta.Insumos.Sum(l => l.Cantidad * l.PrecioUnitario);
+        _contexto.Ventas.Add(venta);
+        return (venta, cliente?.Nombre);
+    }
+
+    // ---------------------------------------------------------------- Devoluciones (Punto de venta)
+    public async Task<VentaParaDevolverDto> ParaDevolverAsync(int ventaId, CancellationToken cancelacion)
+    {
+        var venta = await DevolvibleAsync(ventaId, _contexto.Ventas.AsNoTracking()
+            .Include(v => v.Insumos).ThenInclude(l => l.Producto), cancelacion);
+        return new VentaParaDevolverDto(venta.Id, venta.FechaVenta, venta.FormaPago, venta.Insumos.OrderBy(l => l.Producto!.Nombre)
+            .Select(l => new LineaParaDevolverDto(l.ProductoId, l.Producto!.Codigo, l.Producto.Nombre, l.Cantidad, l.CantidadDevuelta, l.PrecioUnitario))
+            .ToList());
+    }
+
+    public async Task<DevolucionRegistradaDto> DevolverAsync(DevolverVentaDto datos)
+    {
+        var (venta, valor) = await PrepararDevolucionAsync(datos);
+        await _caja.DevolverPlataAsync(venta, valor);
+        await _contexto.SaveChangesAsync();
+        return new DevolucionRegistradaDto(valor, venta.FormaPago);
+    }
+
+    public async Task<VentaRegistradaDto> CambiarAsync(DevolverVentaDto devolucion, RegistrarVentaDto nueva)
+    {
+        // Primero vuelve lo devuelto: así también se puede llevar otra igual (otra talla de la misma, la misma prenda…).
+        var (devuelta, valor) = await PrepararDevolucionAsync(devolucion);
+        var (venta, cliente) = await NuevaVentaAsync(nueva);
+        venta.CambioDeVentaId = devuelta.Id;
+        venta.SaldoCambio = valor;
+        await _caja.DevolverEnCambioAsync(devuelta, valor, nueva.FormaPago, nueva.CuentaId);
+        await _caja.RegistrarVentaAsync(venta, nueva.CuentaId);
+        // Un solo SaveChanges: la devolución y la venta nueva se guardan juntas o nada.
+        await _contexto.SaveChangesAsync();
+        return new VentaRegistradaDto(venta.Id, cliente ?? SinCliente, venta.Total, venta.FormaPago);
+    }
+
+    /// <summary>
+    /// Lo devuelto vuelve al inventario al costo con que salió, deja de contar como vendido y la venta baja su total.
+    /// Sin guardar: la plata la mueve quien llama. Devuelve la venta y lo que valía lo devuelto.
+    /// </summary>
+    private async Task<(Venta Venta, decimal Valor)> PrepararDevolucionAsync(DevolverVentaDto datos)
+    {
+        var lineas = datos.Lineas.GroupBy(l => l.ProductoId)
+            .Select(g => new { ProductoId = g.Key, Cantidad = g.Sum(l => l.Cantidad) }).ToList();
+        if (lineas.Count == 0) throw new ReglaNegocioException("Escribe cuántas devuelve de al menos una prenda.");
+        var venta = await DevolvibleAsync(datos.VentaId, _contexto.Ventas.Include(v => v.Insumos).ThenInclude(l => l.Producto),
+            CancellationToken.None);
+        var vendidas = venta.Insumos.ToDictionary(l => l.ProductoId);
+        if (lineas.Any(l => !vendidas.ContainsKey(l.ProductoId)))
+            throw new ReglaNegocioException("Una de las prendas no está en ese tiquete. Búscalo otra vez.");
+        var excedidas = lineas.Where(l => l.Cantidad > vendidas[l.ProductoId].CantidadVigente)
+            .Select(l => $"{vendidas[l.ProductoId].Producto!.Nombre} (devuelve {Formatos.Numero(l.Cantidad)}, quedan {Formatos.Numero(vendidas[l.ProductoId].CantidadVigente)})")
+            .ToList();
+        if (excedidas.Count > 0)
+            throw new ReglaNegocioException($"No se puede devolver más de lo que se llevó: {string.Join("; ", excedidas)}.");
+
+        var valor = 0m;
+        foreach (var l in lineas)
+        {
+            var linea = vendidas[l.ProductoId];
+            linea.CantidadDevuelta += l.Cantidad;
+            valor += l.Cantidad * linea.PrecioUnitario;
+            var entrada = ReglasInventario.RegistrarLlegada(linea.Producto!, l.Cantidad, null, MotivoMovimiento.Devolucion,
+                l.Cantidad * linea.CostoUnitario);
+            entrada.UsuarioRegistroId = UsuarioId;
+            entrada.VentaId = venta.Id;
+            _contexto.MovimientosInventario.Add(entrada);
+        }
+        venta.Total -= valor;
+        return (venta, valor);
+    }
+
+    /// <summary>Se devuelven prendas (insumos) de ventas de contado que no salieron de la ruta. Lo demás se corrige en Ventas.</summary>
+    private static async Task<Venta> DevolvibleAsync(int ventaId, IQueryable<Venta> ventas, CancellationToken cancelacion)
+    {
+        var venta = await ventas.FirstOrDefaultAsync(v => v.Id == ventaId, cancelacion)
+                    ?? throw new ReglaNegocioException($"No encontramos el tiquete N.º {ventaId}. Revisa el número.");
+        if (venta.Anulada) throw new ConflictoException($"La venta del tiquete N.º {ventaId} está anulada: ya no hay nada que devolver.");
+        if (venta.FormaPago == FormaPago.Credito || venta.PlanillaRutaId is not null || venta.Insumos.Count == 0)
+            throw new ReglaNegocioException($"El tiquete N.º {ventaId} no se devuelve aquí (es a crédito, salió de la ruta o no lleva prendas): corrígelo en Ventas.");
+        return venta;
+    }
+
+    /// <summary>El cliente y su lista de precios (null: sin cliente; Lista null: sin lista, precio base).</summary>
+    private async Task<ClienteConLista?> ClienteConListaAsync(int? clienteId, CancellationToken cancelacion)
+    {
+        if (clienteId is not { } id) return null;
+        var cliente = await _contexto.Clientes.AsNoTracking().Where(c => c.Id == id && c.Activo)
+                          .Select(c => new { c.Nombre, c.ListaPrecioId })
+                          .FirstOrDefaultAsync(cancelacion)
+                      ?? throw new RecursoNoEncontradoException(RecursoCliente, id);
+        var lista = cliente.ListaPrecioId is { } listaId
+            ? await PreciosLista.CargarAsync(_contexto.ListasPrecios.Where(l => l.Id == listaId), cancelacion)
+            : null;
+        return new ClienteConLista(cliente.Nombre, lista);
+    }
+
+    private sealed record ClienteConLista(string Nombre, PreciosLista? Lista);
+
+    // ---------------------------------------------------------------- Ventas del día y detalle
+    public async Task<VentasDiaDto> ListarDelDiaAsync(DateOnly fecha, int pagina, CancellationToken cancelacion)
+    {
+        var desde = fecha.ToDateTime(TimeOnly.MinValue);
+        var hasta = desde.AddDays(1);
+        var delDia = Visibles().Where(v => v.FechaVenta >= desde && v.FechaVenta < hasta);
+
+        var total = await delDia.Where(v => !v.Anulada).SumAsync(v => (decimal?)v.Total, cancelacion) ?? 0;
+        var cantidad = await delDia.CountAsync(cancelacion);
+        var paginas = Math.Max(1, (int)Math.Ceiling(cantidad / (double)VentasPorPagina));
+        var actual = Math.Clamp(pagina, 1, paginas);
+        var ventas = await delDia.OrderByDescending(v => v.FechaVenta)
+            .Skip((actual - 1) * VentasPorPagina).Take(VentasPorPagina)
+            .Select(v => new VentaDto(v.Id, v.FechaVenta, v.Cliente == null ? SinCliente : v.Cliente.Nombre,
+                v.Vendedor!.Nombres + " " + v.Vendedor.Apellidos, v.FormaPago, v.Total, v.Anulada))
+            .ToListAsync(cancelacion);
+
+        return new VentasDiaDto(fecha, new PaginaResultado<VentaDto>(ventas, cantidad, actual, VentasPorPagina), total);
+    }
+
+    public async Task<VentaDetalleDto> ObtenerAsync(int id, CancellationToken cancelacion)
+    {
+        var venta = await Visibles().Where(v => v.Id == id)
+                        .Select(v => new
+                        {
+                            v.Id, v.FechaVenta, v.FormaPago, v.Total, v.Observacion, v.Anulada, v.FechaAnulacion, v.MotivoAnulacion,
+                            v.UsuarioAnulacionId, v.CambioDeVentaId, v.SaldoCambio,
+                            RutaDel = v.PlanillaRuta == null ? (DateOnly?)null : v.PlanillaRuta.Fecha,
+                            Cliente = v.Cliente == null ? null : v.Cliente.Nombre,
+                            Vendedor = v.Vendedor!.Nombres + " " + v.Vendedor.Apellidos,
+                            Lineas = v.Lineas.OrderBy(l => l.Referencia!.Nombre)
+                                .Select(l => new LineaVentaDetalleDto(l.Referencia!.Codigo, l.Referencia.Nombre, l.Cantidad, l.PrecioUnitario))
+                                .ToList(),
+                            Insumos = v.Insumos.OrderBy(l => l.Producto!.Nombre)
+                                .Select(l => new LineaVentaDetalleDto(l.Producto!.Codigo,
+                                    l.Producto.Nombre + " (" + l.Producto.UnidadMedida!.Abreviatura + ")", l.Cantidad - l.CantidadDevuelta,
+                                    l.PrecioUnitario, l.CantidadDevuelta))
+                                .ToList()
+                        })
+                        .FirstOrDefaultAsync(cancelacion)
+                    ?? throw new RecursoNoEncontradoException(RecursoVenta, id);
+        var anuladaPor = venta.UsuarioAnulacionId is { } anuloId
+            ? await _contexto.Usuarios.Where(u => u.Id == anuloId).Select(u => u.Nombres + " " + u.Apellidos).FirstOrDefaultAsync(cancelacion)
+            : null;
+
+        return new VentaDetalleDto(venta.Id, venta.FechaVenta, venta.Cliente ?? SinCliente, venta.Vendedor,
+            venta.FormaPago, venta.Total, venta.Observacion, [.. venta.Lineas, .. venta.Insumos], venta.Anulada,
+            venta.FechaAnulacion, anuladaPor, venta.MotivoAnulacion, venta.RutaDel, venta.CambioDeVentaId, venta.SaldoCambio);
+    }
+
+    /// <summary>
+    /// Solo el administrador (la API lo exige). Devuelve el producto terminado al costo con que salió (desde la ruta,
+    /// vuelve a la planilla, que debe estar abierta) y saca la plata de la caja a la que entró.
+    /// </summary>
+    public async Task AnularAsync(int id, string motivo)
+    {
+        var venta = await _contexto.Ventas.Include(v => v.Lineas).ThenInclude(l => l.Referencia).Include(v => v.PlanillaRuta)
+                        .Include(v => v.Insumos).ThenInclude(l => l.Producto)
+                        .FirstOrDefaultAsync(v => v.Id == id)
+                    ?? throw new RecursoNoEncontradoException(RecursoVenta, id);
+        if (venta.Anulada) throw new ConflictoException("Esta venta ya está anulada.");
+        if (venta.PlanillaRuta is { Cerrada: true } ruta)
+            throw new ReglaNegocioException(
+                $"Esta venta salió de la planilla de ruta del {Formatos.Dia(ruta.Fecha)}, que ya está cerrada: reábrela primero.");
+
+        var ahora = DateTime.Now;
+        // Desde la ruta, el producto vuelve a lo que lleva el vendedor (la planilla deja de contarlo como vendido).
+        IReadOnlyList<VentaReferencia> vuelvenAPlanta = venta.PlanillaRutaId is null ? venta.Lineas : [];
+        foreach (var linea in vuelvenAPlanta)
+        {
+            var referencia = linea.Referencia!;
+            referencia.CostoPromedio = ReglasProduccion.CostoPromedio(referencia.StockActual, referencia.CostoPromedio, linea.Cantidad, linea.CostoUnitario);
+            referencia.StockActual += linea.Cantidad;
+            _contexto.MovimientosReferencias.Add(new MovimientoReferencia
+            {
+                ReferenciaId = referencia.Id,
+                Tipo = TipoMovimiento.Entrada,
+                Motivo = MotivoMovimientoReferencia.Anulacion,
+                Cantidad = linea.Cantidad,
+                CostoUnitario = linea.CostoUnitario,
+                FechaMovimiento = ahora,
+                VentaId = venta.Id,
+                UsuarioRegistroId = UsuarioId
+            });
+        }
+        // Los insumos vuelven al inventario al costo con que salieron (lo ya devuelto ya volvió).
+        foreach (var linea in venta.Insumos.Where(l => l.CantidadVigente > 0))
+        {
+            var entrada = ReglasInventario.RegistrarLlegada(linea.Producto!, linea.CantidadVigente, null, MotivoMovimiento.Anulacion,
+                linea.CantidadVigente * linea.CostoUnitario);
+            entrada.UsuarioRegistroId = UsuarioId;
+            entrada.VentaId = venta.Id;
+            _contexto.MovimientosInventario.Add(entrada);
+        }
+        venta.Anulada = true;
+        venta.FechaAnulacion = ahora;
+        venta.UsuarioAnulacionId = UsuarioId;
+        venta.MotivoAnulacion = motivo.Trim();
+        await _caja.ReversarVentaAsync(venta.Id);
+        await _contexto.SaveChangesAsync();
+    }
+}

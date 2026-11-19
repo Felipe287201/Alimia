@@ -1,0 +1,48 @@
+@model FilaProveedorVista
+@* Una fila de «Proveedores y precios». insumo.js la copia de la plantilla y renumera los nombres (Proveedores[i]). *@
+@{
+    var f = Model.Fila;
+    var prefijo = $"Datos.Proveedores[{Model.Indice}]";
+    var id = $"proveedor{Model.Indice}";
+}
+<div class="row g-2 align-items-end border-bottom pb-3 fila-proveedor">
+  <div class="col-12 col-md-4">
+    <label class="form-label small mb-1" for="@(id)-proveedor">Proveedor *</label>
+    <select id="@(id)-proveedor" name="@(prefijo).ProveedorId" class="form-select form-select-sm" required data-error="Elige el proveedor.">
+      <option value="">Seleccione…</option>
+      @foreach (var p in Model.Catalogos.Proveedores)
+      {
+        <option value="@p.Id" selected="@(p.Id == f.ProveedorId)">@p.Nombre</option>
+      }
+    </select>
+  </div>
+  <div class="col-6 col-md-2">
+    <label class="form-label small mb-1" for="@(id)-unidad">Lo vende por *</label>
+    <select id="@(id)-unidad" name="@(prefijo).UnidadCompraId" class="form-select form-select-sm unidad-compra" required data-error="Elige en qué unidad lo vende.">
+      <option value="">…</option>
+      @foreach (var u in Model.Catalogos.Unidades)
+      {
+        <option value="@u.Id" selected="@(u.Id == f.UnidadCompraId)">@u.Nombre</option>
+      }
+    </select>
+  </div>
+  <div class="col-6 col-md-3">
+    <label class="form-label small mb-1" for="@(id)-factor">Trae *</label>
+    <div class="input-group input-group-sm">
+      <input id="@(id)-factor" name="@(prefijo).FactorCompra" value="@FormularioInvarianteFactory.ParaCampo(f.FactorCompra)" class="form-control factor-compra"
+             type="number" min="0.0001" step="any" inputmode="decimal" required data-error="Escribe cuánto trae (mayor que cero).">
+      <span class="input-group-text unidad-medida-insumo"></span>
+    </div>
+  </div>
+  <div class="col-9 col-md-2">
+    <label class="form-label small mb-1" for="@(id)-precio">Precio *</label>
+    <div class="input-group input-group-sm">
+      <span class="input-group-text">$</span>
+      <input id="@(id)-precio" name="@(prefijo).PrecioCompra" value="@(Model.EnBlanco ? null : FormularioInvarianteFactory.ParaCampo(f.PrecioCompra))" class="form-control"
+             type="number" min="0" step="any" inputmode="decimal" required data-error="Escribe el precio (0 o más).">
+    </div>
+  </div>
+  <div class="col-3 col-md-1 text-end">
+    <button type="button" class="btn btn-sm btn-outline-secondary quitar-fila" title="Quitar proveedor" aria-label="Quitar proveedor"><icono nombre="papelera" /></button>
+  </div>
+</div>

@@ -1,0 +1,16 @@
+@model AccesosPerfilesDto
+@* Un recuadro por perfil con un interruptor por opción del menú. data-antes guarda lo que tenía, para enviar solo los cambios. *@
+@foreach (var p in Model.Perfiles)
+{
+  <fieldset class="border rounded-3 p-3" data-rol="@p.RolId" data-antes="@string.Join(",", p.Modulos.Order())">
+    <legend class="float-none w-auto fs-6 fw-semibold px-1 mb-1">@p.Nombre</legend>
+    @foreach (var m in Model.Modulos)
+    {
+      <div class="form-check form-switch">
+        <input class="form-check-input" type="checkbox" role="switch" id="acceso-@p.RolId-@m.Clave" value="@m.Clave" checked="@p.Modulos.Contains(m.Clave)">
+        <label class="form-check-label" for="acceso-@p.RolId-@m.Clave">@m.Nombre
+          <span class="d-block small text-body-secondary">@m.Descripcion</span></label>
+      </div>
+    }
+  </fieldset>
+}

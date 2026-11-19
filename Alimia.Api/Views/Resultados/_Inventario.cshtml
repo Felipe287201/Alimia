@@ -1,0 +1,46 @@
+@model InventarioValorizadoDto
+@* Producto terminado e insumos al empezar y al terminar el período, por su costo de hoy. *@
+<div class="small text-body-secondary mb-2">Al empezar el @Formatos.Dia(Model.Desde) y al terminar el @Formatos.Dia(Model.Hasta)</div>
+@foreach (var (titulo, filas, inicial, final) in new[]
+         {
+             ("Producto terminado", Model.ProductoTerminado, Model.TerminadoInicial, Model.TerminadoFinal),
+             ("Insumos", Model.Insumos, Model.InsumosInicial, Model.InsumosFinal)
+         })
+{
+  <h3 class="h6 fw-semibold mt-3">@titulo</h3>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0 tabla-datos tabla-apilable">
+      <thead>
+        <tr><th>Nombre</th><th class="celda-numero">Al empezar</th><th class="celda-numero">Al terminar</th><th class="celda-numero">Costo c/u</th><th class="celda-numero">Valor al empezar</th><th class="celda-numero">Valor al terminar</th></tr>
+      </thead>
+      <tbody>
+        @foreach (var f in filas)
+        {
+          <tr>
+            <td><div class="fw-semibold lh-sm">@f.Nombre</div><div class="codigo-producto text-body-secondary">@f.Codigo</div></td>
+            <td data-label="Al empezar" class="celda-numero">@Formatos.Numero(f.Inicial) @f.Unidad</td>
+            <td data-label="Al terminar" class="celda-numero">@Formatos.Numero(f.Final) @f.Unidad</td>
+            <td data-label="Costo c/u" class="celda-numero">@Formatos.Pesos(f.Costo)</td>
+            <td data-label="Valor al empezar" class="celda-numero">@Formatos.Pesos(f.ValorInicial)</td>
+            <td data-label="Valor al terminar" class="celda-numero fw-semibold">@Formatos.Pesos(f.ValorFinal)</td>
+          </tr>
+        }
+        @if (filas.Count == 0)
+        {
+          <tr class="tabla-vacia"><td colspan="6" class="text-center text-body-secondary py-4">No había nada en este período.</td></tr>
+        }
+      </tbody>
+      @if (filas.Count > 0)
+      {
+        <tfoot>
+          <tr class="fw-semibold">
+            <td>Total</td>
+            <td colspan="3" class="d-none d-md-table-cell"></td>
+            <td data-label="Valor al empezar" class="celda-numero">@Formatos.Pesos(inicial)</td>
+            <td data-label="Valor al terminar" class="celda-numero">@Formatos.Pesos(final)</td>
+          </tr>
+        </tfoot>
+      }
+    </table>
+  </div>
+}

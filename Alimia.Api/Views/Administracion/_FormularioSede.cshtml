@@ -1,0 +1,7 @@
+@model SedeDto?
+@* Campos de la sede (crear o editar). *@
+<div data-id="@Model?.Id" data-titulo="@(Model is null ? "Nueva sede" : $"Editar {Model.Nombre}")" data-boton="@(Model is null ? "Crear sede" : "Guardar cambios")">
+  <label class="form-label" for="sdNombre">Nombre *</label>
+  <input id="sdNombre" class="form-control" maxlength="60" required value="@Model?.Nombre" placeholder="Ej.: Punto de venta centro" data-error="Escribe el nombre.">
+  <div class="form-text">Sale como un recuadro en el plano de Asistencia. Luego agrégale sus áreas.</div>
+</div>

@@ -1,0 +1,34 @@
+@model FilaRecetaVista
+@* Una fila de la receta. referencia.js la copia de la plantilla (filasRepetibles) y calcula su costo con data-costo. *@
+@{
+    var linea = Model.Linea;
+    var prefijo = $"Datos.Receta[{Model.Indice}]";
+    var id = $"receta{Model.Indice}";
+}
+<div class="row g-2 align-items-end border-bottom pb-3 fila-receta">
+  <div class="col-12 col-md-6">
+    <label class="form-label small mb-1" for="@(id)-insumo">Insumo *</label>
+    <select id="@(id)-insumo" name="@(prefijo).ProductoId" class="form-select form-select-sm insumo-receta" required data-error="Elige el insumo.">
+      <option value="">Seleccione…</option>
+      @foreach (var i in Model.Insumos)
+      {
+        <option value="@i.Id" selected="@(i.Id == linea.ProductoId)" data-unidad="@i.UnidadMedida" data-costo="@FormularioInvarianteFactory.ParaCampo(i.Costo)">@i.Nombre</option>
+      }
+    </select>
+  </div>
+  <div class="col-6 col-md-3">
+    <label class="form-label small mb-1" for="@(id)-cantidad">Lleva *</label>
+    <div class="input-group input-group-sm">
+      <input id="@(id)-cantidad" name="@(prefijo).Cantidad" value="@(Model.EnBlanco ? null : FormularioInvarianteFactory.ParaCampo(linea.Cantidad))"
+             class="form-control cantidad-receta" type="number" min="0.0001" step="any" inputmode="decimal" required data-error="Escribe cuánto lleva (mayor que cero).">
+      <span class="input-group-text unidad-receta">—</span>
+    </div>
+  </div>
+  <div class="col-4 col-md-2 small text-end">
+    <div class="text-body-secondary">Cuesta</div>
+    <div class="fw-semibold costo-receta">—</div>
+  </div>
+  <div class="col-2 col-md-1 text-end">
+    <button type="button" class="btn btn-sm btn-outline-secondary quitar-fila" title="Quitar insumo" aria-label="Quitar insumo"><icono nombre="papelera" /></button>
+  </div>
+</div>

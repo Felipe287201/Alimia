@@ -1,0 +1,33 @@
+@model FormularioPagoVista
+@* Abono del cliente o pago al proveedor: lo que se debe, cuánto y en qué caja. caja.js lo envía a data-ruta. *@
+@{
+    var debe = FormularioInvarianteFactory.ParaCampo(Model.Debe);
+}
+<div class="row g-3" data-titulo="@Model.Titulo" data-boton="@Model.Boton" data-ruta="@Model.Ruta">
+  <div class="col-12">
+    <p class="small text-body-secondary mb-1">@Model.Detalle</p>
+    <p class="mb-0">Debe: <strong>@Formatos.Pesos(Model.Debe)</strong></p>
+  </div>
+  <div class="col-12 col-sm-6">
+    <label class="form-label" for="pgValor">Valor *</label>
+    <input id="pgValor" class="form-control" type="number" min="1" max="@debe" step="any" inputmode="decimal" required value="@debe"
+           data-error="El valor va de 1 hasta lo que se debe (@Formatos.Pesos(Model.Debe)).">
+  </div>
+  <div class="col-12 col-sm-6">
+    <label class="form-label" for="pgCaja">Caja *</label>
+    <select id="pgCaja" class="form-select" required data-error="Elige la caja.">
+      @if (Model.Cajas.Count == 0)
+      {
+        <option value="">No tienes cajas a tu cargo</option>
+      }
+      @foreach (var c in Model.Cajas)
+      {
+        <option value="@c.Id">@(Model.MostrarSaldo ? $"{c.Nombre} · {Formatos.Pesos(c.Saldo)}" : c.Nombre)</option>
+      }
+    </select>
+  </div>
+  <div class="col-12">
+    <label class="form-label" for="pgDetalle">Detalle</label>
+    <input id="pgDetalle" class="form-control" maxlength="250" placeholder="Ej.: recibo 45, transferencia…">
+  </div>
+</div>

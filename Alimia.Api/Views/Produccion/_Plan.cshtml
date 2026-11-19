@@ -1,0 +1,104 @@
+@model PlanVista
+@* Plan de un día: capacidad, lo planeado y lo producido de cada referencia, y los insumos para lo que falta producir.
+   produccion.js suma lo planeado contra la capacidad mientras se escribe y lo guarda por la API. Capacidad y planeado
+   solo los cambia el administrador; el empleado los ve (campos desactivados) y registra lo producido. *@
+@{
+    var plan = Model.Plan;
+    var soloVer = !Model.PuedePlanear;
+}
+<form id="formPlan" novalidate data-validar data-plan-id="@plan.Id" data-fecha="@plan.Fecha.ToString("yyyy-MM-dd")">
+  <div class="row g-3 align-items-end mb-3">
+    <div class="col-12 col-sm-5 col-lg-3">
+      <label class="form-label small fw-semibold mb-1" for="capacidad">Capacidad del día *</label>
+      <div class="input-group">
+        <input id="capacidad" class="form-control" type="number" min="0.01" step="any" inputmode="decimal" required disabled="@soloVer"
+               value="@(plan.Capacidad is { } capacidad ? FormularioInvarianteFactory.ParaCampo(capacidad) : null)" data-error="Escribe la capacidad del día (mayor que cero).">
+        <span class="input-group-text">@ProduccionServicio.UnidadTerminado</span>
+      </div>
+    </div>
+    <div class="col-12 col-sm-7 col-lg-9">
+      <div class="d-flex justify-content-between small mb-1">
+        <span>Planeado: <strong id="totalPlaneado">@Formatos.Numero(plan.TotalPlaneado)</strong> @ProduccionServicio.UnidadTerminado</span>
+        <span id="avisoCapacidad" class="text-body-secondary"></span>
+      </div>
+      <div class="progress" role="progressbar" aria-label="Planeado frente a la capacidad"><div class="progress-bar" id="barraCapacidad"></div></div>
+    </div>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table align-middle mb-0 tabla-datos tabla-apilable">
+      <thead><tr><th>Referencia</th><th style="width:11rem">Planeado</th><th>Producido</th></tr></thead>
+      <tbody>
+        @foreach (var l in plan.Lineas)
+        {
+          <tr>
+            <td><div class="fw-semibold lh-sm">@l.Nombre</div><div class="codigo-producto text-body-secondary">@l.Codigo</div></td>
+            <td data-label="Planeado">
+              <input class="form-control form-control-sm cantidad-plan" type="number" min="0" step="any" inputmode="decimal" data-referencia="@l.ReferenciaId" disabled="@soloVer"
+                     value="@(l.Planeada is { } planeada ? FormularioInvarianteFactory.ParaCampo(planeada) : null)" aria-label="Planeado de @l.Nombre" data-error="Lo planeado no puede ser negativo.">
+            </td>
+            <td data-label="Producido">
+              @if (l.Producida is { } producida)
+              {
+                <span class="texto-estado estado-normal fw-semibold">@Formatos.Numero(producida) @ProduccionServicio.UnidadTerminado</span>
+                <div class="small text-body-secondary">@Formatos.Pesos(l.CostoUnitario ?? 0) cada una</div>
+              }
+              else if (plan.Id is not null && l.Planeada > 0)
+              {
+                <button type="button" class="btn btn-sm btn-outline-primary registrar-producido" data-referencia="@l.ReferenciaId" data-nombre="@l.Nombre"
+                        data-planeada="@FormularioInvarianteFactory.ParaCampo(l.Planeada.Value)">Registrar</button>
+              }
+              else
+              {
+                <span class="text-body-secondary">—</span>
+              }
+            </td>
+          </tr>
+        }
+        @if (plan.Lineas.Count == 0)
+        {
+          <tr class="tabla-vacia"><td colspan="3" class="text-center text-body-secondary py-4">No hay referencias. Créalas en Inventario › Referencias.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <div id="planMensaje" class="alert d-none mt-3" role="alert"></div>
+  @if (soloVer)
+  {
+    <p class="small text-body-secondary mt-3 mb-0">El plan lo arma el administrador. Tú registras lo que va saliendo.</p>
+  }
+  else
+  {
+    <div class="d-flex justify-content-end mt-3">
+      <button type="submit" class="btn btn-sm btn-primary" id="guardarPlan">Guardar plan</button>
+    </div>
+  }
+</form>
+
+@* Lo que gasta lo que falta producir, según cada receta, frente a lo que hay en bodega. *@
+<h3 class="h6 fw-semibold mt-4 mb-2">Insumos para lo que falta producir</h3>
+@if (plan.Insumos.Count == 0)
+{
+  <p class="small text-body-secondary mb-0">@(plan.Id is not null ? "No hay nada pendiente por producir."
+      : soloVer ? "Aún no hay plan para este día." : "Guarda el plan para ver qué insumos necesita.")</p>
+}
+else
+{
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0 tabla-datos tabla-apilable">
+      <thead><tr><th>Insumo</th><th class="celda-numero">Necesita</th><th class="celda-numero">Hay</th><th class="celda-numero">Falta</th></tr></thead>
+      <tbody>
+        @foreach (var i in plan.Insumos)
+        {
+          <tr>
+            <td>@i.Nombre</td>
+            <td data-label="Necesita" class="celda-numero">@Formatos.Numero(i.Necesita) @i.UnidadMedida</td>
+            <td data-label="Hay" class="celda-numero">@Formatos.Numero(i.Hay) @i.UnidadMedida</td>
+            <td data-label="Falta" class="celda-numero @(i.Falta > 0 ? "texto-estado estado-agotado fw-semibold" : "text-body-secondary")">@(i.Falta > 0 ? $"{Formatos.Numero(i.Falta)} {i.UnidadMedida}" : "—")</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}

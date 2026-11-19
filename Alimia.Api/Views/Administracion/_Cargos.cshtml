@@ -1,0 +1,22 @@
+@model IReadOnlyList<CargoDto>
+@* Filas de los cargos: nombre, descripción y cuántas personas lo tienen. *@
+@if (Model.Count == 0)
+{
+  <p class="small text-body-secondary mb-0">Aún no hay cargos. Créalos con «Nuevo cargo» para elegirlos al crear usuarios.</p>
+}
+else
+{
+  <ul class="list-group list-group-flush">
+    @foreach (var c in Model)
+    {
+      <li class="list-group-item d-flex align-items-center gap-3 px-0">
+        <div class="min-w-0 me-auto">
+          <div class="fw-semibold text-truncate">@c.Nombre</div>
+          <div class="small text-body-secondary">@(c.Descripcion is null ? "" : $"{c.Descripcion} · ")@Formatos.Plural(c.Personas, "persona")</div>
+        </div>
+        <button class="btn btn-sm btn-outline-secondary editar-cargo" type="button" data-id="@c.Id" title="Editar" aria-label="Editar @c.Nombre"><icono nombre="lapiz" /></button>
+        <button class="btn btn-sm btn-outline-secondary desactivar-cargo" type="button" data-id="@c.Id" data-nombre="@c.Nombre" title="Desactivar" aria-label="Desactivar @c.Nombre"><icono nombre="papelera" /></button>
+      </li>
+    }
+  </ul>
+}

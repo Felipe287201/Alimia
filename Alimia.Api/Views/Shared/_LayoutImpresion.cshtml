@@ -1,0 +1,19 @@
+@* Páginas para la impresora POS (tiquete y etiquetas): solo lo que se imprime y, en pantalla, la barra para imprimir o volver.
+   imprimir.js le dice a Chrome el tamaño de la hoja (el ancho del rollo y, si la vista lo fija, el alto: las etiquetas;
+   si no, el largo del contenido: el tiquete), abre la ventana de impresión al cargar y, al cerrarla, vuelve a la
+   pestaña de donde se mandó a imprimir. *@
+@inject Microsoft.AspNetCore.Mvc.ViewFeatures.IFileVersionProvider Versiones
+<!doctype html>
+<html lang="es" data-bs-theme="light" data-iconos="@IconoTagHelper.DireccionSprite(Versiones, Context)">
+<head>
+  <partial name="_Cabeza" />
+  <script src="/js/imprimir.js" asp-append-version="true" defer></script>
+</head>
+<body class="fondo-impresion" style="@ImpresoraPos.Variables" data-ancho="@ImpresoraPos.AnchoMm" data-alto="@ViewData["AltoHoja"]">
+  <div class="barra-impresion d-print-none">
+    <a class="btn btn-sm btn-outline-secondary" href="@ViewData["Volver"]" id="volver"><icono nombre="anterior" /> @ViewData["TextoVolver"]</a>
+    <button class="btn btn-sm btn-primary" type="button" id="imprimir"><icono nombre="recibo" /> Imprimir</button>
+  </div>
+  @RenderBody()
+</body>
+</html>

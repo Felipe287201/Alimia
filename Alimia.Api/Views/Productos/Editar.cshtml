@@ -1,0 +1,167 @@
+@model InsumoFormularioVista
+@{
+    ViewData["Title"] = Model.Titulo;
+    ViewData["Guia"] = "opcion:productos/editar";
+    var datos = Model.Datos;
+    // Un insumo nuevo empieza con costo y mínimo en blanco (no en 0); si el servidor lo devolvió con errores, se conserva lo escrito.
+    var enBlanco = Model.EsNuevo && ViewData.ModelState.Count == 0;
+}
+@section Scripts {
+  <script src="/js/paginas/insumo.js" asp-append-version="true" defer></script>
+}
+@section Migas {
+  <li class="breadcrumb-item"><a href="@InsumoFormularioVista.Volver">Inventario</a></li>
+}
+<form method="post" enctype="multipart/form-data" id="formulario" novalidate data-validar>
+  <div class="d-flex align-items-center gap-2 mb-3 encabezado-pagina">
+    <a href="@InsumoFormularioVista.Volver" class="btn btn-outline-secondary btn-sm" aria-label="Volver">←</a>
+    <h1 class="h3 mb-0">@Model.Titulo</h1>
+  </div>
+  <partial name="_Avisos" />
+  <partial name="_ErroresFormulario" />
+
+  <div class="row g-4">
+    <div class="col-12 col-lg-8 d-flex flex-column gap-4">
+      <section class="card shadow-sm">
+        <div class="card-body">
+          <h2 class="h6 fw-semibold card-title mb-3">Información general</h2>
+          <div class="mb-3">
+            <label class="form-label" for="nombre">Nombre del producto *</label>
+            <input id="nombre" asp-for="Datos.Nombre" class="form-control" required maxlength="120" data-error="Escribe el nombre.">
+          </div>
+          <div class="row g-3 mb-3">
+            <div class="col-12 col-sm-4">
+              <label class="form-label" for="codigo">Código *</label>
+              <input id="codigo" asp-for="Datos.Codigo" class="form-control" required maxlength="20" data-error="Escribe el código.">
+            </div>
+            <div class="col-12 col-sm-4">
+              <label class="form-label" for="categoriaId">Categoría *</label>
+              <select id="categoriaId" asp-for="Datos.CategoriaId" asp-items="@(new SelectList(Model.Catalogos.Categorias, "Id", "Nombre"))" class="form-select" required data-error="Seleccione una categoría.">
+                <option value="">Seleccione…</option>
+              </select>
+            </div>
+            <div class="col-12 col-sm-4">
+              <label class="form-label" for="precioCompra">Costo por unidad *</label>
+              <div class="input-group">
+                <span class="input-group-text">$</span>
+                <input id="precioCompra" name="Datos.PrecioCompra" value="@(enBlanco ? null : FormularioInvarianteFactory.ParaCampo(datos.PrecioCompra))"
+                       class="form-control" type="number" min="0" step="any" inputmode="decimal" required data-error="Escribe el costo por unidad (0 o más).">
+              </div>
+              <div class="form-text">Por cada unidad de medida. Se actualiza solo con cada compra (promedio).</div>
+            </div>
+          </div>
+          <div>
+            <label class="form-label" for="descripcion">Descripción</label>
+            <textarea id="descripcion" asp-for="Datos.Descripcion" class="form-control" rows="3" maxlength="500"></textarea>
+          </div>
+        </div>
+      </section>
+
+      <section class="card shadow-sm">
+        <div class="card-body">
+          <h2 class="h6 fw-semibold card-title mb-1">Control de inventario</h2>
+          <p class="small text-body-secondary mb-3">Define el mínimo de stock y la ubicación en el almacén.</p>
+          <div class="row g-3 mb-3">
+            <div class="col-12 col-sm-4">
+              @if (Model.EsNuevo)
+              {
+                @* Al crear: lo que ya hay en bodega. *@
+                <label class="form-label" for="cantidadInicial">Cantidad en existencia</label>
+                <div class="input-group">
+                  <button type="button" class="btn btn-sm btn-outline-secondary" id="cantidadMenos" aria-label="Menos">−</button>
+                  <input id="cantidadInicial" name="Datos.CantidadInicial" value="@FormularioInvarianteFactory.ParaCampo(datos.CantidadInicial)"
+                         class="form-control text-center" type="number" min="0" step="any" inputmode="decimal" data-error="La cantidad en existencia no puede ser negativa.">
+                  <button type="button" class="btn btn-sm btn-outline-secondary" id="cantidadMas" aria-label="Más">+</button>
+                  <span class="input-group-text" id="cantidadUnidad" hidden></span>
+                </div>
+                <div class="form-text">Lo que ya tienes en bodega. Queda como entrada en el historial.</div>
+              }
+              else
+              {
+                @* Al editar: solo lectura (cambian con pedidos y salidas). *@
+                <label class="form-label" for="stockActual">Existencias actuales</label>
+                <input id="stockActual" class="form-control" readonly value="@Model.Existencias">
+                <div class="form-text">Cambian con pedidos y movimientos.</div>
+              }
+            </div>
+            <div class="col-12 col-sm-4">
+              <label class="form-label" for="stockMinimo">Stock mínimo *</label>
+              <input id="stockMinimo" name="Datos.StockMinimo" value="@(enBlanco ? null : FormularioInvarianteFactory.ParaCampo(datos.StockMinimo))"
+                     class="form-control" type="number" min="0" step="any" inputmode="decimal" required data-error="Escribe el stock mínimo (0 o más).">
+              <div class="form-text">Por debajo se marca «Por agotarse».</div>
+            </div>
+            <div class="col-12 col-sm-4">
+              <label class="form-label" for="unidadMedidaId">Unidad de medida *</label>
+              <select id="unidadMedidaId" asp-for="Datos.UnidadMedidaId" asp-items="@(new SelectList(Model.Catalogos.Unidades, "Id", "Nombre"))" class="form-select" required data-error="Seleccione una unidad de medida.">
+                <option value="">Seleccione…</option>
+              </select>
+            </div>
+          </div>
+          <div class="row g-3">
+            <div class="col-12 col-sm-4">
+              <label class="form-label" for="ubicacion">Ubicación</label>
+              <input id="ubicacion" asp-for="Datos.Ubicacion" class="form-control" maxlength="30" placeholder="Estante A-03">
+            </div>
+            <div class="col-12 col-sm-4">
+              <label class="form-label" for="precioVenta">Precio de venta</label>
+              <input id="precioVenta" name="Datos.PrecioVenta" value="@(datos.PrecioVenta is { } precioVenta ? FormularioInvarianteFactory.ParaCampo(precioVenta) : null)"
+                     class="form-control" type="number" min="1" step="any" inputmode="decimal"
+                     data-error="El precio de venta debe ser mayor que cero (o déjalo vacío si no se vende).">
+              <div class="form-text">Por unidad de medida. Vacío: no se vende en Ventas.</div>
+            </div>
+            <div class="col-12 col-sm-4">
+              <label class="form-label" for="fechaVencimiento">Fecha de vencimiento</label>
+              <input id="fechaVencimiento" name="Datos.FechaVencimiento" value="@FormularioInvarianteFactory.ParaCampo(datos.FechaVencimiento)" class="form-control" type="date">
+            </div>
+          </div>
+        </div>
+      </section>
+
+      @* Quién lo vende, cómo y a qué precio: con esto se pide y se compra (la cantidad va en la presentación de cada uno). *@
+      <section class="card shadow-sm">
+        <div class="card-body">
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+            <h2 class="h6 fw-semibold card-title mb-0">Proveedores y precios</h2>
+            <button type="button" class="btn btn-sm btn-outline-primary" id="agregarProveedor"><icono nombre="mas" /> Agregar proveedor</button>
+          </div>
+          <p class="small text-body-secondary mb-3">En qué unidad lo vende cada proveedor, cuánto trae (en la unidad de medida) y su precio. El precio se actualiza solo con cada pedido o compra.</p>
+          <div class="d-flex flex-column gap-3" id="filasProveedores">
+            @for (var i = 0; i < datos.Proveedores.Count; i++)
+            {
+              <partial name="_FilaProveedor" model="new FilaProveedorVista(i, datos.Proveedores[i], Model.Catalogos)" />
+            }
+          </div>
+          <p class="small text-body-secondary mb-0" id="sinProveedores" hidden="@(datos.Proveedores.Count > 0)">
+            @(Model.Catalogos.Proveedores.Count == 0 ? "Aún no hay proveedores: créalos en Inventario › Proveedores." : "Aún no tiene proveedores.")
+          </p>
+          <template id="plantillaProveedor"><partial name="_FilaProveedor" model="new FilaProveedorVista(0, new PresentacionProveedorDto(), Model.Catalogos, EnBlanco: true)" /></template>
+        </div>
+      </section>
+    </div>
+
+    @* La imagen y las acciones van juntas: ocupan el espacio bajo la columna derecha en vez de una fila aparte. *@
+    <div class="col-12 col-lg-4">
+      <div class="sticky-lg-top d-flex flex-column gap-3" style="top:5rem">
+        <aside class="card shadow-sm">
+          <div class="card-body">
+            <h2 class="h6 fw-semibold card-title mb-3">Imagen del producto</h2>
+            <div class="ratio ratio-4x3 rounded bg-body-tertiary border mb-3 overflow-hidden">
+              <div class="d-flex align-items-center justify-content-center fs-1" id="vistaImagen" data-url-guardada="@Model.UrlImagen">📦</div>
+            </div>
+            <div class="fw-semibold" id="vistaNombre">@(string.IsNullOrEmpty(datos.Nombre) ? "Nuevo producto" : datos.Nombre)</div>
+            <div class="fs-5 mb-3" id="vistaPrecio">@Formatos.Pesos(datos.PrecioCompra)</div>
+            <label class="form-label" for="archivoImagen">Imagen</label>
+            <input id="archivoImagen" name="imagen" class="form-control" type="file" accept="image/png,image/jpeg">
+            <div class="form-text">Formatos admitidos PNG o JPG de hasta 1 MB.</div>
+            <input type="hidden" name="quitarImagen" id="quitarImagenGuardada" value="false">
+            <button type="button" class="btn btn-sm btn-outline-danger mt-2" id="quitarImagen" hidden><icono nombre="papelera" /> Quitar imagen</button>
+          </div>
+        </aside>
+        <div class="d-grid d-sm-flex justify-content-sm-end gap-2">
+          <a href="@InsumoFormularioVista.Volver" class="btn btn-sm btn-outline-secondary">Cancelar</a>
+          <button type="submit" class="btn btn-sm btn-primary" id="guardar">@(Model.EsNuevo ? "Crear insumo" : "Guardar cambios")</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</form>

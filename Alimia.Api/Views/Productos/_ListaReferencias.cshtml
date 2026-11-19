@@ -1,0 +1,23 @@
+@model IReadOnlyList<ReferenciaDto>
+@* Filas de Inventario › Referencias: el costo es el de hoy (receta con el costo actual de cada insumo ÷ lo que rinde). *@
+@foreach (var r in Model)
+{
+  <tr>
+    <td>
+      <div class="fw-semibold text-truncate lh-sm">@r.Nombre</div>
+      <div class="codigo-producto text-body-secondary">@r.Codigo · @Formatos.Plural(r.Insumos, "insumo")</div>
+    </td>
+    <td data-label="Precio" class="celda-numero">@Formatos.Pesos(r.PrecioVenta)</td>
+    <td data-label="Costo" class="celda-numero">@Formatos.Pesos(r.CostoUnitario)</td>
+    <td data-label="Ganancia" class="celda-numero @(r.Ganancia < 0 ? "text-danger" : "")">@Formatos.Pesos(r.Ganancia)
+      <div class="small text-body-secondary">@r.MargenPorcentaje %</div></td>
+    <td class="text-end text-nowrap celda-acciones">
+      <a class="btn btn-sm btn-outline-secondary" href="/productos/referencias/editar/@r.Id" title="Editar" aria-label="Editar @r.Nombre"><icono nombre="lapiz" /><span class="solo-apilada ms-1">Editar</span></a>
+      <button class="btn btn-sm btn-outline-secondary desactivar-referencia" type="button" data-id="@r.Id" data-nombre="@r.Nombre" title="Desactivar" aria-label="Desactivar @r.Nombre"><icono nombre="papelera" /><span class="solo-apilada ms-1">Desactivar</span></button>
+    </td>
+  </tr>
+}
+@if (Model.Count == 0)
+{
+  <tr class="tabla-vacia"><td colspan="5" class="text-center text-body-secondary py-4">Aún no hay referencias. Créalas con «Nueva referencia».</td></tr>
+}

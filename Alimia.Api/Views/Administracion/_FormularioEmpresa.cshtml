@@ -1,0 +1,66 @@
+@model EmpresaEdicionDto?
+@* Campos de la empresa: crear (Model null, con su primer administrador) o editar. Con Sistema POS las opciones son fijas
+   y se ocultan los interruptores (administracion.js); con Sistema completo se escogen. *@
+@{
+    var tipo = Model?.TipoSistema ?? TipoSistema.Completo;
+    var modulos = Model?.Modulos ?? ModulosSistema.Todos.Select(m => m.Clave).ToList();
+    var nombresPos = string.Join(", ", ModulosSistema.Todos.Where(m => ModulosSistema.SistemaPos.Contains(m.Clave)).Select(m => m.Nombre));
+}
+<div data-id="@Model?.Id" data-titulo="@(Model is null ? "Nueva empresa" : $"Editar {Model.Nombre}")" data-boton="@(Model is null ? "Crear empresa" : "Guardar cambios")">
+  <div class="row g-3">
+    <div class="col-12 col-sm-6"><label class="form-label" for="eNombre">Nombre *</label>
+      <input id="eNombre" class="form-control" maxlength="120" required value="@Model?.Nombre" placeholder="Ej. Arepas Don Juan" data-error="Escribe el nombre."></div>
+    <div class="col-12 col-sm-6"><label class="form-label" for="eNit">NIT</label>
+      <input id="eNit" class="form-control" maxlength="20" value="@Model?.Nit" placeholder="Opcional"></div>
+  </div>
+
+  <h3 class="h6 fw-semibold mt-4 mb-2">Tipo de sistema</h3>
+  <div class="d-flex flex-column gap-2">
+    @foreach (var opcion in Enum.GetValues<TipoSistema>())
+    {
+      <div class="form-check">
+        <input class="form-check-input" type="radio" name="tipoSistema" id="tipo-@opcion" value="@opcion" checked="@(opcion == tipo)">
+        <label class="form-check-label" for="tipo-@opcion">@ReglasEmpresa.Nombre(opcion)
+          <span class="d-block small text-body-secondary">@(opcion == TipoSistema.Pos
+            ? $"Solo el mostrador: {nombresPos}."
+            : "Escoges qué opciones del menú tiene.")</span></label>
+      </div>
+    }
+  </div>
+  <div class="border rounded-3 p-3 mt-3" id="grupoModulos" hidden="@(tipo == TipoSistema.Pos)">
+    <p class="small text-body-secondary mb-2">Lo que dejes apagado no lo ve nadie de la empresa, ni su administrador.</p>
+    @foreach (var m in ModulosSistema.Todos)
+    {
+      <div class="form-check form-switch mb-2">
+        <input class="form-check-input" type="checkbox" role="switch" id="modulo-@m.Clave" value="@m.Clave" checked="@modulos.Contains(m.Clave)">
+        <label class="form-check-label" for="modulo-@m.Clave">@m.Nombre
+          <span class="d-block small text-body-secondary">@m.Descripcion</span></label>
+      </div>
+    }
+  </div>
+
+  @if (Model is null)
+  {
+    <div class="mt-4"><label class="form-label" for="eTipoNegocio">Tipo de negocio</label>
+      <select id="eTipoNegocio" class="form-select">
+        @foreach (var negocio in Enum.GetValues<TipoNegocio>())
+        {
+          <option value="@negocio" selected="@(negocio == TipoNegocio.Otro)">@TiposNegocio.Nombre(negocio)</option>
+        }
+      </select>
+      <div class="form-text">Arranca con las categorías de ese negocio; después las cambia en Punto de venta › Inventario › Categorías.</div></div>
+
+    <h3 class="h6 fw-semibold mt-4 mb-1">Su primer administrador</h3>
+    <p class="small text-body-secondary mb-3">Recibe una contraseña temporal y crea a los demás usuarios de la empresa.</p>
+    <div class="row g-3">
+      <div class="col-12 col-sm-6"><label class="form-label" for="eCedula">Cédula *</label>
+        <input id="eCedula" class="form-control" inputmode="numeric" maxlength="20" required pattern="[0-9]{5,20}" data-error="La cédula lleva de 5 a 20 números."></div>
+      <div class="col-12 col-sm-6"><label class="form-label" for="eTelefono">Teléfono</label>
+        <input id="eTelefono" class="form-control" type="tel" maxlength="20" placeholder="Opcional"></div>
+      <div class="col-12 col-sm-6"><label class="form-label" for="eNombres">Nombres *</label>
+        <input id="eNombres" class="form-control" maxlength="80" required data-error="Escribe los nombres."></div>
+      <div class="col-12 col-sm-6"><label class="form-label" for="eApellidos">Apellidos *</label>
+        <input id="eApellidos" class="form-control" maxlength="80" required data-error="Escribe los apellidos."></div>
+    </div>
+  }
+</div>

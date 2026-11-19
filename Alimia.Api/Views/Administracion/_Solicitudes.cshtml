@@ -1,0 +1,40 @@
+@model IReadOnlyList<SolicitudReinicioVistaDto>
+@* Filas de la tabla de solicitudes. Los botones llevan lo que la ventana «Resolver» le muestra al administrador. *@
+@foreach (var s in Model)
+{
+  var esClave = s.Tipo == TiposSolicitud.Clave;
+  var datos = $"{s.Usuario} (C.C. {s.Cedula}) · Teléfono {s.Telefono}. ";
+  <tr>
+    <td>
+      <span class="badge @(esClave ? "text-bg-primary" : "text-bg-info") mb-1">@(esClave ? "Contraseña olvidada" : "Perdió sus métodos")</span>
+      <div class="fw-semibold">@s.Usuario</div><div class="small text-body-secondary">C.C. @s.Cedula</div>
+    </td>
+    <td data-label="Teléfono">@s.Telefono</td>
+    <td data-label="Mensaje" class="small text-break">@(s.Mensaje ?? "—")</td>
+    <td data-label="Origen" class="small text-break"><div>@s.Ip</div><div class="text-body-secondary">@s.Navegador</div></td>
+    <td data-label="Fecha" class="text-nowrap">@Formatos.Fecha(s.FechaSolicitud)</td>
+    <td data-label="Estado">
+      <span class="badge @(s.Estado switch { EstadosSolicitud.Pendiente => "text-bg-warning", EstadosSolicitud.Aprobada => "text-bg-success", _ => "text-bg-secondary" })">@s.Estado</span>
+      @if (s.ResueltaPor is not null)
+      {
+        <div class="small text-body-secondary">@s.ResueltaPor · @Formatos.Fecha(s.FechaResolucion)</div>
+      }
+    </td>
+    <td class="text-end text-nowrap celda-acciones">
+      @if (s.Estado == EstadosSolicitud.Pendiente)
+      {
+        <button class="btn btn-sm btn-primary" type="button" data-resolver="aprobar" data-id="@s.Id" data-nombre="@s.Usuario"
+                data-titulo="@(esClave ? "Aprobar y generar contraseña temporal" : "Aprobar y reiniciar métodos")"
+                data-detalle="@datos@(esClave
+                  ? "Se generará una contraseña temporal que debes entregarle en persona; deberá cambiarla al entrar."
+                  : "Se borrarán su app autenticadora y sus passkeys; las configurará de nuevo al entrar.")">Aprobar</button>
+        <button class="btn btn-sm btn-outline-secondary" type="button" data-resolver="rechazar" data-id="@s.Id" data-nombre="@s.Usuario"
+                data-titulo="Rechazar solicitud" data-detalle="@datos">Rechazar</button>
+      }
+    </td>
+  </tr>
+}
+@if (Model.Count == 0)
+{
+  <tr class="tabla-vacia"><td colspan="7" class="text-center text-body-secondary py-4">No hay solicitudes.</td></tr>
+}

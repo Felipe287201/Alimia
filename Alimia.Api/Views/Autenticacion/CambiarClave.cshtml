@@ -1,0 +1,35 @@
+@using Alimia.Api.Seguridad
+@model CambiarClaveDto
+@{
+    Layout = "_LayoutAcceso";
+    ViewData["Title"] = "Cambiar contraseña";
+    var debeCambiarla = User.HasClaim(Reclamos.DebeCambiarClave, "1");
+}
+@section Scripts {
+  <script src="/js/paginas/cambiar-clave.js" asp-append-version="true" defer></script>
+}
+<form method="post" class="card tarjeta-acceso" id="formulario" novalidate data-validar>
+  <div class="card-body p-3 p-sm-4">
+    <h1 class="h5 mb-1">Cambiar contraseña</h1>
+    <p class="text-body-secondary small mb-3">
+      @(debeCambiarla
+          ? "Por seguridad, cambia la contraseña temporal antes de continuar. Escribe la que te entregaron como «contraseña actual»."
+          : "Elige una contraseña que no uses en otros sitios.")
+    </p>
+    <partial name="_ErroresFormulario" />
+    <partial name="_CampoAcceso" model='new CampoAcceso("claveActual", "Contraseña actual", "candado", "Contraseña actual", "current-password",
+      Tipo: "password", Enfocar: true, Nombre: nameof(Model.ClaveActual), Error: "Escribe tu contraseña actual.")' />
+    <partial name="_CampoAcceso" model='new CampoAcceso("claveNueva", "Nueva contraseña", "candado", "Nueva contraseña", "new-password",
+      Tipo: "password", Nombre: nameof(Model.ClaveNueva), Error: "Escribe la nueva contraseña.")' />
+    <partial name="_CampoAcceso" model='new CampoAcceso("confirmacion", "Repite la nueva contraseña", "candado", "Repite la nueva contraseña", "new-password",
+      Tipo: "password", Error: "Repite la nueva contraseña.")' />
+    <ul id="requisitos" class="list-unstyled small text-body-secondary lista-requisitos mb-3"></ul>
+    <button type="submit" class="btn btn-sm btn-primary w-100">Guardar contraseña</button>
+    @if (!debeCambiarla)
+    {
+      <a class="d-block text-center small link-secondary mt-3" href="@Paginas.Inicio">Cancelar</a>
+    }
+    <button type="submit" form="formSalir" class="btn btn-link btn-sm link-secondary d-block mx-auto mt-3 p-0">Salir</button>
+  </div>
+</form>
+<form method="post" action="@Paginas.Salir" asp-antiforgery="true" id="formSalir"></form>

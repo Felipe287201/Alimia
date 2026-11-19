@@ -1,0 +1,165 @@
+@model PlanillaDiaDto
+@* Planilla de ruta de un vendedor en un día. Sin planilla: abrirla (o por qué no se puede). Con planilla: lo que llevó,
+   lo vendido a clientes desde la ruta y, cerrada, lo que vendió, domicilios, descuentos y a dónde fue la plata. Se
+   imprime tal cual (los botones no salen en el papel); abierta, sale en blanco para llenar. *@
+@{
+    var p = Model.Planilla;
+    // En la planilla, el 0 se deja en blanco (como en papel).
+    Func<decimal, string> cantidad = v => v == 0 ? "" : Formatos.Numero(v);
+    // Referencia, precio, ayer, a clientes, devoluciones, cambios, queda, vendido y valor; más una por cargue.
+    const int columnasSinCargues = 9;
+    // Abierta, los valores del dinero salen en blanco para llenar a mano.
+    Func<decimal, string> pesos = v => p!.Cerrada ? Formatos.Pesos(v) : "";
+    var columnas = columnasSinCargues + ReglasPlanillaRuta.CarguesPorDia;
+}
+@if (p is null)
+{
+  <p class="small mb-2"><strong>@Model.Vendedor.Nombre</strong> no tiene planilla el @Formatos.Dia(Model.Fecha).</p>
+  @if (Model.Bloqueo is not null)
+  {
+    <div class="alert alert-secondary small mb-0" role="status">@Model.Bloqueo</div>
+  }
+  else
+  {
+    <form id="formAbrirPlanilla" class="row g-2 align-items-end" novalidate data-validar="planillaMensaje">
+      <div class="col-12 col-sm-7 col-md-5">
+        <label class="form-label small fw-semibold mb-1" for="listaPlanilla">Lista de precios</label>
+        <select id="listaPlanilla" class="form-select">
+          <option value="">@PreciosLista.PrecioBase</option>
+          @foreach (var l in Model.Listas)
+          {
+            <option value="@l.Id">@l.Nombre</option>
+          }
+        </select>
+      </div>
+      <div class="col-12 col-sm-auto">
+        <button type="submit" class="btn btn-primary w-100" id="abrirPlanilla">Abrir planilla</button>
+      </div>
+    </form>
+  }
+}
+else
+{
+  <div data-planilla="@p.Id">
+    <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-2">
+      <div>
+        <h3 class="h6 fw-semibold mb-1">Planilla de venta en ruta</h3>
+        <dl class="row small mb-0">
+          <dt class="col-5 col-sm-auto">Responsable</dt><dd class="col-7 col-sm-auto mb-1">@p.Vendedor</dd>
+          <dt class="col-5 col-sm-auto">Fecha</dt><dd class="col-7 col-sm-auto mb-1">@Formatos.Dia(p.Fecha)</dd>
+          <dt class="col-5 col-sm-auto">Lista</dt><dd class="col-7 col-sm-auto mb-1">@p.ListaPrecio</dd>
+          <dt class="col-5 col-sm-auto">Estado</dt>
+          <dd class="col-7 col-sm-auto mb-1">
+            @if (p.Cerrada)
+            {
+              <span class="badge text-bg-secondary">Cerrada</span>
+            }
+            else
+            {
+              <span class="badge text-bg-success">Abierta</span>
+            }
+          </dd>
+        </dl>
+      </div>
+      <div class="d-flex flex-wrap gap-2 d-print-none">
+        @if (!p.Cerrada && p.CarguesRegistrados < ReglasPlanillaRuta.CarguesPorDia)
+        {
+          <button type="button" class="btn btn-sm btn-primary" id="cargarPlanilla" data-id="@p.Id">Registrar cargue @(p.CarguesRegistrados + 1)</button>
+        }
+        @if (!p.Cerrada)
+        {
+          <button type="button" class="btn btn-sm btn-outline-primary" id="cerrarPlanilla" data-id="@p.Id">Cerrar planilla</button>
+        }
+        @if (Model.PuedeReabrir)
+        {
+          <button type="button" class="btn btn-sm btn-outline-danger" id="reabrirPlanilla" data-id="@p.Id">Reabrir</button>
+        }
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="imprimirPlanilla">Imprimir</button>
+      </div>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0 tabla-datos tabla-apilable tabla-ancha">
+        <thead>
+          <tr>
+            <th>Referencia</th><th class="celda-numero">Precio</th><th class="celda-numero">Ayer</th>
+            @for (var n = 1; n <= ReglasPlanillaRuta.CarguesPorDia; n++)
+            {
+              <th class="celda-numero">Cargue @n</th>
+            }
+            <th class="celda-numero">A clientes</th>
+            <th class="celda-numero">Devoluciones</th><th class="celda-numero">Cambios</th><th class="celda-numero">Queda</th>
+            <th class="celda-numero">Vendido</th><th class="celda-numero">Valor</th>
+          </tr>
+        </thead>
+        <tbody>
+          @foreach (var f in p.Filas)
+          {
+            <tr>
+              <td><div class="fw-semibold lh-sm">@f.Nombre</div><div class="codigo-producto text-body-secondary">@f.Codigo</div></td>
+              <td data-label="Precio" class="celda-numero">@Formatos.Pesos(f.Precio)</td>
+              <td data-label="Ayer" class="celda-numero">@cantidad(f.Ayer)</td>
+              @for (var n = 0; n < f.Cargues.Count; n++)
+              {
+                <td data-label="Cargue @(n + 1)" class="celda-numero">@cantidad(f.Cargues[n])</td>
+              }
+              <td data-label="A clientes" class="celda-numero">@cantidad(f.AClientes)</td>
+              <td data-label="Devoluciones" class="celda-numero">@cantidad(f.Devoluciones)</td>
+              <td data-label="Cambios" class="celda-numero">@cantidad(f.Cambios)</td>
+              <td data-label="Queda" class="celda-numero">@cantidad(f.Queda)</td>
+              <td data-label="Vendido" class="celda-numero">@(p.Cerrada ? cantidad(f.Vendido) : "")</td>
+              <td data-label="Valor" class="celda-numero">@(p.Cerrada && f.Valor != 0 ? Formatos.Pesos(f.Valor) : "")</td>
+            </tr>
+          }
+          @if (p.Filas.Count == 0)
+          {
+            <tr class="tabla-vacia"><td colspan="@columnas" class="text-center text-body-secondary py-4">No hay referencias en la planilla.</td></tr>
+          }
+        </tbody>
+        @if (p.Cerrada)
+        {
+          <tfoot>
+            <tr class="fw-semibold">
+              <td colspan="@(columnas - 2)">Total</td>
+              <td data-label="Vendido" class="celda-numero">@Formatos.Numero(p.Vendido)</td>
+              <td data-label="Valor" class="celda-numero">@Formatos.Pesos(p.Productos)</td>
+            </tr>
+          </tfoot>
+        }
+      </table>
+    </div>
+
+    @* El dinero: del total de la planilla a lo que se entregó. «A clientes» se cobró en sus ventas, aparte. *@
+    <div class="row mt-3">
+      <div class="col-12 col-md-8 col-lg-6">
+        <table class="table table-sm align-middle mb-0">
+          <tbody>
+            <tr><td>Productos vendidos en la planilla</td><td class="celda-numero">@pesos(p.Productos)</td></tr>
+            <tr>
+              <td>+ Domicilios @(p.Cerrada && p.Domicilios > 0 ? $"({p.Domicilios} × {Formatos.Pesos(p.ValorDomicilio)})" : "")</td>
+              <td class="celda-numero">@pesos(p.ValorDomicilios)</td>
+            </tr>
+            <tr><td>− Descuentos @(p.MotivoDescuentos is null ? "" : $"({p.MotivoDescuentos})")</td><td class="celda-numero">@pesos(p.Descuentos)</td></tr>
+            <tr class="fw-semibold"><td>Total de la planilla</td><td class="celda-numero">@pesos(p.Total)</td></tr>
+            @if (p.Cerrada)
+            {
+              @foreach (var d in p.Dinero)
+              {
+                <tr><td class="ps-3">@(d.Gasto ? "−" : "") @d.Concepto</td><td class="celda-numero">@Formatos.Pesos(d.Valor)</td></tr>
+              }
+            }
+            else
+            {
+              <tr><td class="ps-3">Transferencias</td><td></td></tr>
+              <tr><td class="ps-3">− Gastos de la ruta</td><td></td></tr>
+              <tr><td class="ps-3">Efectivo entregado</td><td></td></tr>
+            }
+            @if (p.VentasClientes > 0)
+            {
+              <tr class="text-body-secondary"><td>Ventas a clientes desde la ruta (aparte, en «Ventas del día»)</td><td class="celda-numero">@Formatos.Pesos(p.VentasClientes)</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+}

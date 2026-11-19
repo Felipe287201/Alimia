@@ -1,0 +1,27 @@
+@model EtiquetasDto
+@{
+    Layout = "_LayoutImpresion";
+    ViewData["Title"] = Model.Prendas.Count == 1 ? $"Etiquetas de {Model.Prendas[0].Nombre}" : $"Etiquetas de {Model.Prendas.Count} prendas";
+    ViewData["Volver"] = PuntoVentaVista.Regreso(Context.Request.Query["volver"], "entrada");
+    ViewData["TextoVolver"] = "Volver al punto de venta";
+    ViewData["AltoHoja"] = ImpresoraPos.AltoEtiquetaMm;
+}
+@* Por cada prenda, una etiqueta por unidad (cada una es una hoja del rollo adhesivo): tienda, prenda, precio y código de barras. *@
+<main class="etiquetas-pos">
+  @foreach (var prenda in Model.Prendas)
+  {
+    for (var i = 0; i < prenda.Cantidad; i++)
+    {
+      <div class="etiqueta-pos">
+        <div class="etiqueta-tienda">@Model.Empresa</div>
+        <div class="etiqueta-nombre">@prenda.Nombre</div>
+        @if (prenda.PrecioVenta is { } precio)
+        {
+          <div class="etiqueta-precio">@Formatos.Pesos(precio)</div>
+        }
+        <codigo-barras valor="@prenda.CodigoBarras" />
+        <div class="etiqueta-codigo">@prenda.CodigoBarras</div>
+      </div>
+    }
+  }
+</main>

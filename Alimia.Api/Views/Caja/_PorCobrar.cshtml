@@ -1,0 +1,37 @@
+@model CuentasDto<CuentaCobrarDto>
+@* Ventas a crédito que aún se deben (una página) y el total por cobrar. *@
+@{
+    var cuentas = Model.Cuentas;
+}
+<div class="table-responsive">
+  <table class="table table-hover align-middle mb-0 tabla-datos tabla-apilable">
+    <thead>
+      <tr><th>Cliente</th><th>Venta</th><th class="celda-numero">Total</th><th class="celda-numero">Abonado</th><th class="celda-numero">Debe</th><th class="text-end">Acciones</th></tr>
+    </thead>
+    <tbody>
+      @foreach (var c in cuentas.Elementos)
+      {
+        <tr>
+          <td class="fw-semibold">@c.Cliente</td>
+          <td data-label="Venta"><div class="lh-sm">#@c.VentaId · @Formatos.Fecha(c.FechaVenta)</div><div class="small text-body-secondary">@c.Vendedor</div></td>
+          <td data-label="Total" class="celda-numero">@Formatos.Pesos(c.Total)</td>
+          <td data-label="Abonado" class="celda-numero">@Formatos.Pesos(c.Abonado)</td>
+          <td data-label="Debe" class="celda-numero fw-semibold">@Formatos.Pesos(c.Debe)</td>
+          <td class="text-end celda-acciones">
+            <button type="button" class="btn btn-sm btn-outline-primary abonar" data-id="@c.VentaId">Abonar</button>
+          </td>
+        </tr>
+      }
+      @if (cuentas.TotalRegistros == 0)
+      {
+        <tr class="tabla-vacia"><td colspan="6" class="text-center text-body-secondary py-4">Ningún cliente debe nada.</td></tr>
+      }
+    </tbody>
+  </table>
+</div>
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2">
+  <div class="small text-body-secondary">Por cobrar: <strong>@Formatos.Pesos(Model.Total)</strong></div>
+  <nav aria-label="Páginas de lo que se debe cobrar" hidden="@(cuentas.TotalPaginas <= 1)">
+    <ul class="pagination pagination-sm mb-0"><partial name="_Paginacion" model="new Paginacion(cuentas.Pagina, cuentas.TotalPaginas)" /></ul>
+  </nav>
+</div>

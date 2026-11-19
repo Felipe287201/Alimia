@@ -1,0 +1,17 @@
+@model CampoAcceso
+<div class="mb-3">
+  <label class="form-label small fw-semibold mb-1" for="@Model.Id">@Model.Etiqueta</label>
+  <div class="input-group">
+    <span class="input-group-text"><icono nombre="@Model.Icono" /></span>
+    <input id="@Model.Id" name="@Model.Nombre" value="@(Model.EsClave ? null : Model.Valor)" class="form-control" type="@Model.Tipo" placeholder="@Model.Ejemplo"
+           autocomplete="@Model.Autocompletar" inputmode="@Model.ModoTeclado" maxlength="@Model.Maximo" required autofocus="@Model.Enfocar" data-error="@Model.Error">
+    @if (Model.EsClave)
+    {
+      <button class="btn btn-outline-secondary" type="button" data-ver-clave="@Model.Id" aria-label="Mostrar contraseña"><icono nombre="ojo" /></button>
+    }
+  </div>
+  @if (Model.EsClave)
+  {
+    <div class="form-text text-warning fw-semibold" data-bloq-mayus="@Model.Id" hidden>⇪ Bloq Mayús está activado</div>
+  }
+</div>

@@ -1,0 +1,86 @@
+@model AsistenciaVista
+@{
+    ViewData["Title"] = "Asistencia";
+}
+@section Scripts {
+  <script src="/js/camara.js" asp-append-version="true" defer></script>
+  <script src="/js/paginas/asistencia.js" asp-append-version="true" defer></script>
+}
+<div class="encabezado-pagina mb-3"><h1 class="h3 mb-0">Asistencia</h1></div>
+<partial name="_Avisos" />
+<div id="mensaje" class="alert d-none" role="alert"></div>
+
+@if (Model.MiEstado is not null)
+{
+  @* El empleado marca desde su celular, con su propia sesión (los administradores no marcan). *@
+  <div id="miAsistencia"><partial name="_MiAsistencia" model="Model.MiEstado" /></div>
+
+  <ventana id="modalEntrada" titulo="Marcar ingreso" titulo-id="tituloEntrada" formulario="formEntrada">
+    <div class="modal-body">
+      <p class="small text-body-secondary">Tómate una foto. Solo se guarda mientras dura tu turno; la hora la pone el sistema.</p>
+      <div id="camaraEntrada"><partial name="_Camara" /></div>
+      <div id="entradaMensaje" class="alert d-none mt-3" role="alert"></div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+      <button type="submit" class="btn btn-sm btn-primary" id="confirmarEntrada">Marcar ingreso</button>
+    </div>
+  </ventana>
+}
+
+@if (Model.Hoy is not null)
+{
+  @* El Administrador solo supervisa: quién trabaja hoy y en qué área, en plano o en lista, y las tablets. *@
+  <partial name="_Pestanas" model='new PestanasVista("Secciones de asistencia", [new("hoy", "Hoy"), new("tablets", "Tablets de marcación")], "mb-2")' />
+
+  <section data-seccion="hoy" id="seccionHoy" hidden>
+    <div class="d-flex flex-wrap align-items-center gap-2 gap-md-3 mb-2">
+      <div class="btn-group btn-group-sm" role="group" aria-label="Forma de ver">
+        <input type="radio" class="btn-check" name="vistaHoy" id="vistaLista" value="lista" autocomplete="off">
+        <label class="btn btn-outline-primary" for="vistaLista">Lista</label>
+        <input type="radio" class="btn-check" name="vistaHoy" id="vistaPlano" value="plano" autocomplete="off" checked>
+        <label class="btn btn-outline-primary" for="vistaPlano">Plano</label>
+      </div>
+      <div class="d-flex flex-wrap gap-3 small text-body-secondary">
+        <span class="d-inline-flex align-items-center gap-1 turno-activo"><span class="punto-estado"></span>Activo</span>
+        <span class="d-inline-flex align-items-center gap-1 turno-fuera"><span class="punto-estado"></span>Fuera de turno</span>
+      </div>
+      <span class="d-inline-flex align-items-center gap-2 bg-body border rounded-pill px-2 py-1 small ms-auto turno-activo" id="enVivo"><partial name="_HoyEnVivo" /></span>
+    </div>
+    <nav class="nav nav-pills nav-compacta flex-nowrap overflow-auto gap-1 mb-2 pb-1" id="filtroSedes" aria-label="Sedes" hidden="@(Model.Hoy.Sedes.Count < 2)"><partial name="_HoySedes" model="Model.Hoy" /></nav>
+    <div class="plano" data-vista="plano" id="plano"><partial name="_HoyPlano" model="Model.Hoy" /></div>
+    <div class="card shadow-sm" data-vista="lista" hidden>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 tabla-datos tabla-apilable tabla-ancha" id="tablaLista"><partial name="_HoyLista" model="Model.Hoy" /></table>
+      </div>
+    </div>
+  </section>
+
+  <section class="card shadow-sm" data-seccion="tablets" hidden>
+    <div class="card-body">
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+        <h2 class="h6 fw-semibold card-title mb-0 text-nowrap">Tablets de marcación</h2>
+        <button class="btn btn-sm btn-primary ms-auto text-nowrap flex-shrink-0" type="button" id="autorizarEquipo"><icono nombre="mas" /> Autorizar este equipo</button>
+      </div>
+      <p class="small text-body-secondary">Abre esta página en la tablet de la entrada y autorízala. Desde ahí cada persona marca con su cédula, sin iniciar sesión.</p>
+      <div id="tablets"><partial name="_Tablets" model="Model.Tablets" /></div>
+    </div>
+  </section>
+
+  <ventana id="modalFoto" titulo="Foto de entrada" titulo-id="tituloFoto" recortar-titulo="true">
+    <div class="modal-body"><img class="img-fluid rounded w-100" id="fotoEntrada" alt="Foto de la entrada"></div>
+  </ventana>
+
+  <ventana id="modalTablet" titulo="Autorizar este equipo" titulo-id="tituloTablet" formulario="formTablet">
+    <div class="modal-body">
+      <label class="form-label" for="nombreTablet">Nombre de la tablet *</label>
+      <input id="nombreTablet" class="form-control" maxlength="60" placeholder="Tablet de la entrada" required data-error="Escribe un nombre para la tablet.">
+      <div class="form-text">Después de autorizarla, cierra tu sesión en este equipo.</div>
+      <div id="tabletMensaje" class="alert d-none mt-3" role="alert"></div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+      <button type="submit" class="btn btn-sm btn-primary" id="tabletBoton">Autorizar</button>
+    </div>
+  </ventana>
+}

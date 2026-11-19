@@ -1,0 +1,40 @@
+@* Páginas internas: menú lateral (☰ en celular y tablet, columna fija desde 1200 px), encabezado y contenido. *@
+@inject Microsoft.AspNetCore.Mvc.ViewFeatures.IFileVersionProvider Versiones
+@{
+    var sesion = (SesionDto)ViewData[DatosSesionFiltro.Clave]!;
+}
+<!doctype html>
+<html lang="es" data-bs-theme="dark" data-iconos="@IconoTagHelper.DireccionSprite(Versiones, Context)">
+<head>
+  <partial name="_Cabeza" />
+  <script src="/js/ayuda-opciones.js" asp-append-version="true" defer></script>
+  <script src="/js/sesion.js" asp-append-version="true" defer></script>
+  @await RenderSectionAsync("Scripts", required: false)
+</head>
+<body class="fondo-pagina" data-minutos-inactividad="@sesion.MinutosInactividad" data-aviso="@TempData[AvisosPagina.Clave]">
+  <div class="d-xl-flex min-vh-100">
+    <partial name="_MenuLateral" model="sesion" />
+
+    <div class="flex-grow-1 d-flex flex-column min-w-0">
+      <header class="navbar bg-body border-bottom sticky-top encabezado-app d-print-none px-3 px-lg-4 py-2 py-lg-3 flex-nowrap gap-3">
+        <div class="d-flex align-items-center gap-3 min-w-0">
+          <button class="btn btn-outline-secondary btn-sm d-xl-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#menuLateral" aria-controls="menuLateral" aria-label="Abrir menú"><icono nombre="menu" /></button>
+          <nav aria-label="Ruta de navegación" class="min-w-0">
+            <ol class="breadcrumb mb-0 small flex-nowrap text-nowrap overflow-hidden">
+              <li class="breadcrumb-item"><a class="link-body-emphasis" href="@Paginas.Inicio" aria-label="Ir al inicio" title="Inicio"><icono nombre="casa" /></a></li>
+              @await RenderSectionAsync("Migas", required: false)
+              <li class="breadcrumb-item active" aria-current="page">@ViewData["Title"]</li>
+            </ol>
+          </nav>
+        </div>
+        <partial name="_MenuUsuario" model="sesion" />
+      </header>
+
+      <main class="container-fluid px-3 px-lg-4 py-3 flex-grow-1 d-flex flex-column pagina" id="contenido">
+        @RenderBody()
+      </main>
+    </div>
+  </div>
+  <partial name="_VentanaNotificaciones" />
+</body>
+</html>

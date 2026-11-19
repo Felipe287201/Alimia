@@ -1,0 +1,37 @@
+@model SesionDto
+@{
+    // La opción abierta es la del controlador de la página (/productos → productos).
+    var abierta = ViewContext.RouteData.Values["controller"]!.ToString()!.ToLowerInvariant();
+    var esAdministrador = Model.NivelAcceso >= NivelesAcceso.Total;
+    var opciones = new List<(string Clave, string Nombre, string Icono)> { ("inicio", "Inicio", "casa") };
+    opciones.AddRange(ModulosSistema.Todos.Where(m => Model.Modulos.Contains(m.Clave)).Select(m => (m.Clave, m.Nombre, m.Icono)));
+}
+<aside class="offcanvas-xl offcanvas-start barra-lateral d-print-none" tabindex="-1" id="menuLateral" aria-labelledby="menuLateralTitulo">
+  <div class="offcanvas-header border-bottom">
+    <a class="marca" href="@Paginas.Inicio" id="menuLateralTitulo"><span class="marca-logo"><icono nombre="caja" /></span> Alimia</a>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#menuLateral" aria-label="Cerrar menú"></button>
+  </div>
+  <div class="offcanvas-body d-flex flex-column p-3">
+    <a class="marca d-none d-xl-flex mb-4 px-2" href="@Paginas.Inicio" title="Alimia"><span class="marca-logo"><icono nombre="caja" /></span><span class="texto-menu">Alimia</span></a>
+    @* La seguridad de la cuenta se abre desde el menú del perfil, no desde aquí. *@
+    <nav class="nav nav-pills flex-column gap-1 menu w-100" aria-label="Menú principal">
+      @foreach (var opcion in opciones)
+      {
+        <partial name="_OpcionMenu" model="(opcion.Clave, opcion.Nombre, opcion.Icono, opcion.Clave == abierta)" />
+      }
+      @if (esAdministrador)
+      {
+        foreach (var proximo in ModulosSistema.Proximos)
+        {
+          <span class="nav-link disabled" aria-disabled="true" title="@proximo.Nombre (pronto)"><icono nombre="@proximo.Icono" /><span class="texto-menu">@proximo.Nombre</span> <span class="badge text-bg-secondary ms-auto">Pronto</span></span>
+        }
+        <partial name="_OpcionMenu" model='("administracion", "Administración", "escudo", abierta == "administracion")' />
+      }
+    </nav>
+    @* Solo en pantallas grandes: recoge el menú a íconos para ampliar el contenido. *@
+    <button class="btn btn-sm btn-link link-secondary text-decoration-none d-none d-xl-flex align-items-center gap-2 mt-auto px-2 boton-contraer"
+            type="button" id="contraerMenu" aria-label="Contraer menú" title="Contraer menú">
+      <icono nombre="anterior" /><span class="texto-menu">Contraer menú</span>
+    </button>
+  </div>
+</aside>

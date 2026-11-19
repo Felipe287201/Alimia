@@ -1,0 +1,52 @@
+@model FormularioUsuarioVista
+@* Campos del formulario de usuario (crear o editar). El rol dice si pide área: quien supervisa no la lleva. *@
+@{
+    var u = Model.Usuario;
+}
+<div class="row g-3" data-id="@u?.Id" data-rol-original="@u?.RolId"
+     data-titulo="@(u is null ? "Nuevo usuario" : $"Editar a {u.Nombres} {u.Apellidos}")" data-boton="@(u is null ? "Crear usuario" : "Guardar cambios")">
+  <div class="col-12 col-sm-6"><label class="form-label" for="uNombres">Nombres *</label><input id="uNombres" class="form-control" maxlength="80" required value="@u?.Nombres" data-error="Escribe los nombres."></div>
+  <div class="col-12 col-sm-6"><label class="form-label" for="uApellidos">Apellidos *</label><input id="uApellidos" class="form-control" maxlength="80" required value="@u?.Apellidos" data-error="Escribe los apellidos."></div>
+  <div class="col-12 col-sm-6"><label class="form-label" for="uCedula">Cédula *</label><input id="uCedula" class="form-control" inputmode="numeric" maxlength="20" required value="@u?.Cedula" data-error="Escribe la cédula."></div>
+  <div class="col-12 col-sm-6"><label class="form-label" for="uTelefono">Teléfono</label><input id="uTelefono" class="form-control" type="tel" maxlength="20" value="@u?.Telefono"></div>
+  <div class="col-12"><label class="form-label" for="uCorreo">Correo (para recuperar la contraseña y recibir avisos)</label><input id="uCorreo" class="form-control" type="email" maxlength="120" value="@u?.CorreoElectronico" data-error="El correo no es válido."></div>
+  <div class="col-12 col-sm-6">
+    <label class="form-label" for="uCargo">Cargo *</label>
+    <select id="uCargo" class="form-select" required data-error="Elige el cargo.">
+      <option value="">Seleccione…</option>
+      @foreach (var c in Model.Cargos)
+      {
+        <option value="@c.Id" selected="@(c.Id == u?.CargoId)">@c.Nombre</option>
+      }
+    </select>
+  </div>
+  <div class="col-12 col-sm-6">
+    <label class="form-label" for="uRol">Rol *</label>
+    <select id="uRol" class="form-select" required data-error="Elige el rol.">
+      <option value="">Seleccione…</option>
+      @foreach (var r in Model.Roles)
+      {
+        <option value="@r.Id" selected="@(r.Id == u?.RolId)" data-supervisa="@(FormularioUsuarioVista.Supervisa(r) ? "1" : "0")">@r.Nombre</option>
+      }
+    </select>
+  </div>
+  <div class="col-12" id="grupoArea">
+    <label class="form-label" for="uArea">Área de trabajo *</label>
+    <select id="uArea" class="form-select" required data-error="Elige el área de trabajo.">
+      <option value="">Seleccione…</option>
+      @foreach (var a in Model.Areas)
+      {
+        <option value="@a.Id" selected="@(a.Id == u?.AreaTrabajoId)">@a.Nombre</option>
+      }
+    </select>
+    <div class="form-text">Dónde aparece en el plano de Asistencia cuando está en turno. Administradores no llevan área: supervisan.</div>
+  </div>
+  @* Permisos que dependen de la persona (no del perfil). Quien supervisa los tiene siempre. *@
+  <div class="col-12" id="grupoPermisos">
+    <div class="form-check">
+      <input class="form-check-input" type="checkbox" id="uPuedeComprar" checked="@(u?.PuedeComprar == true)">
+      <label class="form-check-label" for="uPuedeComprar">Puede registrar compras</label>
+    </div>
+    <div class="form-text">Para lo que compra sin pedido (ej.: un tomate que faltó) y cuánto pagó, en Registro. Recibir pedidos no lo necesita.</div>
+  </div>
+</div>

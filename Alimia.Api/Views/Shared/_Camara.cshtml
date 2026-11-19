@@ -1,0 +1,15 @@
+@* Foto de la entrada: cámara frontal o, si no se puede abrir, una foto adjunta. La maneja asistencia/js/camara.js. *@
+<div class="ratio ratio-4x3 rounded border bg-body-tertiary overflow-hidden mb-2">
+  <div class="d-flex align-items-center justify-content-center">
+    <video class="w-100 h-100 object-fit-cover camara-espejo" autoplay playsinline muted></video>
+    <canvas class="w-100 h-100 object-fit-cover" hidden></canvas>
+    <span class="small text-body-secondary text-center px-3" data-sin-camara hidden>No se pudo abrir la cámara. Adjunta una foto.</span>
+  </div>
+</div>
+<div class="d-flex flex-wrap gap-2">
+  <button type="button" class="btn btn-sm btn-primary" data-tomar><icono nombre="camara" /> Tomar foto</button>
+  <button type="button" class="btn btn-sm btn-outline-secondary" data-repetir hidden>Repetir</button>
+  <label class="btn btn-sm btn-outline-secondary mb-0">Adjuntar foto
+    <input type="file" accept="image/*" capture="user" class="visually-hidden" data-adjuntar>
+  </label>
+</div>

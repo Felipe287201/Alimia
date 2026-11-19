@@ -1,0 +1,78 @@
+@model ClientesVista
+@{
+    ViewData["Title"] = "Clientes";
+}
+@section Scripts {
+  <script src="/js/paginas/clientes.js" asp-append-version="true" defer></script>
+}
+<div class="encabezado-pagina mb-3"><h1 class="h3 mb-0">Clientes</h1></div>
+<partial name="_Avisos" />
+<div id="mensaje" class="alert d-none" role="alert"></div>
+<partial name="_Pestanas" model='new PestanasVista("Secciones de clientes", [new("clientes", "Clientes"), new("listas", "Listas de precios")])' />
+
+<section class="card shadow-sm" data-seccion="clientes">
+  <div class="card-body">
+    <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+      <h2 class="h6 fw-semibold card-title mb-0">Clientes</h2>
+      @if (Model.Clientes.PuedeEditar)
+      {
+        <button class="btn btn-sm btn-primary" type="button" id="nuevoCliente"><icono nombre="mas" /> Nuevo cliente</button>
+      }
+    </div>
+    <p class="small text-body-secondary mb-3">A quién se le vende. Cada uno paga según su lista de precios; sin lista, el precio base de cada referencia.</p>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0 tabla-datos tabla-apilable">
+        <thead>
+          <tr><th>Cliente</th><th>Contacto</th><th>Lista de precios</th>@if (Model.Clientes.PuedeEditar) {<th class="text-end">Acciones</th>}</tr>
+        </thead>
+        <tbody id="filasClientes"><partial name="_ListaClientes" model="Model.Clientes" /></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="card shadow-sm" data-seccion="listas" hidden>
+  <div class="card-body">
+    <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+      <h2 class="h6 fw-semibold card-title mb-0">Listas de precios</h2>
+      @if (Model.Listas.PuedeEditar)
+      {
+        <button class="btn btn-sm btn-primary" type="button" id="nuevaLista"><icono nombre="mas" /> Nueva lista</button>
+      }
+    </div>
+    <p class="small text-body-secondary mb-3">Un descuento sobre el precio base de cada referencia (ej.: restaurantes 20 %) y, si hace falta, precios especiales para algunas.</p>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0 tabla-datos tabla-apilable">
+        <thead>
+          <tr><th>Lista</th><th class="celda-numero">Descuento</th><th class="celda-numero">Precios especiales</th><th class="celda-numero">Clientes</th>@if (Model.Listas.PuedeEditar) {<th class="text-end">Acciones</th>}</tr>
+        </thead>
+        <tbody id="filasListas"><partial name="_ListasPrecios" model="Model.Listas" /></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+@if (Model.Clientes.PuedeEditar)
+{
+  <ventana id="modalCliente" titulo="Nuevo cliente" titulo-id="tituloCliente" formulario="formCliente" desplazable="true">
+    <div class="modal-body">
+      <div id="camposCliente"></div>
+      <div id="clienteMensaje" class="alert d-none mt-3" role="alert"></div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+      <button type="submit" class="btn btn-sm btn-primary" id="clienteBoton">Crear cliente</button>
+    </div>
+  </ventana>
+
+  <ventana id="modalLista" titulo="Nueva lista de precios" titulo-id="tituloLista" formulario="formLista" desplazable="true" grande="true">
+    <div class="modal-body">
+      <div id="camposLista"></div>
+      <div id="listaMensaje" class="alert d-none mt-3" role="alert"></div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+      <button type="submit" class="btn btn-sm btn-primary" id="listaBoton">Crear lista</button>
+    </div>
+  </ventana>
+}

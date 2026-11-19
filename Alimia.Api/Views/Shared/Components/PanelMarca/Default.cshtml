@@ -1,0 +1,7 @@
+@model TemporadaActualDto?
+@* Panel de marca con corte diagonal: a la izquierda en pantallas grandes, franja arriba en celular. *@
+<div class="acceso-marca @(Model is null ? "" : "con-temporada")" aria-hidden="true"
+     style="@(Model is null ? null : $"--imagen-temporada: url('/api/temporadas/{Model.Id}/imagen?v={Model.Version}')")">
+  <span class="acceso-marca-logo"><icono nombre="caja" /></span>
+  <span class="acceso-marca-nombre">Alimia</span>
+</div>

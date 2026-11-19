@@ -1,0 +1,39 @@
+@model IReadOnlyList<TemporadaDto>
+@* Tarjetas de las temporadas del login. Editar lleva los datos de la temporada para la ventana. *@
+@foreach (var t in Model)
+{
+  var imagen = $"/api/temporadas/{t.Id}/imagen?v={t.Version}";
+  <article class="tarjeta-temporada @(t.Activa ? "" : "inactiva")">
+    <img src="@imagen" alt="" loading="lazy">
+    <div class="p-2">
+      <div class="d-flex align-items-center justify-content-between gap-2">
+        <span class="fw-semibold text-truncate">@t.Nombre</span>
+        <div class="d-flex gap-1 flex-shrink-0">
+          <button class="btn btn-sm btn-outline-secondary" type="button" aria-label="Editar @t.Nombre"
+                  data-editar="@t.Id" data-nombre="@t.Nombre" data-dia-inicio="@t.DiaInicio" data-mes-inicio="@t.MesInicio"
+                  data-dia-fin="@t.DiaFin" data-mes-fin="@t.MesFin" data-activa="@(t.Activa ? "1" : "0")" data-imagen="@imagen"><icono nombre="lapiz" /></button>
+          <button class="btn btn-sm btn-outline-danger" type="button" data-eliminar="@t.Id" data-nombre="@t.Nombre" aria-label="Eliminar @t.Nombre"><icono nombre="papelera" /></button>
+        </div>
+      </div>
+      <div class="small text-body-secondary">@FechasTemporada.Rango(t)</div>
+      <div class="mt-1">
+        @if (t.VigenteHoy)
+        {
+          <span class="badge bg-success-subtle text-success-emphasis">Se muestra hoy</span>
+        }
+        else if (t.Activa)
+        {
+          <span class="badge bg-secondary-subtle text-secondary-emphasis">Activa</span>
+        }
+        else
+        {
+          <span class="badge bg-body-tertiary text-body-secondary border">Inactiva</span>
+        }
+      </div>
+    </div>
+  </article>
+}
+@if (Model.Count == 0)
+{
+  <p class="text-body-secondary small mb-0">Aún no hay temporadas. El login muestra el naranja de Alimia.</p>
+}

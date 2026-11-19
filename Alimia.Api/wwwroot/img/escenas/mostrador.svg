@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200">
+  <!-- Caja vista desde arriba: mostrador con registradora, datáfono y vitrina de arepas; marcas de la fila al frente. -->
+  <rect width="320" height="200" fill="#eef1f6"/>
+  <rect width="320" height="94" fill="#e6eaf1"/>
+  <rect x="16" y="94" width="288" height="36" rx="5" fill="#6f8fc9"/>
+  <rect x="16" y="125" width="288" height="5" rx="2" fill="#4f6fa8"/>
+  <rect x="34" y="99" width="96" height="26" rx="4" fill="#d6e6f5" stroke="#9fb7d8" stroke-width="1.5"/>
+  <g fill="#e9b949"><circle cx="50" cy="112" r="7"/><circle cx="72" cy="112" r="7"/><circle cx="94" cy="112" r="7"/><circle cx="116" cy="112" r="7"/></g>
+  <rect x="190" y="98" width="46" height="28" rx="4" fill="#2f3a4a"/>
+  <rect x="196" y="102" width="34" height="12" rx="2" fill="#7fd1ae"/>
+  <rect x="250" y="102" width="16" height="22" rx="3" fill="#3a4556"/>
+  <rect x="253" y="105" width="10" height="6" rx="1" fill="#9fc3ff"/>
+  <g fill="none" stroke="#c5cdd9" stroke-width="2" stroke-dasharray="6 5">
+    <path d="M150 150 H250"/><path d="M150 172 H250"/><path d="M150 194 H250"/>
+  </g>
+</svg>

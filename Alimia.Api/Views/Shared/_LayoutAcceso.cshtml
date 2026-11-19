@@ -1,0 +1,27 @@
+@* Pantallas de acceso (ingreso, recuperar y cambiar contraseña): panel de marca a un lado y el formulario al otro. *@
+@inject Microsoft.AspNetCore.Mvc.ViewFeatures.IFileVersionProvider Versiones
+<!doctype html>
+<html lang="es" data-bs-theme="dark" data-iconos="@IconoTagHelper.DireccionSprite(Versiones, Context)">
+<head>
+  <partial name="_Cabeza" />
+  <script src="/js/acceso.js" asp-append-version="true" defer></script>
+  @await RenderSectionAsync("Scripts", required: false)
+</head>
+<body data-aviso="@TempData[AvisosPagina.Clave]">
+  <div class="acceso-dividido">
+    @await Component.InvokeAsync("PanelMarca")
+    <main class="acceso">
+      <button id="cambiarTema" class="btn btn-outline-secondary btn-sm tema-esquina" type="button"></button>
+      @RenderBody()
+      <footer class="mt-4 text-center small text-body-secondary px-2 pie-acceso">
+        © @DateTime.Now.Year Alimia. Todos los derechos reservados.
+        <span class="d-block d-sm-inline">
+          <a class="link-secondary" href="#">Términos y condiciones</a> ·
+          <a class="link-secondary" href="#">Política de privacidad</a> ·
+          <a class="link-secondary" href="#">Tratamiento de datos personales</a>
+        </span>
+      </footer>
+    </main>
+  </div>
+</body>
+</html>

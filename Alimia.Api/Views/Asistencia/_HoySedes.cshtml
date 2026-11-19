@@ -1,0 +1,10 @@
+@model HoyAsistenciaVista
+@* Selector de sedes: «Todas» y una por sede, con activos/total (solo si hay más de una). *@
+@if (Model.Sedes.Count > 1)
+{
+  <button class="nav-link text-nowrap" type="button" data-sede="">Todas <span class="small opacity-75">@Model.Activos/@Model.Personas</span></button>
+  foreach (var sede in Model.Sedes)
+  {
+    <button class="nav-link text-nowrap" type="button" data-sede="@sede.Nombre">@sede.Nombre <span class="small opacity-75">@sede.Activos/@sede.Personas</span></button>
+  }
+}

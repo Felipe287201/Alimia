@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200">
+  <!-- Empaque visto desde arriba: banda transportadora con cajas, mesa de bolsas y estiba con cajas listas. -->
+  <defs>
+    <pattern id="rodillos" width="12" height="30" patternUnits="userSpaceOnUse">
+      <rect width="12" height="30" fill="#8fbf9a"/><rect x="10" width="2" height="30" fill="#5f9a6c"/>
+    </pattern>
+  </defs>
+  <rect width="320" height="200" fill="#eef4ef"/>
+  <rect width="320" height="12" fill="#d4ddd5"/>
+  <rect x="0" y="86" width="320" height="30" fill="url(#rodillos)"/>
+  <rect x="0" y="84" width="320" height="3" fill="#4d8259"/><rect x="0" y="115" width="320" height="3" fill="#4d8259"/>
+  <g fill="#c99a62" stroke="#a87b45" stroke-width="1.5"><rect x="40" y="90" width="28" height="22" rx="2"/><rect x="138" y="90" width="28" height="22" rx="2"/><rect x="236" y="90" width="28" height="22" rx="2"/></g>
+  <g stroke="#a87b45" stroke-width="1.5"><path d="M54 90 V112"/><path d="M152 90 V112"/><path d="M250 90 V112"/></g>
+  <rect x="18" y="18" width="80" height="36" rx="5" fill="#cdd2d8"/>
+  <g fill="#f4f6f8" stroke="#c4cad1"><rect x="26" y="24" width="22" height="24" rx="3"/><rect x="54" y="24" width="22" height="24" rx="3"/></g>
+  <rect x="240" y="144" width="66" height="48" rx="3" fill="#b68b52"/>
+  <g fill="#c99a62" stroke="#a87b45" stroke-width="1.5"><rect x="244" y="148" width="28" height="19" rx="2"/><rect x="274" y="148" width="28" height="19" rx="2"/><rect x="244" y="169" width="28" height="19" rx="2"/><rect x="274" y="169" width="28" height="19" rx="2"/></g>
+</svg>

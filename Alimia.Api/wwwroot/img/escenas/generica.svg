@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200">
+  <!-- Área sin escena propia vista desde arriba: escritorio con computador y archivador. -->
+  <rect width="320" height="200" fill="#f2f0ee"/>
+  <rect width="320" height="12" fill="#d9d4ce"/>
+  <rect x="90" y="18" width="140" height="44" rx="5" fill="#c9a37a"/>
+  <rect x="140" y="24" width="40" height="22" rx="3" fill="#33393f"/>
+  <rect x="146" y="28" width="28" height="14" rx="2" fill="#8fb8e8"/>
+  <rect x="146" y="48" width="28" height="8" rx="2" fill="#e5e1dc"/>
+  <rect x="262" y="18" width="44" height="40" rx="3" fill="#a9b0b8"/>
+  <g fill="#c4cad1"><rect x="268" y="24" width="32" height="13" rx="2"/><rect x="268" y="40" width="32" height="13" rx="2"/></g>
+  <g><circle cx="28" cy="180" r="13" fill="#5b8c4a"/><circle cx="23" cy="176" r="7" fill="#78a85f"/></g>
+</svg>

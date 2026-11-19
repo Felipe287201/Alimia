@@ -1,0 +1,26 @@
+@model PaginaResultado<PedidoDto>
+@* Pedidos por recibir: quien los recibe revisa y confirma (suma a las existencias). *@
+<h2 class="h6 fw-semibold card-title mb-1">Pedidos por recibir <span class="badge rounded-pill bg-secondary-subtle text-secondary-emphasis ms-1">@Model.TotalRegistros</span></h2>
+<p class="small text-body-secondary mb-2">Cuando llegue un pedido, revísalo y confírmalo aquí: suma a las existencias.</p>
+<div class="list-group list-group-flush" aria-live="polite">
+  @foreach (var p in Model.Elementos)
+  {
+    var cantidad = Presentaciones.Cantidad(p);
+    <div class="list-group-item d-flex flex-wrap align-items-center gap-2 px-0">
+      <div class="min-w-0 flex-grow-1">
+        <div class="fw-semibold text-truncate">@p.Producto</div>
+        <small class="text-body-secondary">@cantidad · @p.Proveedor · pedido el @Formatos.Fecha(p.FechaPedido)</small>
+      </div>
+      <button class="btn btn-sm btn-outline-primary" type="button" data-recibir="@p.Id" data-producto="@p.Producto"
+              data-detalle="Llegan @cantidad de @p.Proveedor. Revisa que esté completo antes de confirmar: se suma a las existencias."
+              data-aviso="@cantidad de @p.Producto." data-valor="@(p.ValorTotal is { } valor ? FormularioInvarianteFactory.ParaCampo(valor) : null)">Recibir</button>
+    </div>
+  }
+  @if (Model.TotalRegistros == 0)
+  {
+    <p class="small text-body-secondary mb-0">No hay pedidos por recibir.</p>
+  }
+</div>
+<nav class="d-flex justify-content-end mt-2" aria-label="Páginas de pedidos" hidden="@(Model.TotalPaginas <= 1)">
+  <ul class="pagination pagination-sm mb-0"><partial name="_Paginacion" model="new Paginacion(Model.Pagina, Model.TotalPaginas)" /></ul>
+</nav>

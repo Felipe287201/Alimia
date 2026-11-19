@@ -1,0 +1,32 @@
+@model FormularioValeVista
+@* Campos del vale: a quién, cuánto y de qué caja sale. *@
+<div class="row g-3">
+  <div class="col-12">
+    <label class="form-label" for="vlVendedor">Vendedor *</label>
+    <select id="vlVendedor" class="form-select" required data-error="Elige el vendedor.">
+      <option value="">@(Model.Vendedores.Count == 0 ? "No hay vendedores (perfiles con la opción Ventas)" : "Elige…")</option>
+      @foreach (var v in Model.Vendedores)
+      {
+        <option value="@v.Id">@v.Nombre</option>
+      }
+    </select>
+  </div>
+  <div class="col-12 col-sm-6">
+    <label class="form-label" for="vlValor">Valor *</label>
+    <input id="vlValor" class="form-control" type="number" min="1" step="any" inputmode="decimal" required data-error="El valor debe ser mayor que cero.">
+  </div>
+  <div class="col-12 col-sm-6">
+    <label class="form-label" for="vlCaja">Sale de *</label>
+    <select id="vlCaja" class="form-select" required data-error="Elige de qué caja sale.">
+      @foreach (var c in Model.Cajas)
+      {
+        <option value="@c.Id">@c.Nombre · @Formatos.Pesos(c.Saldo)</option>
+      }
+    </select>
+  </div>
+  <div class="col-12">
+    <label class="form-label" for="vlDetalle">Detalle</label>
+    <input id="vlDetalle" class="form-control" maxlength="250" placeholder="Ej.: adelanto para el almuerzo">
+  </div>
+  <p class="small text-body-secondary mb-0">Se descuenta de su quincena en Ventas › Quincena.</p>
+</div>

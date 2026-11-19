@@ -1,0 +1,45 @@
+@model ListaPrecioDetalleDto
+@* Campos de la lista de precios con todas las referencias: precio base, precio especial (opcional) y el que queda.
+   clientes.js recalcula «Queda» mientras se escribe; el servidor guarda y es el que manda. *@
+@{
+    var l = Model;
+}
+<div data-id="@l.Id" data-titulo="@(l.Id is null ? "Nueva lista de precios" : $"Editar {l.Nombre}")" data-boton="@(l.Id is null ? "Crear lista" : "Guardar cambios")">
+  <div class="row g-3 mb-3">
+    <div class="col-12 col-sm-8"><label class="form-label" for="lpNombre">Nombre *</label><input id="lpNombre" class="form-control" maxlength="80" required value="@l.Nombre" placeholder="Ej.: Restaurantes" data-error="Escribe el nombre."></div>
+    <div class="col-12 col-sm-4">
+      <label class="form-label" for="lpDescuento">Descuento *</label>
+      <div class="input-group">
+        <input id="lpDescuento" class="form-control" type="number" min="0" max="99.99" step="any" inputmode="decimal" required
+               value="@FormularioInvarianteFactory.ParaCampo(l.Descuento)" data-error="El descuento va de 0 a 99,99 %.">
+        <span class="input-group-text">%</span>
+      </div>
+    </div>
+  </div>
+  <p class="small text-body-secondary mb-2">El precio especial reemplaza al del descuento solo en esa referencia. Déjalo vacío para usar el descuento.</p>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0 tabla-datos tabla-apilable">
+      <thead><tr><th>Referencia</th><th class="celda-numero">Precio base</th><th style="width:10rem">Precio especial</th><th class="celda-numero">Queda</th></tr></thead>
+      <tbody id="preciosLista">
+        @foreach (var p in l.Precios)
+        {
+          <tr>
+            <td><div class="fw-semibold lh-sm">@p.Nombre</div><div class="codigo-producto text-body-secondary">@p.Codigo</div></td>
+            <td data-label="Precio base" class="celda-numero">@Formatos.Pesos(p.PrecioBase)</td>
+            <td data-label="Precio especial">
+              <input class="form-control form-control-sm precio-especial" type="number" min="0.01" step="any" inputmode="decimal"
+                     data-referencia="@p.ReferenciaId" data-base="@FormularioInvarianteFactory.ParaCampo(p.PrecioBase)"
+                     value="@(p.PrecioEspecial is { } especial ? FormularioInvarianteFactory.ParaCampo(especial) : null)"
+                     aria-label="Precio especial de @p.Nombre" data-error="El precio especial debe ser mayor que cero (o déjalo vacío).">
+            </td>
+            <td data-label="Queda" class="celda-numero fw-semibold precio-queda">@Formatos.Pesos(p.Precio)</td>
+          </tr>
+        }
+        @if (l.Precios.Count == 0)
+        {
+          <tr class="tabla-vacia"><td colspan="4" class="text-center text-body-secondary py-4">No hay referencias. Créalas en Inventario › Referencias.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>

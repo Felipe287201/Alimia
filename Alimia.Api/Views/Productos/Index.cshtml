@@ -1,0 +1,264 @@
+@model InventarioVista
+@{
+    ViewData["Title"] = "Inventario";
+    string[] estados = ["", ReglasInventario.Agotado, ReglasInventario.PorAgotarse, ReglasInventario.PorVencer, ReglasInventario.Normal];
+    int[] tamanosPagina = [6, 10, 20, 50];
+}
+@section Scripts {
+  <script src="/js/paginas/inventario.js" asp-append-version="true" defer></script>
+}
+<div class="mb-2 encabezado-pagina">
+  <h1 class="h3 mb-0">Inventario</h1>
+</div>
+<partial name="_Avisos" />
+<div id="mensaje" class="alert d-none" role="alert"></div>
+<partial name="_Pestanas" model='new PestanasVista("Secciones del inventario", [new("insumos", "Insumos"), new("referencias", "Referencias"), new("proveedores", "Proveedores")])' />
+
+<div class="seccion-llena" data-seccion="insumos">
+<section class="rejilla-adaptable mb-3 alertas" id="alertas" aria-label="Alertas de inventario">
+  <partial name="_Alertas" model="Model.Alertas" />
+</section>
+
+@* Ambas columnas terminan a la misma altura y llegan hasta el borde inferior, alineadas con el menú. *@
+<div class="row g-3 flex-grow-1">
+  <div class="col-12 col-xl-7">
+    <section class="card shadow-sm h-100" id="tablaInsumos">
+      <div class="card-body d-flex flex-column">
+        <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
+          <h2 class="h6 fw-semibold card-title mb-0">Insumos</h2>
+          <a href="/productos/nuevo" class="btn btn-sm btn-primary"><icono nombre="mas" /> Nuevo insumo</a>
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col-12 col-md">
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><icono nombre="buscar" /></span>
+              <input id="buscar" type="search" class="form-control" placeholder="Buscar insumo…" aria-label="Buscar insumo">
+            </div>
+          </div>
+          <div class="col-8 col-md-auto">
+            <select id="categoria" class="form-select form-select-sm" aria-label="Categoría">
+              <option value="">Todas las categorías</option>
+              @foreach (var c in Model.Categorias)
+              {
+                <option value="@c.Id">@c.Nombre</option>
+              }
+            </select>
+          </div>
+          <div class="col-4 col-md-auto">
+            <button class="btn btn-sm btn-outline-secondary w-100" id="botonFiltros" type="button" data-bs-toggle="collapse" data-bs-target="#panelFiltros" aria-expanded="false" aria-controls="panelFiltros">
+              <icono nombre="filtros" /> <span class="d-none d-sm-inline">Filtros</span> <span id="contadorFiltros" class="badge text-bg-primary"></span>
+            </button>
+          </div>
+        </div>
+
+        <div class="collapse" id="panelFiltros">
+          <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+            <span class="small text-body-secondary">Estado:</span>
+            <div class="d-flex flex-wrap gap-1" id="chipsEstado">
+              @foreach (var estado in estados)
+              {
+                var activo = estado == "";
+                <button class="btn btn-sm @(activo ? "btn-primary" : "btn-outline-secondary") rounded-pill chip" type="button" data-estado="@estado" aria-pressed="@(activo ? "true" : "false")">@(estado == "" ? "Todos" : estado)</button>
+              }
+            </div>
+          </div>
+        </div>
+
+        <div id="barraSeleccion" class="alert alert-secondary py-2" hidden>
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <span id="textoSeleccion"></span>
+            <button class="btn btn-sm btn-outline-danger" id="desactivarSeleccion" type="button"><icono nombre="papelera" /> Desactivar seleccionados</button>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <div class="solo-apilada mb-2">
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="seleccionarTodosMovil">
+              <label class="form-check-label small" for="seleccionarTodosMovil">Seleccionar todos los de esta página</label>
+            </div>
+          </div>
+          <table class="table table-hover align-middle mb-0 tabla-datos tabla-apilable">
+            <thead>
+              <tr>
+                <th style="width:2.5rem"><input class="form-check-input" type="checkbox" id="seleccionarTodos" aria-label="Seleccionar todos"></th>
+                <th><button class="btn btn-link p-0 text-reset text-decoration-none fw-semibold encabezado-orden" id="ordenNombre" type="button">Nombre <icono nombre="ordenar" /></button></th>
+                <th>Categoría</th>
+                <th class="celda-numero">Existencias</th>
+                <th class="celda-numero">Costo</th>
+                <th class="text-end">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="filas"><partial name="_FilasInsumos" model="Model.Tabla.Insumos" /></tbody>
+          </table>
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-auto pt-3 small text-body-secondary">
+          <span id="resumen"><partial name="_ResumenInsumos" model="Model.Tabla" /></span>
+          <div class="d-flex flex-wrap align-items-center gap-3">
+            <label class="d-flex align-items-center gap-2 mb-0">Filas
+              <select id="tamanoPagina" class="form-select form-select-sm w-auto">
+                @foreach (var tamano in tamanosPagina)
+                {
+                  <option selected="@(tamano == Model.Tabla.Insumos.TamanoPagina)">@tamano</option>
+                }
+              </select>
+            </label>
+            <nav aria-label="Paginación"><ul class="pagination pagination-sm mb-0" id="paginacion"><partial name="_Paginacion" model="new Paginacion(Model.Tabla.Insumos.Pagina, Model.Tabla.Insumos.TotalPaginas)" /></ul></nav>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="col-12 col-xl-5 d-flex flex-column gap-3">
+    <section class="card shadow-sm" id="tarjetaConsumo">
+      <div class="card-body">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+          <h2 class="h6 fw-semibold card-title mb-0">Consumo</h2>
+          <div class="btn-group" role="group" aria-label="Periodo de la gráfica">
+            @foreach (var periodo in GraficaConsumo.Periodos)
+            {
+              <input type="radio" class="btn-check" name="periodoConsumo" id="periodo-@periodo.Clave" value="@periodo.Clave" autocomplete="off" checked="@(periodo.Clave == (Model.Consumo?.Periodo ?? PeriodosConsumo.Semana))">
+              <label class="btn btn-sm btn-outline-primary" for="periodo-@periodo.Clave">@periodo.Nombre</label>
+            }
+          </div>
+        </div>
+        <div class="buscador-insumo mb-3 selector-insumo">
+          <div class="input-group input-group-sm">
+            <label class="input-group-text" for="consumoBuscar">Insumo</label>
+            <input id="consumoBuscar" class="form-control form-control-sm" type="search" autocomplete="off" value="@Model.Consumo?.Producto"
+                   placeholder="Escribe para buscar…" role="combobox" aria-expanded="false"
+                   aria-controls="consumoSugerencias" aria-autocomplete="list">
+          </div>
+          <ul class="dropdown-menu w-100 shadow-sm" id="consumoSugerencias" role="listbox" aria-label="Insumos"></ul>
+        </div>
+        <div id="consumo"><partial name="_Consumo" model="Model.Consumo" /></div>
+      </div>
+    </section>
+
+    <section class="card shadow-sm flex-grow-1" id="tarjetaPedidos">
+      <div class="card-body d-flex flex-column" id="pedidos">
+        <partial name="_Pedidos" model="Model.Pedidos" />
+      </div>
+    </section>
+  </div>
+</div>
+</div>
+
+@* Lo que la empresa produce y vende, con su receta. El costo se calcula con el costo de hoy de cada insumo. *@
+<section class="card shadow-sm" data-seccion="referencias" hidden>
+  <div class="card-body">
+    <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+      <h2 class="h6 fw-semibold card-title mb-0">Referencias</h2>
+      <a href="/productos/referencias/nueva" class="btn btn-sm btn-primary"><icono nombre="mas" /> Nueva referencia</a>
+    </div>
+    <p class="small text-body-secondary mb-3">Lo que se produce y se vende. El costo sale de la receta con lo que cuesta hoy cada insumo.</p>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0 tabla-datos tabla-apilable">
+        <thead>
+          <tr><th>Referencia</th><th class="celda-numero">Precio</th><th class="celda-numero">Costo</th><th class="celda-numero">Ganancia</th><th class="text-end">Acciones</th></tr>
+        </thead>
+        <tbody id="filasReferencias"><partial name="_ListaReferencias" model="Model.Referencias" /></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+@* Proveedores de la empresa. Qué insumos vende cada uno y a qué precio se define en el formulario de cada insumo. *@
+<section class="card shadow-sm" data-seccion="proveedores" hidden>
+  <div class="card-body">
+    <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+      <h2 class="h6 fw-semibold card-title mb-0">Proveedores</h2>
+      <button class="btn btn-sm btn-primary" type="button" id="nuevoProveedor"><icono nombre="mas" /> Nuevo proveedor</button>
+    </div>
+    <p class="small text-body-secondary mb-3">A quién se le compra. Qué insumo vende cada uno, en qué unidad y a qué precio se pone en el formulario del insumo.</p>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0 tabla-datos tabla-apilable">
+        <thead>
+          <tr><th>Proveedor</th><th>Contacto</th><th class="celda-numero">Insumos</th><th class="text-end">Acciones</th></tr>
+        </thead>
+        <tbody id="filasProveedores"><partial name="_ListaProveedores" model="Model.Proveedores" /></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<ventana id="modalProveedor" titulo="Nuevo proveedor" titulo-id="tituloProveedor" formulario="formProveedor" desplazable="true">
+  <div class="modal-body">
+    <div id="camposProveedor"></div>
+    <div id="proveedorMensaje" class="alert d-none mt-3" role="alert"></div>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+    <button type="submit" class="btn btn-sm btn-primary" id="proveedorBoton">Crear proveedor</button>
+  </div>
+</ventana>
+
+@* Pedir: primero a quién (cada proveedor vende en su presentación y a su precio), luego cuántas y el valor. *@
+<ventana id="modalPedir" titulo="Pedir" titulo-id="pedirTitulo" formulario="formPedir">
+  <div class="modal-body">
+    <p class="small text-body-secondary" id="pedirExplicacion"></p>
+    <h3 class="h6">¿A quién le pides?</h3>
+    <div id="pedirProveedores" class="mb-3"></div>
+    <div id="pedirDetalle" hidden>
+      <div class="p-3 rounded bg-body-tertiary border mb-3">
+        <div class="small text-body-secondary">Cantidad sugerida</div>
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 my-1">
+          <strong class="fs-4" id="pedirCantidadTexto"></strong>
+          <div class="input-group input-group-sm" style="width:9rem">
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="pedirMenos" aria-label="Menos">−</button>
+            <input id="pedirCantidad" type="number" min="1" step="1" class="form-control text-center" aria-label="Cantidad">
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="pedirMas" aria-label="Más">+</button>
+          </div>
+        </div>
+        <small class="text-body-secondary" id="pedirEquivale"></small>
+      </div>
+      <div class="row g-2">
+        <div class="col-12 col-sm-6">
+          <label class="form-label small fw-semibold mb-1" for="pedirPrecio">Precio por <span id="pedirUnidad"></span> *</label>
+          <div class="input-group">
+            <span class="input-group-text">$</span>
+            <input id="pedirPrecio" class="form-control" type="number" min="0" step="any" inputmode="decimal" required data-error="Escribe el precio por unidad.">
+          </div>
+        </div>
+        <div class="col-12 col-sm-6">
+          <label class="form-label small fw-semibold mb-1" for="pedirValor">Valor total *</label>
+          <div class="input-group">
+            <span class="input-group-text">$</span>
+            <input id="pedirValor" class="form-control" type="number" min="0" step="any" inputmode="decimal" required data-error="Escribe el valor total.">
+          </div>
+        </div>
+      </div>
+      <div class="form-text mb-3">Llena el que te dijo el proveedor; el otro se calcula solo. Si el precio cambió, queda en su lista.</div>
+    </div>
+    <div id="pedirMensaje" class="alert d-none" role="alert"></div>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
+    <button type="submit" class="btn btn-sm btn-primary" id="pedirGuardar">Guardar</button>
+  </div>
+</ventana>
+
+<ventana id="modalSalida" titulo="Registrar salida" titulo-id="salidaTitulo" formulario="formSalida">
+  <div class="modal-body">
+    <p class="small text-body-secondary mb-3" id="salidaDetalle"></p>
+    <label class="form-label small fw-semibold mb-1" for="salidaMotivo">Motivo</label>
+    <select id="salidaMotivo" class="form-select mb-3">
+      @foreach (var motivo in ReglasInventario.MotivosSalida)
+      {
+        <option value="@motivo">@MotivosMovimientoVista.Nombre(motivo)</option>
+      }
+    </select>
+    <label class="form-label small fw-semibold mb-1" for="salidaCantidad">Cantidad</label>
+    <div class="input-group mb-3">
+      <input id="salidaCantidad" class="form-control" type="number" min="0.01" step="any" inputmode="decimal" required data-error="Escribe una cantidad mayor que cero.">
+      <span class="input-group-text" id="salidaUnidad"></span>
+    </div>
+    <div id="salidaMensaje" class="alert d-none" role="alert"></div>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+    <button type="submit" class="btn btn-sm btn-primary" id="salidaGuardar">Registrar salida</button>
+  </div>
+</ventana>

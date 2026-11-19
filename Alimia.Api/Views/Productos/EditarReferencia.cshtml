@@ -1,0 +1,116 @@
+@model ReferenciaFormularioVista
+@{
+    ViewData["Title"] = Model.Titulo;
+    ViewData["Guia"] = "opcion:productos/referencia";
+    var datos = Model.Datos;
+    // Una referencia nueva empieza con el precio en blanco (no en 0); si el servidor la devolvió con errores, se conserva lo escrito.
+    var enBlanco = Model.EsNueva && ViewData.ModelState.Count == 0;
+    const string volver = "/productos#referencias";
+}
+@section Scripts {
+  <script src="/js/paginas/referencia.js" asp-append-version="true" defer></script>
+}
+@section Migas {
+  <li class="breadcrumb-item"><a href="@volver">Inventario</a></li>
+}
+<form method="post" id="formulario" novalidate data-validar>
+  <div class="d-flex align-items-center gap-2 mb-3 encabezado-pagina">
+    <a href="@volver" class="btn btn-outline-secondary btn-sm" aria-label="Volver">←</a>
+    <h1 class="h3 mb-0">@Model.Titulo</h1>
+  </div>
+  <partial name="_Avisos" />
+  <partial name="_ErroresFormulario" />
+
+  <div class="row g-4">
+    <div class="col-12 col-lg-8 d-flex flex-column gap-4">
+      <section class="card shadow-sm">
+        <div class="card-body">
+          <h2 class="h6 fw-semibold card-title mb-3">Información general</h2>
+          <div class="mb-3">
+            <label class="form-label" for="nombre">Nombre *</label>
+            <input id="nombre" asp-for="Datos.Nombre" class="form-control" required maxlength="120" data-error="Escribe el nombre.">
+          </div>
+          <div class="row g-3 mb-3">
+            <div class="col-12 col-sm-4">
+              <label class="form-label" for="codigo">Código *</label>
+              <input id="codigo" asp-for="Datos.Codigo" class="form-control" required maxlength="20" data-error="Escribe el código.">
+            </div>
+            <div class="col-12 col-sm-4">
+              <label class="form-label" for="precioVenta">Precio de venta *</label>
+              <div class="input-group">
+                <span class="input-group-text">$</span>
+                <input id="precioVenta" name="Datos.PrecioVenta" value="@(enBlanco ? null : FormularioInvarianteFactory.ParaCampo(datos.PrecioVenta))"
+                       class="form-control" type="number" min="0" step="any" inputmode="decimal" required data-error="Escribe el precio de venta (0 o más).">
+              </div>
+              <div class="form-text">De una unidad.</div>
+            </div>
+            <div class="col-12 col-sm-4">
+              <label class="form-label" for="pesoGramos">Peso por unidad</label>
+              <div class="input-group">
+                <input id="pesoGramos" name="Datos.PesoGramos" value="@(datos.PesoGramos is { } peso ? FormularioInvarianteFactory.ParaCampo(peso) : null)"
+                       class="form-control" type="number" min="0.01" step="any" inputmode="decimal" data-error="El peso debe ser mayor que cero (o déjalo vacío).">
+                <span class="input-group-text">g</span>
+              </div>
+              <div class="form-text">Opcional.</div>
+            </div>
+          </div>
+          <div>
+            <label class="form-label" for="descripcion">Descripción</label>
+            <textarea id="descripcion" asp-for="Datos.Descripcion" class="form-control" rows="2" maxlength="500"></textarea>
+          </div>
+        </div>
+      </section>
+
+      @* La receta es de un lote que rinde N unidades (1 si es por unidad): así se escribe como se prepara. *@
+      <section class="card shadow-sm">
+        <div class="card-body">
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+            <h2 class="h6 fw-semibold card-title mb-0">Receta</h2>
+            <button type="button" class="btn btn-sm btn-outline-primary" id="agregarInsumo"><icono nombre="mas" /> Agregar insumo</button>
+          </div>
+          <p class="small text-body-secondary mb-3">Qué insumos lleva y cuánto de cada uno, en su unidad de medida, para preparar lo que rinde.</p>
+          <div class="row g-3 mb-3">
+            <div class="col-12 col-sm-5">
+              <label class="form-label" for="rendimiento">Rinde *</label>
+              <div class="input-group">
+                <input id="rendimiento" name="Datos.Rendimiento" value="@FormularioInvarianteFactory.ParaCampo(datos.Rendimiento)"
+                       class="form-control" type="number" min="0.01" step="any" inputmode="decimal" required data-error="Escribe cuántas unidades rinde (mayor que cero).">
+                <span class="input-group-text">unidades</span>
+              </div>
+              <div class="form-text">1 si la receta es de una unidad.</div>
+            </div>
+          </div>
+          <div class="d-flex flex-column gap-3" id="filasReceta">
+            @for (var i = 0; i < datos.Receta.Count; i++)
+            {
+              <partial name="_FilaReceta" model="new FilaRecetaVista(i, datos.Receta[i], Model.Insumos)" />
+            }
+          </div>
+          <p class="small text-body-secondary mb-0" id="sinInsumos" hidden="@(datos.Receta.Count > 0)">Aún no lleva insumos. Agrega al menos uno.</p>
+          <template id="plantillaReceta"><partial name="_FilaReceta" model="new FilaRecetaVista(0, new LineaRecetaDto(), Model.Insumos, EnBlanco: true)" /></template>
+        </div>
+      </section>
+    </div>
+
+    @* El costo se calcula con el costo de hoy de cada insumo; el servidor lo vuelve a calcular en la lista. *@
+    <div class="col-12 col-lg-4">
+      <div class="sticky-lg-top d-flex flex-column gap-3" style="top:5rem">
+        <aside class="card shadow-sm">
+          <div class="card-body">
+            <h2 class="h6 fw-semibold card-title mb-3">Costo</h2>
+            <dl class="row small mb-0">
+              <dt class="col-7 fw-normal text-body-secondary">Toda la receta</dt><dd class="col-5 text-end mb-2" id="costoReceta">—</dd>
+              <dt class="col-7 fw-normal text-body-secondary">Una unidad</dt><dd class="col-5 text-end fw-semibold mb-2" id="costoUnidad">—</dd>
+              <dt class="col-7 fw-normal text-body-secondary">Precio de venta</dt><dd class="col-5 text-end mb-2" id="precioUnidad">—</dd>
+              <dt class="col-7 fw-normal text-body-secondary border-top pt-2">Ganancia por unidad</dt><dd class="col-5 text-end fw-semibold border-top pt-2 mb-0" id="gananciaUnidad">—</dd>
+            </dl>
+          </div>
+        </aside>
+        <div class="d-grid d-sm-flex justify-content-sm-end gap-2">
+          <a href="@volver" class="btn btn-sm btn-outline-secondary">Cancelar</a>
+          <button type="submit" class="btn btn-sm btn-primary" id="guardar">@(Model.EsNueva ? "Crear referencia" : "Guardar cambios")</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</form>

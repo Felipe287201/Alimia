@@ -1,0 +1,190 @@
+@model VentasVista
+@{
+    ViewData["Title"] = "Ventas";
+    var quincena = Model.Quincena;
+}
+@section Scripts {
+  <script src="/js/paginas/ventas.js" asp-append-version="true" defer></script>
+}
+<div class="encabezado-pagina mb-3"><h1 class="h3 mb-0">Ventas</h1></div>
+<partial name="_Avisos" />
+<div id="mensaje" class="alert d-none" role="alert"></div>
+<partial name="_Pestanas" model='new PestanasVista("Secciones de ventas", [new("nueva", "Nueva venta"), new("dia", "Ventas del día"), new("ruta", "Planilla de ruta"), new("quincena", "Quincena")])' />
+
+@* Nueva venta: el precio sale de la lista del cliente (el vendedor no lo cambia); ventas.js suma el total. *@
+<section class="card shadow-sm" data-seccion="nueva">
+  <form class="card-body" id="formVenta" novalidate data-validar="ventaMensaje">
+    <h2 class="h6 fw-semibold card-title mb-1">Nueva venta</h2>
+    <p class="small text-body-secondary mb-3">Elige el cliente y escribe cuántas vendiste de cada referencia. El precio sale de su lista.</p>
+    <div class="row g-3 mb-3">
+      <div class="col-12 @(Model.TieneRutaHoy ? "col-sm-7" : "")">
+        <label class="form-label small fw-semibold mb-1" for="clienteVenta">Cliente</label>
+        <select id="clienteVenta" class="form-select">
+          <option value="">Sin cliente (precio base)</option>
+          @foreach (var c in Model.Clientes)
+          {
+            <option value="@c.Id">@c.Nombre</option>
+          }
+        </select>
+      </div>
+      @* Con la planilla de hoy abierta se vende de lo que lleva en la ruta (o, si se elige, de la planta). *@
+      @if (Model.TieneRutaHoy)
+      {
+        <div class="col-12 col-sm-5">
+          <label class="form-label small fw-semibold mb-1" for="origenVenta">Sale de</label>
+          <select id="origenVenta" class="form-select">
+            <option value="ruta">Mi planilla de ruta de hoy</option>
+            <option value="planta">La planta</option>
+          </select>
+        </div>
+      }
+    </div>
+    <div id="lineasVenta"><partial name="_Lineas" model="Model.Precios" /></div>
+    <div class="row g-3 mt-1">
+      <div class="col-12 col-sm-5">
+        <label class="form-label small fw-semibold mb-1" for="formaPago">Cómo pagó *</label>
+        <select id="formaPago" class="form-select" required data-error="Elige cómo pagó.">
+          @foreach (var forma in Enum.GetValues<FormaPago>())
+          {
+            <option value="@forma" disabled="@(forma == FormaPago.Credito)">@ReglasVentas.Nombre(forma)</option>
+          }
+        </select>
+        <div class="form-text">A crédito solo con cliente: queda debiendo.</div>
+        @if (Model.Cuentas.Count > 0)
+        {
+          <div class="mt-2" id="grupoCuenta" hidden>
+            <label class="form-label small fw-semibold mb-1" for="cuentaVenta">¿A qué cuenta llegó? *</label>
+            <select id="cuentaVenta" class="form-select" required data-error="Elige a qué cuenta llegó la plata.">
+              <option value="">Elige…</option>
+              @foreach (var c in Model.Cuentas)
+              {
+                <option value="@c.Id">@c.Nombre</option>
+              }
+            </select>
+          </div>
+        }
+      </div>
+      <div class="col-12 col-sm-7">
+        <label class="form-label small fw-semibold mb-1" for="observacionVenta">Observación</label>
+        <input id="observacionVenta" class="form-control" maxlength="250">
+      </div>
+    </div>
+    <div id="ventaMensaje" class="alert d-none mt-3" role="alert"></div>
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3">
+      <div>Total: <strong class="fs-5" id="totalVenta">@Formatos.Pesos(0)</strong></div>
+      <button type="submit" class="btn btn-primary" id="registrarVenta">Registrar venta</button>
+    </div>
+  </form>
+</section>
+
+<section class="card shadow-sm" data-seccion="dia" hidden>
+  <div class="card-body">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+      <h2 class="h6 fw-semibold card-title mb-0">Ventas del día</h2>
+      <input id="fechaVentas" class="form-control form-control-sm w-auto" type="date" value="@Model.Dia.Datos.Fecha.ToString("yyyy-MM-dd")" aria-label="Día">
+    </div>
+    <p class="small text-body-secondary mb-3">@(Model.Dia.VeTodas ? "Las ventas de todos los vendedores ese día." : "Tus ventas de ese día.") Las anuladas no suman.</p>
+    <div id="ventasDia"><partial name="_VentasDia" model="Model.Dia" /></div>
+  </div>
+</section>
+
+@* Planilla de ruta: lo que el vendedor carga en el día y, al cerrar, lo que vendió. El administrador elige el vendedor. *@
+<section class="card shadow-sm" data-seccion="ruta" hidden>
+  <div class="card-body">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1 d-print-none">
+      <h2 class="h6 fw-semibold card-title mb-0">Planilla de ruta</h2>
+      <div class="d-flex flex-wrap gap-2">
+        @if (Model.Dia.VeTodas)
+        {
+          <select id="vendedorPlanilla" class="form-select form-select-sm w-auto" aria-label="Vendedor">
+            @foreach (var v in Model.Vendedores)
+            {
+              <option value="@v.Id" selected="@(v.Id == Model.Planilla.Vendedor.Id)">@v.Nombre</option>
+            }
+          </select>
+        }
+        <input id="fechaPlanilla" class="form-control form-control-sm w-auto" type="date" value="@FormularioInvarianteFactory.ParaCampo(Model.Planilla.Fecha)" aria-label="Día">
+      </div>
+    </div>
+    <p class="small text-body-secondary mb-3 d-print-none">
+      Lo que quedó ayer más los cargues (hasta @ReglasPlanillaRuta.CarguesPorDia), menos devoluciones, cambios y lo que queda: eso es lo vendido.
+    </p>
+    <div id="planillaMensaje" class="alert d-none" role="alert"></div>
+    <div id="planilla"><partial name="_Planilla" model="Model.Planilla" /></div>
+  </div>
+</section>
+
+<section class="card shadow-sm" data-seccion="quincena" hidden>
+  <div class="card-body">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+      <h2 class="h6 fw-semibold card-title mb-0">Quincena</h2>
+      <div class="d-flex gap-2">
+        <input id="mesQuincena" class="form-control form-control-sm w-auto" type="month" value="@quincena.Desde.ToString("yyyy-MM")" aria-label="Mes">
+        <select id="numeroQuincena" class="form-select form-select-sm w-auto" aria-label="Quincena">
+          <option value="1" selected="@(quincena.Desde.Day == 1)">1.ª (1 al @ReglasVentas.UltimoDiaPrimeraQuincena)</option>
+          <option value="2" selected="@(quincena.Desde.Day != 1)">2.ª (@(ReglasVentas.UltimoDiaPrimeraQuincena + 1) al fin)</option>
+        </select>
+      </div>
+    </div>
+    <p class="small text-body-secondary mb-3">Lo vendido por cada vendedor (las anuladas no suman) y su comisión: fijo + porcentaje − vales.</p>
+    <div id="quincena"><partial name="_Quincena" model="new QuincenaVista(quincena, Model.Dia.VeTodas)" /></div>
+  </div>
+</section>
+
+<ventana id="modalCargue" titulo="Registrar cargue" titulo-id="tituloCargue" formulario="formCargue" desplazable="true" grande="true">
+  <div class="modal-body">
+    <p class="small text-body-secondary mb-2">Lo que llevas en este cargue. Sale del producto terminado de la planta.</p>
+    <div id="lineasCargue"></div>
+    <div id="cargueMensaje" class="alert d-none mt-3" role="alert"></div>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+    <button type="submit" class="btn btn-sm btn-primary" id="registrarCargue">Registrar cargue</button>
+  </div>
+</ventana>
+
+<ventana id="modalCierre" titulo="Cerrar planilla" titulo-id="tituloCierre" formulario="formCierre" desplazable="true" grande="true">
+  <div class="modal-body">
+    <div id="lineasCierre"></div>
+    <div id="cierreMensaje" class="alert d-none mt-3" role="alert"></div>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+    <button type="submit" class="btn btn-sm btn-primary" id="confirmarCierre">Cerrar planilla</button>
+  </div>
+</ventana>
+
+<ventana id="modalVenta" titulo="Venta" titulo-id="tituloVenta" desplazable="true">
+  <div class="modal-body">
+    <div id="detalleVenta"></div>
+    <div id="detalleMensaje" class="alert d-none mt-3" role="alert"></div>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
+  </div>
+</ventana>
+
+@if (Model.Dia.VeTodas)
+{
+  <ventana id="modalComision" titulo="Forma de pago" titulo-id="tituloComision" formulario="formComision" recortar-titulo="true" desplazable="true">
+    <div class="modal-body">
+      <div id="camposComision"></div>
+      <div id="comisionMensaje" class="alert d-none mt-3" role="alert"></div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+      <button type="submit" class="btn btn-sm btn-primary" id="comisionBoton">Guardar</button>
+    </div>
+  </ventana>
+
+  <ventana id="modalPagoComision" titulo="Pagar quincena" titulo-id="tituloPagoComision" formulario="formPagoComision" recortar-titulo="true">
+    <div class="modal-body">
+      <div id="camposPagoComision"></div>
+      <div id="pagoComisionMensaje" class="alert d-none mt-3" role="alert"></div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+      <button type="submit" class="btn btn-sm btn-primary" id="pagoComisionBoton">Pagar</button>
+    </div>
+  </ventana>
+}

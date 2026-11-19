@@ -1,0 +1,6 @@
+@model CargoDto?
+@* Campos del cargo (crear o editar). *@
+<div class="row g-3" data-id="@Model?.Id" data-titulo="@(Model is null ? "Nuevo cargo" : $"Editar {Model.Nombre}")" data-boton="@(Model is null ? "Crear cargo" : "Guardar cambios")">
+  <div class="col-12"><label class="form-label" for="cgNombre">Nombre *</label><input id="cgNombre" class="form-control" maxlength="60" required value="@Model?.Nombre" placeholder="Ej.: Domiciliario(a)" data-error="Escribe el nombre."></div>
+  <div class="col-12"><label class="form-label" for="cgDescripcion">Descripción</label><input id="cgDescripcion" class="form-control" maxlength="200" value="@Model?.Descripcion" placeholder="Qué hace (opcional)"></div>
+</div>

@@ -1,0 +1,53 @@
+@model ResumenPuntoDto
+@using System.Globalization
+@* Cuánto se vendió hoy y en el mes, las ventas de los últimos días (barras) y lo que más se vende. *@
+@{
+    var maximo = Math.Max(Model.Dias.Max(d => d.Total), 1);
+    string Alto(decimal valor) => (valor / maximo * 100).ToString("0.##", CultureInfo.InvariantCulture);
+    var maximoUnidades = Model.MasVendidas.Count == 0 ? 1 : Model.MasVendidas.Max(m => m.Unidades);
+}
+<div class="row g-3">
+  <div class="col-6"><div class="card shadow-sm h-100"><div class="card-body"><div class="small text-body-secondary">Vendido hoy</div><div class="fs-4 fw-bold">@Formatos.Pesos(Model.TotalHoy)</div></div></div></div>
+  <div class="col-6"><div class="card shadow-sm h-100"><div class="card-body"><div class="small text-body-secondary">Vendido este mes</div><div class="fs-4 fw-bold">@Formatos.Pesos(Model.TotalMes)</div></div></div></div>
+  <div class="col-12 col-xl-7">
+    <section class="card shadow-sm h-100"><div class="card-body">
+      <h2 class="h6 fw-semibold card-title">Ventas de los últimos @Model.Dias.Count días</h2>
+      <div class="grafica-zona" role="img" aria-label="@string.Join(", ", Model.Dias.Select(d => $"{Formatos.Dia(d.Dia)}: {Formatos.Pesos(d.Total)}"))">
+        @foreach (var dia in Model.Dias)
+        {
+          <div class="grafica-columna">
+            @if (dia.Total > 0)
+            {
+              <span class="grafica-valor" style="bottom:calc(@Alto(dia.Total)% + .3rem)">@Formatos.Pesos(dia.Total)</span>
+            }
+            <div class="grafica-barra" style="height:@Alto(dia.Total)%"></div>
+          </div>
+        }
+      </div>
+      <div class="grafica-etiquetas">
+        @foreach (var dia in Model.Dias)
+        {
+          <span>@Formatos.DiaCorto(dia.Dia)</span>
+        }
+      </div>
+    </div></section>
+  </div>
+  <div class="col-12 col-xl-5">
+    <section class="card shadow-sm h-100"><div class="card-body">
+      <h2 class="h6 fw-semibold card-title">Lo más vendido este mes</h2>
+      @if (Model.MasVendidas.Count == 0)
+      {
+        <p class="small text-body-secondary mb-0">Aún no hay ventas este mes.</p>
+      }
+      @foreach (var m in Model.MasVendidas)
+      {
+        <div class="mb-2">
+          <div class="d-flex justify-content-between small"><span class="text-truncate me-2">@m.Nombre</span><span class="fw-semibold text-nowrap">@Formatos.Numero(m.Unidades)</span></div>
+          <div class="progress" role="progressbar" aria-label="@m.Nombre: @Formatos.Numero(m.Unidades) vendidas" aria-valuenow="@m.Unidades.ToString(CultureInfo.InvariantCulture)" aria-valuemin="0" aria-valuemax="@maximoUnidades.ToString(CultureInfo.InvariantCulture)">
+            <div class="progress-bar" style="width:@((m.Unidades / maximoUnidades * 100).ToString("0.##", CultureInfo.InvariantCulture))%"></div>
+          </div>
+        </div>
+      }
+    </div></section>
+  </div>
+</div>

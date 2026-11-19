@@ -1,0 +1,100 @@
+@model PasskeysVista
+@{
+    ViewData["Title"] = "Seguridad";
+}
+@section Scripts {
+  <script src="/js/paginas/seguridad.js" asp-append-version="true" defer></script>
+}
+<div class="mx-auto" style="max-width: 760px">
+  <div class="encabezado-pagina mb-3"><h1 class="h3 mb-0">Seguridad de tu cuenta</h1></div>
+  <partial name="_Avisos" />
+  <div id="mensaje" class="alert d-none" role="alert"></div>
+
+  <section class="card shadow-sm mb-4">
+    <div class="card-body">
+      <h2 class="h6 fw-semibold card-title">Contraseña</h2>
+      <p class="small text-body-secondary">Cambiarla cierra tus demás sesiones abiertas.</p>
+      <a class="btn btn-sm btn-outline-primary" href="@Paginas.CambiarClave">Cambiar contraseña</a>
+    </div>
+  </section>
+
+  <section class="card shadow-sm mb-4">
+    <div class="card-body">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+        <h2 class="h6 fw-semibold card-title mb-0">📱 App autenticadora
+          <span class="badge ms-1 @(Model.AppActiva ? "text-bg-success" : "text-bg-secondary")">@(Model.AppActiva ? "Activa" : "Sin configurar")</span></h2>
+        <button class="btn btn-outline-secondary btn-sm" type="button" data-ayuda="app">❔ ¿Cómo funciona?</button>
+      </div>
+      <p class="small text-body-secondary mb-0">Es tu método base y obligatorio: el código de 6 dígitos que cambia cada 30 segundos.
+        No se puede quitar, así siempre tienes al menos un método activo. Si cambias de celular, pide al administrador que reinicie tus métodos.</p>
+    </div>
+  </section>
+
+  <section class="card shadow-sm" id="tarjetaPasskeys">
+    <div class="card-body">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+        <h2 class="h6 fw-semibold card-title mb-0">🔑 Passkeys</h2>
+        <button class="btn btn-outline-secondary btn-sm" type="button" data-ayuda="passkey" data-agregar="1">❔ ¿Cómo funciona?</button>
+      </div>
+      <p class="small text-body-secondary">Entra con la huella, el rostro o el PIN de tu dispositivo (o una llave USB), sin escribir códigos.
+        Tu huella o tu rostro nunca llegan a Alimia: el dispositivo solo envía una firma.</p>
+      <div class="card bg-body-tertiary mb-3" id="diagnosticoEquipo" aria-live="polite" hidden></div>
+      <div id="passkeys"><partial name="_Passkeys" /></div>
+      <button class="btn btn-sm btn-primary" id="agregarPasskey" type="button" hidden="@(!Model.PuedeAgregar)"><icono nombre="mas" /> Agregar passkey</button>
+    </div>
+  </section>
+</div>
+
+<ventana id="modalConfirmar" titulo="Agregar passkey" titulo-id="confirmarTitulo" formulario="formConfirmar" desplazable="true">
+  <div class="modal-body">
+    <fieldset id="campoDestino" class="mb-3">
+      <legend class="form-label small text-body-secondary">¿Dónde quieres guardar la passkey?</legend>
+      <div class="list-group">
+        <label class="list-group-item d-flex gap-3 align-items-start" data-destino="equipo">
+          <input class="form-check-input flex-shrink-0 mt-1" type="radio" name="destino" value="equipo" required data-error="Elige dónde guardar la passkey.">
+          <span class="fs-4 lh-1">💻</span>
+          <span><strong>Este computador</strong> <span class="badge text-bg-primary">Recomendado</span><small class="d-block text-body-secondary">Entras con el PIN, la huella o el rostro de Windows Hello.</small></span>
+        </label>
+        <label class="list-group-item d-flex gap-3 align-items-start" data-destino="celular">
+          <input class="form-check-input flex-shrink-0 mt-1" type="radio" name="destino" value="celular" required data-error="Elige dónde guardar la passkey.">
+          <span class="fs-4 lh-1">📱</span>
+          <span><strong>Mi celular</strong><small class="d-block text-body-secondary">Windows te muestra un QR y lo escaneas con la cámara del celular. Necesita <b>Bluetooth encendido</b> en el computador y en el celular.</small></span>
+        </label>
+      </div>
+      <details class="mt-2" id="masOpciones">
+        <summary class="small text-body-secondary">Más opciones</summary>
+        <div class="list-group mt-2">
+          <label class="list-group-item d-flex gap-3 align-items-start" data-destino="usb">
+            <input class="form-check-input flex-shrink-0 mt-1" type="radio" name="destino" value="usb" required data-error="Elige dónde guardar la passkey.">
+            <span class="fs-4 lh-1">🔌</span>
+            <span><strong>Llave USB de seguridad</strong><small class="d-block text-body-secondary">Solo si tienes una llave física (YubiKey o similar). El navegador no puede saber si tienes una conectada.</small></span>
+          </label>
+        </div>
+      </details>
+    </fieldset>
+    <div class="alert alert-warning small" id="avisoHello" hidden>
+      <strong class="d-block mb-1">Tu computador entra solo con contraseña.</strong>
+      La contraseña de Windows no sirve como passkey, pero puedes activar <b>Windows Hello creando un PIN</b>:
+      no necesita huella ni cámara y toma un minuto. Ve a <em>Configuración → Cuentas → Opciones de inicio de sesión → PIN (Windows Hello)</em>,
+      y luego vuelve y recarga esta página.
+      <div class="mt-2"><a class="btn btn-sm btn-outline-secondary" href="ms-settings:signinoptions">⚙️ Abrir la configuración de Windows</a></div>
+    </div>
+    <div class="alert alert-warning small" id="avisoSinOpciones" hidden>
+      <strong class="d-block mb-1">Este equipo no puede guardar passkeys por ahora.</strong>
+      Activa Windows Hello (arriba) o enciende el Bluetooth para usar tu celular. Mientras tanto sigues entrando con la app autenticadora.
+    </div>
+    <div class="mb-3" id="campoNombre">
+      <label class="form-label" for="nombrePasskey">Nombre de la passkey</label>
+      <input id="nombrePasskey" class="form-control" maxlength="60" placeholder="Mi computador, Mi celular…" required data-enfocar data-error="Ponle un nombre a la passkey, por ejemplo «Mi computador».">
+    </div>
+    <div class="mb-3" id="campoCodigo">
+      <label class="form-label" for="codigoConfirmar">Por seguridad, escribe el código actual de tu app autenticadora</label>
+      <input id="codigoConfirmar" class="form-control campo-codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="000000" required pattern="\s*(\d\s*){6}" data-error="Escribe el código de 6 dígitos de tu app.">
+    </div>
+    <div id="confirmarMensaje" class="alert d-none" role="alert"></div>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+    <button type="submit" class="btn btn-sm btn-primary" id="confirmarBoton">Continuar</button>
+  </div>
+</ventana>

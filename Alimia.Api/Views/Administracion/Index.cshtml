@@ -1,0 +1,265 @@
+@model AdministracionVista
+@{
+    ViewData["Title"] = "Administración";
+}
+@section Scripts {
+  <script src="/js/paginas/administracion.js" asp-append-version="true" defer></script>
+}
+<div class="encabezado-pagina mb-3"><h1 class="h3 mb-0">Administración</h1></div>
+<partial name="_Avisos" />
+<div id="mensaje" class="alert d-none" role="alert"></div>
+
+@{
+    // Panel general del Desarrollador (sin empresa): lo suyo. Dentro de una empresa: lo de esa empresa. El servidor también lo exige.
+    var pestanas = new List<Pestana>();
+    if (Model.PanelGeneral) pestanas.AddRange([new("empresas", "Empresas"), new("configuracion", "Configuraciones generales"), new("temporadas", "Temporadas del login")]);
+    if (Model.EnEmpresa) pestanas.AddRange([new("solicitudes", "Solicitudes de seguridad", "contadorSolicitudes", Model.Pendientes), new("usuarios", "Usuarios"), new("sedes", "Sedes, áreas y cargos")]);
+    pestanas.Add(new("auditoria", "Auditoría"));
+}
+<partial name="_Pestanas" model='new PestanasVista("Secciones de administración", pestanas)' />
+
+@if (Model.PanelGeneral)
+{
+  <section class="card shadow-sm" data-seccion="empresas" hidden>
+    <div class="card-body">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+        <h2 class="h6 fw-semibold card-title mb-0 me-auto">Empresas</h2>
+        <button class="btn btn-primary btn-sm" id="nuevaEmpresa" type="button"><icono nombre="mas" /> Nueva empresa</button>
+      </div>
+      <p class="small text-body-secondary mb-3">Cada empresa ve solo sus datos. Su administrador crea a los demás usuarios; cada uno entra con su cédula. «Editar» cambia sus datos y su tipo de sistema: POS o completo, con las opciones que escojas. «Entrar» te pasa a trabajar en ella (queda en su auditoría). Suspender cierra sus sesiones sin borrar nada.</p>
+      <div id="empresas"><partial name="_Empresas" model="Model.Empresas" /></div>
+    </div>
+  </section>
+}
+
+@if (Model.EnEmpresa)
+{
+<section class="card shadow-sm" data-seccion="solicitudes" hidden>
+  <div class="card-body">
+    <h2 class="h6 fw-semibold card-title">Solicitudes de seguridad</h2>
+    <p class="small text-body-secondary">Antes de aprobar, llama o haz videollamada al usuario al teléfono que dejó y verifica que sea él.
+      Aprobar borra su app autenticadora y sus passkeys. Nadie puede resolver su propia solicitud.</p>
+    <div class="form-check form-switch mb-3">
+      <input class="form-check-input" type="checkbox" role="switch" id="verHistorial">
+      <label class="form-check-label small" for="verHistorial">Ver también las resueltas</label>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0 tabla-datos tabla-apilable tabla-ancha">
+        <thead><tr><th>Usuario</th><th>Teléfono</th><th>Mensaje</th><th>Origen</th><th>Fecha</th><th>Estado</th><th><span class="visually-hidden">Acciones</span></th></tr></thead>
+        <tbody id="filasSolicitudes"><partial name="_Solicitudes" model="Model.Solicitudes!" /></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="card shadow-sm" data-seccion="usuarios" hidden>
+  <div class="card-body">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+      <h2 class="h6 fw-semibold card-title mb-0 me-auto">Usuarios</h2>
+      <button class="btn btn-outline-primary btn-sm" id="accesosPerfil" type="button"><icono nombre="llave" /> Accesos por perfil</button>
+      <button class="btn btn-primary btn-sm" id="nuevoUsuario" type="button"><icono nombre="mas" /> Nuevo usuario</button>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0 tabla-datos tabla-apilable tabla-ancha">
+        <thead><tr><th>Usuario</th><th>Rol</th><th>Estado</th><th>App</th><th>Passkeys</th><th>Último acceso</th><th><span class="visually-hidden">Acciones</span></th></tr></thead>
+        <tbody id="filasUsuarios"><partial name="_Usuarios" model="Model.Usuarios!" /></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="card shadow-sm" data-seccion="sedes" hidden>
+  <div class="card-body">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+      <h2 class="h6 fw-semibold card-title mb-0 me-auto">Sedes, áreas y cargos</h2>
+      <button class="btn btn-primary btn-sm" id="nuevaSede" type="button"><icono nombre="mas" /> Nueva sede</button>
+    </div>
+    <p class="small text-body-secondary mb-3">Cada sede es un recuadro en el plano de Asistencia y cada área, un cuarto con su dibujo. Lo que se crea aquí aparece solo en el plano; a cada persona se le elige el área en Usuarios.</p>
+    <div id="sedes"><partial name="_Sedes" model="Model.Sedes!" /></div>
+    <div class="border rounded-3 p-2 p-sm-3">
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+        <h3 class="h6 fw-semibold mb-0 me-auto">Cargos</h3>
+        <button class="btn btn-sm btn-outline-primary" id="nuevoCargo" type="button"><icono nombre="mas" /> Nuevo cargo</button>
+      </div>
+      <p class="small text-body-secondary mb-2">Qué hace cada persona (mesero, cajero, operario…). Se elige al crear o editar su usuario.</p>
+      <div id="cargos"><partial name="_Cargos" model="Model.Cargos!" /></div>
+    </div>
+  </div>
+</section>
+}
+
+@if (Model.PanelGeneral)
+{
+  <section class="card shadow-sm" data-seccion="configuracion" hidden>
+    <div class="card-body">
+      <h2 class="h6 fw-semibold card-title">Configuraciones generales</h2>
+      <p class="small text-body-secondary">Los cambios se aplican en menos de un minuto, sin reiniciar el sistema.</p>
+      <div class="list-group" id="parametros"><partial name="_Parametros" model="Model.Parametros" /></div>
+    </div>
+  </section>
+
+  <section class="card shadow-sm" data-seccion="temporadas" hidden>
+    <div class="card-body">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+        <h2 class="h6 fw-semibold card-title mb-0">Temporadas del login</h2>
+        <button class="btn btn-sm btn-primary" type="button" id="nuevaTemporada"><icono nombre="mas" /> Nueva temporada</button>
+      </div>
+      <p class="small text-body-secondary">La imagen se muestra sola en el panel del login entre sus fechas, cada año.
+        Si dos temporadas se cruzan, se muestra la más corta.</p>
+      <div class="rejilla-temporadas" id="listaTemporadas"><partial name="_Temporadas" model="Model.Temporadas" /></div>
+    </div>
+  </section>
+}
+
+<section class="card shadow-sm" data-seccion="auditoria" hidden>
+  <div class="card-body">
+    <h2 class="h6 fw-semibold card-title mb-3">Auditoría de accesos</h2>
+    <div id="auditoria"><partial name="_Auditoria" model="Model.Auditoria" /></div>
+  </div>
+</section>
+
+@if (Model.EnEmpresa)
+{
+<ventana id="modalResolver" titulo="Resolver solicitud" titulo-id="resolverTitulo" formulario="formResolver" desplazable="true">
+  <div class="modal-body">
+    <p class="small text-body-secondary" id="resolverDetalle"></p>
+    <div class="form-check mb-3" id="lineaVerificada">
+      <input class="form-check-input" type="checkbox" id="identidadVerificada" required data-error="Marca que verificaste la identidad antes de aprobar.">
+      <label class="form-check-label" for="identidadVerificada">Verifiqué la identidad del usuario por llamada o videollamada</label>
+    </div>
+    <label class="form-label" for="notaResolucion">Nota (queda en la auditoría)</label>
+    <textarea id="notaResolucion" class="form-control mb-3" rows="3" maxlength="500"></textarea>
+    <div id="resolverMensaje" class="alert d-none" role="alert"></div>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+    <button type="submit" class="btn btn-sm btn-primary" id="resolverBoton">Confirmar</button>
+  </div>
+</ventana>
+
+@* Qué opciones del menú ve cada perfil por debajo de Administrador *@
+<ventana id="modalAccesos" titulo="Accesos por perfil" titulo-id="tituloAccesos" formulario="formAccesos" desplazable="true" grande="true">
+  <div class="modal-body">
+    <p class="small text-body-secondary">Elige qué opciones del menú ve y usa cada perfil. Aplica a todas las personas con ese rol desde su siguiente pantalla. Administrador y Desarrollador ven todo.</p>
+    <div class="d-flex flex-column gap-3" id="perfilesAccesos"></div>
+    <div id="accesosMensaje" class="alert d-none mt-3" role="alert"></div>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+    <button type="submit" class="btn btn-sm btn-primary" id="accesosBoton">Guardar accesos</button>
+  </div>
+</ventana>
+
+<ventana id="modalUsuario" titulo="Nuevo usuario" titulo-id="tituloUsuario" formulario="formUsuario" desplazable="true" grande="true">
+  <div class="modal-body">
+    <div id="camposUsuario"></div>
+    <div id="usuarioMensaje" class="alert d-none mt-3" role="alert"></div>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+    <button type="submit" class="btn btn-sm btn-primary" id="usuarioBoton">Crear usuario</button>
+  </div>
+</ventana>
+}
+
+@if (Model.PanelGeneral)
+{
+  <ventana id="modalEmpresa" titulo="Nueva empresa" titulo-id="tituloEmpresa" formulario="formEmpresa" desplazable="true" grande="true">
+    <div class="modal-body">
+      <div id="camposEmpresa"></div>
+      <div id="empresaMensaje" class="alert d-none mt-3" role="alert"></div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+      <button type="submit" class="btn btn-sm btn-primary" id="empresaBoton">Crear empresa</button>
+    </div>
+  </ventana>
+
+  <ventana id="modalTemporada" titulo="Nueva temporada" titulo-id="tituloTemporada" formulario="formTemporada" desplazable="true">
+    <div class="modal-body">
+      <div class="row g-3">
+        <div class="col-12"><label class="form-label" for="tNombre">Nombre *</label>
+          <input id="tNombre" class="form-control" maxlength="60" required placeholder="Ej. Navidad" data-error="Escribe el nombre de la temporada."></div>
+        @foreach (var (sufijo, texto, nombreDia, nombreMes) in new[] { ("Inicio", "Desde", "Día de inicio", "Mes de inicio"), ("Fin", "Hasta", "Día de fin", "Mes de fin") })
+        {
+          <div class="col-12 col-sm-6">
+            <span class="form-label d-block">@texto *</span>
+            <div class="input-group">
+              <input id="tDia@(sufijo)" class="form-control" type="number" min="1" max="31" required aria-label="@nombreDia" data-error="El día va de 1 a 31.">
+              <select id="tMes@(sufijo)" class="form-select" aria-label="@nombreMes">
+                @for (var mes = 1; mes <= FechasTemporada.Meses.Length; mes++)
+                {
+                  <option value="@mes">@FechasTemporada.Meses[mes - 1]</option>
+                }
+              </select>
+            </div>
+          </div>
+        }
+        <div class="col-12">
+          <label class="form-label" for="tImagen">Imagen <span id="tImagenRequerida">*</span></label>
+          <input id="tImagen" class="form-control" type="file" accept="image/jpeg,image/png,image/webp" data-error="Elige una imagen para la temporada.">
+          <div class="form-text">JPG, PNG o WebP de hasta 2 MB. Se ve mejor vertical (por ejemplo 800 × 1000).</div>
+          <img id="tVista" class="vista-temporada mt-2" alt="Vista previa de la imagen" hidden>
+        </div>
+        <div class="col-12">
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" role="switch" id="tActiva" checked>
+            <label class="form-check-label" for="tActiva">Activa</label>
+          </div>
+        </div>
+      </div>
+      <div id="temporadaMensaje" class="alert d-none mt-3" role="alert"></div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+      <button type="submit" class="btn btn-sm btn-primary" id="temporadaBoton">Guardar</button>
+    </div>
+  </ventana>
+}
+
+@if (Model.EnEmpresa)
+{
+<ventana id="modalSede" titulo="Nueva sede" titulo-id="tituloSede" formulario="formSede">
+  <div class="modal-body">
+    <div id="camposSede"></div>
+    <div id="sedeMensaje" class="alert d-none mt-3" role="alert"></div>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+    <button type="submit" class="btn btn-sm btn-primary" id="sedeBoton">Crear sede</button>
+  </div>
+</ventana>
+
+<ventana id="modalArea" titulo="Nueva área" titulo-id="tituloArea" formulario="formArea" desplazable="true">
+  <div class="modal-body">
+    <div id="camposArea"></div>
+    <div id="areaMensaje" class="alert d-none mt-3" role="alert"></div>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+    <button type="submit" class="btn btn-sm btn-primary" id="areaBoton">Crear área</button>
+  </div>
+</ventana>
+
+<ventana id="modalCargo" titulo="Nuevo cargo" titulo-id="tituloCargo" formulario="formCargo">
+  <div class="modal-body">
+    <div id="camposCargo"></div>
+    <div id="cargoMensaje" class="alert d-none mt-3" role="alert"></div>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+    <button type="submit" class="btn btn-sm btn-primary" id="cargoBoton">Crear cargo</button>
+  </div>
+</ventana>
+}
+
+<ventana id="modalClave" titulo="Contraseña temporal" titulo-id="tituloClave" desplazable="true">
+  <div class="modal-body">
+    <p class="small text-body-secondary" id="claveDetalle"></p>
+    <div class="p-3 rounded bg-body-tertiary border text-center font-monospace fs-4 user-select-all texto-mayusculas" id="claveTemporal"></div>
+    <p class="small text-body-secondary mt-3 mb-0">Entrégala en persona. No se volverá a mostrar y el usuario deberá cambiarla al entrar.</p>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-sm btn-primary" data-bs-dismiss="modal">Ya la entregué</button>
+  </div>
+</ventana>

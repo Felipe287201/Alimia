@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200">
+  <!-- Bodega vista desde arriba: estantes con cajas y bultos contra las paredes y una estiba de bultos de maíz. -->
+  <rect width="320" height="200" fill="#eff0f2"/>
+  <rect width="320" height="12" fill="#d5d8dc"/>
+  <rect x="12" y="14" width="296" height="40" rx="3" fill="#9a7b5a"/>
+  <g fill="#c99a62" stroke="#a87b45" stroke-width="1.5">
+    <rect x="18" y="19" width="34" height="30" rx="2"/><rect x="58" y="19" width="34" height="30" rx="2"/><rect x="138" y="19" width="34" height="30" rx="2"/><rect x="218" y="19" width="34" height="30" rx="2"/><rect x="258" y="19" width="44" height="30" rx="2"/>
+  </g>
+  <g fill="#e6d3ac" stroke="#c8ae7c" stroke-width="1.5"><rect x="98" y="21" width="34" height="26" rx="7"/><rect x="178" y="21" width="34" height="26" rx="7"/></g>
+  <rect x="12" y="62" width="40" height="126" rx="3" fill="#9a7b5a"/>
+  <g fill="#c99a62" stroke="#a87b45" stroke-width="1.5"><rect x="17" y="68" width="30" height="34" rx="2"/><rect x="17" y="108" width="30" height="34" rx="2"/><rect x="17" y="148" width="30" height="34" rx="2"/></g>
+  <rect x="236" y="134" width="70" height="56" rx="3" fill="#b68b52"/>
+  <g fill="#e6d3ac" stroke="#c8ae7c" stroke-width="1.5"><rect x="241" y="139" width="29" height="22" rx="6"/><rect x="273" y="139" width="29" height="22" rx="6"/><rect x="241" y="164" width="29" height="22" rx="6"/><rect x="273" y="164" width="29" height="22" rx="6"/></g>
+</svg>

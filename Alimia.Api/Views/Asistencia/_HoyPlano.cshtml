@@ -1,0 +1,48 @@
+@model HoyAsistenciaVista
+@foreach (var sede in Model.Sedes)
+{
+  @* Cada sede es su mapa visto desde arriba: un cuarto por área, la entrada y, afuera, «Fuera de turno». *@
+  <section class="plano-sede" data-sede="@sede.Nombre">
+    <div class="d-flex align-items-baseline gap-2 min-w-0">
+      <h2 class="h6 fw-semibold mb-0 text-truncate">@sede.Nombre</h2>
+      <span class="small text-body-secondary text-nowrap">@Formatos.Plural(sede.Activos, "activo") de @sede.Personas</span>
+    </div>
+    <div class="sede-mapa">
+      @foreach (var cuarto in sede.Cuartos)
+      {
+        <section class="mapa-area escena-@cuarto.Escena" aria-label="@cuarto.Nombre: @Formatos.Plural(cuarto.Total, "activo")">
+          <div class="mapa-etiqueta"><span class="fw-semibold">@cuarto.Nombre</span> <span class="text-body-secondary">· @cuarto.Total</span></div>
+          <div class="mapa-escena">
+            @foreach (var (persona, puesto) in cuarto.EnPuesto)
+            {
+              <div class="mapa-puesto" style="--x:@(puesto.X)%;--y:@(puesto.Y)%"><partial name="_Figura" model="persona" /></div>
+            }
+          </div>
+          @if (cuarto.Resto.Count > 0)
+          {
+            <div class="mapa-personas">
+              @foreach (var persona in cuarto.Resto)
+              {
+                <partial name="_Figura" model="persona" />
+              }
+            </div>
+          }
+        </section>
+      }
+      <span class="mapa-entrada"><span>Entrada</span></span>
+    </div>
+    <section class="plano-area plano-area-fuera">
+      <h3 class="small fw-semibold mb-0">Fuera de turno</h3>
+      <div class="plano-personas lista-desplazable">
+        @foreach (var persona in sede.FueraDeTurno)
+        {
+          <partial name="_Figura" model="persona" />
+        }
+        @if (sede.FueraDeTurno.Count == 0)
+        {
+          <span class="small text-body-secondary">Nadie</span>
+        }
+      </div>
+    </section>
+  </section>
+}

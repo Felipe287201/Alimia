@@ -1,0 +1,20 @@
+@model IReadOnlyList<ProveedorDeProductoDto>
+@* Proveedores para elegir en la ventana «Pedir», con cómo venden y a qué precio. Si hay uno solo, ya queda elegido. *@
+@if (Model.Count == 0)
+{
+  <div class="small text-body-secondary">Este insumo no tiene proveedores. Agrégalos en su formulario (✏️ Editar › Proveedores y precios).</div>
+}
+else
+{
+  <div class="list-group">
+    @foreach (var pr in Model)
+    {
+      <label class="list-group-item d-flex align-items-center gap-3">
+        <input class="form-check-input flex-shrink-0 mt-0" type="radio" name="proveedor" value="@pr.Id" data-nombre="@pr.Nombre" checked="@(Model.Count == 1)" required data-error="Elige un proveedor."
+               data-unidad="@pr.UnidadCompra" data-factor="@FormularioInvarianteFactory.ParaCampo(pr.FactorCompra)" data-precio="@FormularioInvarianteFactory.ParaCampo(pr.PrecioCompra)">
+        <span class="min-w-0 flex-grow-1">@pr.Nombre<small class="d-block text-body-secondary">@pr.NombreContacto @Formatos.Telefono(pr.Telefono)</small></span>
+        <span class="small text-end text-nowrap">@Formatos.Pesos(pr.PrecioCompra)<small class="d-block text-body-secondary">por @Presentaciones.Texto(pr.UnidadCompra, pr.FactorCompra, pr.UnidadMedida)</small></span>
+      </label>
+    }
+  </div>
+}

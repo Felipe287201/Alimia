@@ -1,0 +1,28 @@
+@model IReadOnlyList<ProductoTerminadoDto>
+@* Producto terminado: existencias, costo promedio y valor de cada referencia; «Contar» deja las existencias en lo contado. *@
+<div class="table-responsive">
+  <table class="table table-hover align-middle mb-0 tabla-datos tabla-apilable">
+    <thead>
+      <tr><th>Referencia</th><th class="celda-numero">Existencias</th><th class="celda-numero">Costo c/u</th><th class="celda-numero">Valor</th><th class="text-end">Acciones</th></tr>
+    </thead>
+    <tbody>
+      @foreach (var t in Model)
+      {
+        <tr>
+          <td><div class="fw-semibold lh-sm">@t.Nombre</div><div class="codigo-producto text-body-secondary">@t.Codigo</div></td>
+          <td data-label="Existencias" class="celda-numero">@Formatos.Numero(t.Existencias) @ProduccionServicio.UnidadTerminado</td>
+          <td data-label="Costo c/u" class="celda-numero">@Formatos.Pesos(t.CostoPromedio)</td>
+          <td data-label="Valor" class="celda-numero">@Formatos.Pesos(t.Valor)</td>
+          <td class="text-end celda-acciones">
+            <button type="button" class="btn btn-sm btn-outline-secondary contar-terminado" data-referencia="@t.Id" data-nombre="@t.Nombre">Contar</button>
+          </td>
+        </tr>
+      }
+      @if (Model.Count == 0)
+      {
+        <tr class="tabla-vacia"><td colspan="5" class="text-center text-body-secondary py-4">No hay referencias. Créalas en Inventario › Referencias.</td></tr>
+      }
+    </tbody>
+  </table>
+</div>
+<div class="text-end small text-body-secondary mt-2">En bodega: <strong>@Formatos.Pesos(Model.Sum(t => t.Valor))</strong></div>

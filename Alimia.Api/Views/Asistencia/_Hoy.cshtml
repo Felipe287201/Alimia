@@ -1,0 +1,7 @@
+@model HoyAsistenciaVista
+@* Quién trabaja hoy, sede por sede. Plano y Lista muestran las mismas sedes; asistencia.js deja ver todas o la
+   elegida (data-sede) y pagina la lista de cada sede. Cada parte va a su lugar en la página. *@
+<template data-parte="enVivo"><partial name="_HoyEnVivo" /></template>
+<template data-parte="sedes"><partial name="_HoySedes" /></template>
+<template data-parte="plano"><partial name="_HoyPlano" /></template>
+<template data-parte="lista"><partial name="_HoyLista" /></template>

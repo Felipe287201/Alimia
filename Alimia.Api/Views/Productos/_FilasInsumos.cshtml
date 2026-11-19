@@ -1,0 +1,39 @@
+@model PaginaResultado<ProductoDto>
+@foreach (var p in Model.Elementos)
+{
+  <tr>
+    <td data-label="Seleccionar">
+      <input type="checkbox" class="form-check-input casilla" data-id="@p.Id" aria-label="Seleccionar @p.Nombre">
+    </td>
+    <td>
+      <div class="d-flex align-items-center gap-2">
+        @if (p.UrlImagen is null)
+        {
+          <span class="miniatura"><icono nombre="caja" /></span>
+        }
+        else
+        {
+          <img class="miniatura" src="@p.UrlImagen" alt="">
+        }
+        <div class="min-w-0">
+          <div class="fw-semibold text-truncate lh-sm">@p.Nombre</div>
+          <div class="codigo-producto text-body-secondary">@p.Codigo</div>
+        </div>
+      </div>
+    </td>
+    <td data-label="Categoría">@p.Categoria</td>
+    <td data-label="Existencias" class="celda-numero @(EstadosInventarioVista.Clase(p.EstadoInventario) is { Length: > 0 } clase ? $"texto-estado {clase}" : "")" title="@p.EstadoInventario">@Formatos.Numero(p.StockActual) @p.UnidadMedida</td>
+    <td data-label="Costo" class="celda-numero">@Formatos.Pesos(p.PrecioCompra)</td>
+    <td class="text-end text-nowrap celda-acciones">
+      <button class="btn btn-sm btn-outline-secondary boton-salida" type="button" title="Registrar salida"
+              data-id="@p.Id" data-nombre="@p.Nombre" data-existencias="@Formatos.Numero(p.StockActual)" data-unidad="@p.UnidadMedida"
+              aria-label="Registrar salida de @p.Nombre"><icono nombre="restar" /><span class="solo-apilada ms-1">Salida</span></button>
+      <a class="btn btn-sm btn-outline-secondary" href="/productos/editar/@p.Id" title="Editar" aria-label="Editar @p.Nombre"><icono nombre="lapiz" /><span class="solo-apilada ms-1">Editar</span></a>
+      <button class="btn btn-sm btn-outline-secondary boton-borrar" type="button" title="Desactivar" data-id="@p.Id" data-nombre="@p.Nombre" aria-label="Desactivar @p.Nombre"><icono nombre="papelera" /><span class="solo-apilada ms-1">Desactivar</span></button>
+    </td>
+  </tr>
+}
+@if (Model.Elementos.Count == 0)
+{
+  <tr class="tabla-vacia"><td colspan="6" class="text-center text-body-secondary py-4">No hay insumos que coincidan.</td></tr>
+}
