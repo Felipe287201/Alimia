@@ -49,5 +49,7 @@
     <div class="d-flex justify-content-between"><span>Cambio</span><span>@Formatos.Pesos(cambio)</span></div>
   }
   <div class="tiquete-linea-punteada"></div>
+  @* Para devolver o cambiar: en Devolver se escanea este código. *@
+  <codigo-barras valor="@Ean13.DeTiquete(v.Id)" />
   <div class="text-center">¡Gracias por su compra!</div>
 </main>

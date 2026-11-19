@@ -2,11 +2,13 @@ namespace Alimia.Api.Servicios.PuntoVenta;
 
 /// <summary>
 /// Códigos EAN-13 de uso interno: los que empiezan en 20 los reserva GS1 para la tienda, así que nunca chocan con el
-/// código de fábrica de un producto. Se numeran en orden dentro de cada empresa y el último dígito es el de control.
+/// código de fábrica de un producto. Las prendas (20) se numeran en orden dentro de cada empresa; los tiquetes (29) llevan
+/// su número de venta, para que la pistola los lea en Devolver. El último dígito es el de control.
 /// </summary>
 public static class Ean13
 {
     public const string Prefijo = "20";
+    public const string PrefijoTiquete = "29";
     public const int Largo = 13;
     private const int LargoConsecutivo = Largo - 1 - 2;   // sin prefijo ni dígito de control
 
@@ -23,7 +25,24 @@ public static class Ean13
     public static string Siguiente(string? mayorActual)
     {
         var consecutivo = mayorActual is null ? 1 : long.Parse(mayorActual.Substring(Prefijo.Length, LargoConsecutivo)) + 1;
-        var doce = Prefijo + consecutivo.ToString().PadLeft(LargoConsecutivo, '0');
+        return Armar(Prefijo, consecutivo);
+    }
+
+    /// <summary>El código que se imprime en el tiquete de la venta.</summary>
+    public static string DeTiquete(int ventaId) => Armar(PrefijoTiquete, ventaId);
+
+    /// <summary>Lo que llega al lector de Devolver: el código del tiquete o su número escrito a mano. Null si no es ninguno.</summary>
+    public static int? NumeroTiquete(string leido)
+    {
+        var texto = leido.Trim();
+        if (texto.Length == Largo && texto.StartsWith(PrefijoTiquete))
+            texto = texto.Substring(PrefijoTiquete.Length, LargoConsecutivo);
+        return int.TryParse(texto, out var numero) && numero > 0 ? numero : null;
+    }
+
+    private static string Armar(string prefijo, long numero)
+    {
+        var doce = prefijo + numero.ToString().PadLeft(LargoConsecutivo, '0');
         return doce + DigitoControl(doce);
     }
 

@@ -1,10 +1,10 @@
-@model (string Modo, string Ayuda)
+@model (string Modo, string Ayuda, string Marcador)
 @* Lector de un modo: la pistola escribe el código y pulsa Enter; también sirve escribir el nombre. *@
 <form class="mb-3" id="lector@(Model.Modo)" data-modo="@Model.Modo" novalidate>
   <label class="form-label small fw-semibold mb-1" for="texto@(Model.Modo)">@Model.Ayuda</label>
   <div class="input-group input-group-lg">
     <span class="input-group-text"><icono nombre="codigo-barras" /></span>
-    <input id="texto@(Model.Modo)" class="form-control" autocomplete="off" maxlength="80" placeholder="Código o nombre" spellcheck="false">
+    <input id="texto@(Model.Modo)" class="form-control" autocomplete="off" maxlength="80" placeholder="@Model.Marcador" spellcheck="false">
     <button class="btn btn-primary" type="submit"><icono nombre="buscar" /><span class="visually-hidden">Buscar</span></button>
   </div>
 </form>

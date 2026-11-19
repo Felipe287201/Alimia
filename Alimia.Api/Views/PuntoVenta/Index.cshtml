@@ -15,7 +15,7 @@
 @* Cada modo tiene su lector: la pistola escribe el código y pulsa Enter. *@
 <section class="card shadow-sm" data-seccion="vender">
   <div class="card-body">
-    <partial name="_Lector" model='("Vender", "Escanea cada prenda que lleva el cliente")' />
+    <partial name="_Lector" model='("Vender", "Escanea cada prenda que lleva el cliente", "Código o nombre")' />
     <div id="coincidenciasVender"></div>
     <div class="table-responsive">
       <table class="table align-middle mb-0 tabla-datos tabla-apilable">
@@ -42,14 +42,7 @@
 @* El cliente devuelve prendas de su tiquete: se le devuelve la plata o se pasa a Vender como cambio. *@
 <section class="card shadow-sm" data-seccion="devolver" hidden>
   <div class="card-body">
-    <form class="mb-3" id="lectorDevolver" novalidate>
-      <label class="form-label small fw-semibold mb-1" for="tiqueteDevolver">Escribe el número del tiquete que trae el cliente</label>
-      <div class="input-group input-group-lg">
-        <span class="input-group-text">N.º</span>
-        <input id="tiqueteDevolver" class="form-control" type="number" inputmode="numeric" min="1" step="1" autocomplete="off">
-        <button class="btn btn-primary" type="submit"><icono nombre="buscar" /><span class="visually-hidden">Buscar</span></button>
-      </div>
-    </form>
+    <partial name="_Lector" model='("Devolver", "Escanea o escribe el número del tiquete que trae el cliente", "N.º del tiquete")' />
     <div id="ventaDevolucion"></div>
   </div>
 </section>
@@ -60,14 +53,14 @@
       <p class="small text-body-secondary mb-0 me-auto">¿Llegó más de una que ya tienes? Escanéala o búscala. ¿Es nueva? Créala aquí.</p>
       <button class="btn btn-primary btn-sm" type="button" id="nuevaPrenda"><icono nombre="mas" /> Prenda nueva</button>
     </div>
-    <partial name="_Lector" model='("Entrada", "Escanea la etiqueta o escribe el nombre de la prenda que llegó")' />
+    <partial name="_Lector" model='("Entrada", "Escanea la etiqueta o escribe el nombre de la prenda que llegó", "Código o nombre")' />
     <div id="prendaEntrada"></div>
   </div>
 </section>
 
 <section class="card shadow-sm" data-seccion="consultar" hidden>
   <div class="card-body">
-    <partial name="_Lector" model='("Consultar", "Escanea la etiqueta para ver su precio y cuántas quedan")' />
+    <partial name="_Lector" model='("Consultar", "Escanea la etiqueta para ver su precio y cuántas quedan", "Código o nombre")' />
     <div id="prendaConsulta"></div>
   </div>
 </section>

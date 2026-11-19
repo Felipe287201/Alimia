@@ -295,7 +295,7 @@
         ["Quitar cambio", "Aparece en un cambio: lo deja sin descontar si el cliente se arrepiente."]
       ], "El tiquete no es factura electrónica."),
       paso("Devolver", [
-        ["N.º del tiquete", "Escribe el número que sale arriba en el tiquete del cliente y verás lo que se llevó."],
+        ["N.º del tiquete", "Escanea el código de barras del tiquete del cliente (o escribe el número que sale arriba) y verás lo que se llevó."],
         ["¿Cuántas devuelve?", "Escribe cuántas devuelve de cada prenda; abajo ves cuánto vale."],
         ["Devolver la plata", "Las prendas vuelven al inventario, dejan de contar como vendidas y la plata sale de la caja por donde pagó."],
         ["Hacer un cambio", "Te lleva a Vender: escanea lo que se lleva y lo devuelto se descuenta. Paga solo la diferencia (o se la devuelves si sobra). Se guarda al cobrar."]

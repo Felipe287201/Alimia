@@ -30,13 +30,14 @@ async function leer(modo, texto) {
   }
 }
 
-document.querySelectorAll("form[data-modo]").forEach(formulario => {
+Object.keys(destinos).forEach(modo => {
+  const formulario = el(`lector${modo}`);
   formulario.addEventListener("submit", e => {
     e.preventDefault();
     const entrada = formulario.querySelector("input");
     const texto = entrada.value.trim();
     entrada.value = "";
-    if (texto) intentar(() => leer(formulario.dataset.modo, texto));
+    if (texto) intentar(() => leer(modo, texto));
     entrada.focus();
   });
 });
@@ -165,7 +166,7 @@ el("formCobrar").addEventListener("submit", async e => {
 });
 
 // ---------------------------------------------------------------- Devolver
-// Se busca el tiquete por su número y se escribe cuántas devuelve de cada prenda. «Devolver la plata» lo registra ya;
+// Se escanea el código del tiquete (o se escribe su número) y se escribe cuántas devuelve de cada prenda. «Devolver la plata» lo registra ya;
 // «Hacer un cambio» lo pasa a Vender, donde se descuenta de lo que se lleva y se guarda al cobrar.
 const devueltas = () => [...el("ventaDevolucion").querySelectorAll(".cantidad-devolucion")]
   .map(campo => ({ productoId: Number(campo.dataset.id), cantidad: Number(campo.value) || 0, precio: Number(campo.dataset.precio) }))
@@ -174,15 +175,15 @@ const valorDevuelto = lista => lista.reduce((suma, linea) => suma + linea.cantid
 
 function limpiarDevolucion() {
   el("ventaDevolucion").innerHTML = "";
-  el("tiqueteDevolver").value = "";
+  el("textoDevolver").value = "";
 }
 
 el("lectorDevolver").addEventListener("submit", e => {
   e.preventDefault();
-  const numero = el("tiqueteDevolver").value.trim();
-  if (!numero) return;
+  const tiquete = el("textoDevolver").value.trim();
+  if (!tiquete) return;
   intentar(async () => {
-    el("ventaDevolucion").innerHTML = await html(`/puntoventa/devolucion?${new URLSearchParams({ ventaId: numero })}`);
+    el("ventaDevolucion").innerHTML = await html(`/puntoventa/devolucion?${new URLSearchParams({ tiquete })}`);
     mostrarMensaje("mensaje", "");
     el("ventaDevolucion").querySelector(".cantidad-devolucion:not(:disabled)")?.focus();
   });
@@ -214,7 +215,7 @@ el("ventaDevolucion").addEventListener("submit", async e => {
     const r = await api("/api/puntoventa/devoluciones", { method: "POST", body: JSON.stringify(devolucion) });
     notificar(r.mensaje, "ok", "Devolución registrada");
     limpiarDevolucion();
-    el("tiqueteDevolver").focus();
+    el("textoDevolver").focus();
   });
 });
 

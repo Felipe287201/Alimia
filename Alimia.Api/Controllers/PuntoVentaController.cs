@@ -60,9 +60,10 @@ public class PuntoVentaController : PaginaInternaController
     }
 
     /// <summary>El tiquete a devolver: sus prendas con cuántas se pueden devolver todavía.</summary>
+    /// <param name="tiquete">El código escaneado del tiquete o su número escrito a mano.</param>
     [HttpGet("devolucion")]
-    public async Task<IActionResult> Devolucion(int ventaId, CancellationToken cancelacion) =>
-        PartialView("_Devolucion", await _puntoVentaServicio.ParaDevolverAsync(ventaId, cancelacion));
+    public async Task<IActionResult> Devolucion(string tiquete, CancellationToken cancelacion) =>
+        PartialView("_Devolucion", await _puntoVentaServicio.ParaDevolverAsync(tiquete, cancelacion));
 
     [HttpGet("etiquetas/{id:int}")]
     public async Task<IActionResult> Etiquetas(int id, int cantidad = 1) =>

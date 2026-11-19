@@ -81,8 +81,10 @@ public class PuntoVentaServicio : IPuntoVentaServicio
         return new VentaPuntoDto(venta.Id);
     }
 
-    public Task<VentaParaDevolverDto> ParaDevolverAsync(int ventaId, CancellationToken cancelacion) =>
-        _ventas.ParaDevolverAsync(ventaId, cancelacion);
+    public Task<VentaParaDevolverDto> ParaDevolverAsync(string tiquete, CancellationToken cancelacion) =>
+        Ean13.NumeroTiquete(tiquete) is { } ventaId
+            ? _ventas.ParaDevolverAsync(ventaId, cancelacion)
+            : throw new ReglaNegocioException("Eso no es un tiquete: escanea su código o escribe su número.");
 
     public Task<DevolucionRegistradaDto> DevolverAsync(DevolverVentaDto datos) => _ventas.DevolverAsync(datos);
 
