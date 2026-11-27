@@ -17,6 +17,9 @@ public record PrecioVentaDto(int ReferenciaId, string Codigo, string Nombre, dec
 /// <summary>Cliente para elegir al vender.</summary>
 public record ClienteVentaDto(int Id, string Nombre);
 
+/// <summary>Persona para escoger quién vendió (Punto de venta).</summary>
+public record OpcionVendedorDto(int Id, string Nombre);
+
 public class RegistrarVentaDto
 {
     /// <summary>Vacío: venta sin cliente, a precio base (no se puede a crédito).</summary>
@@ -39,6 +42,14 @@ public class RegistrarVentaDto
 
     /// <summary>Insumos vendidos (solo desde la planta).</summary>
     public List<LineaInsumoVentaDto> Insumos { get; set; } = [];
+
+    /// <summary>Quién vendió (Punto de venta, equipo compartido); vacío: quien tiene la sesión.</summary>
+    public int? VendedorId { get; set; }
+
+    /// <summary>Lo que se le rebaja al cliente (Punto de venta); no puede pasar del valor de lo que se lleva.</summary>
+    [Range(typeof(decimal), "0", "9999999999", ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true,
+        ErrorMessage = "El descuento no puede ser negativo.")]
+    public decimal Descuento { get; set; }
 }
 
 public class LineaInsumoVentaDto
@@ -69,16 +80,20 @@ public record VentaDto(int Id, DateTime FechaVenta, string Cliente, string Vende
 
 /// <summary>
 /// Una venta con lo que se vendió y, si se anuló, quién, cuándo y por qué. RutaDel: si salió de una planilla de ruta,
-/// su día. CambioDeVentaId y SaldoCambio: si es la venta nueva de un cambio, de qué tiquete y cuánto se descontó.
+/// su día. CambioDeVentaId y SaldoCambio: si es un cambio, de qué tiquete y cuánto valía lo devuelto; su Total es solo la
+/// diferencia que pagó el cliente (lo que cuenta como vendido). Descuento: lo que se le rebajó (Total ya lo trae restado).
 /// </summary>
 public record VentaDetalleDto(
     int Id, DateTime FechaVenta, string Cliente, string Vendedor, FormaPago FormaPago, decimal Total,
     string? Observacion, IReadOnlyList<LineaVentaDetalleDto> Lineas,
     bool Anulada, DateTime? FechaAnulacion, string? AnuladaPor, string? MotivoAnulacion, DateOnly? RutaDel,
-    int? CambioDeVentaId, decimal SaldoCambio)
+    int? CambioDeVentaId, decimal SaldoCambio, decimal Descuento)
 {
-    /// <summary>Lo que pagó el cliente: el total menos lo devuelto en el cambio (negativo: se le devolvió plata).</summary>
-    public decimal APagar => Total - SaldoCambio;
+    /// <summary>Lo que vale lo que se llevó, con el descuento (en un cambio, antes de descontar lo devuelto).</summary>
+    public decimal ValorPrendas => Total + SaldoCambio;
+
+    /// <summary>Lo que vale lo que se llevó, a precio de lista (antes del descuento).</summary>
+    public decimal Subtotal => ValorPrendas + Descuento;
 }
 
 /// <summary>Cantidad: lo vigente (sin lo devuelto). Devuelta: lo que el cliente devolvió de esa línea.</summary>

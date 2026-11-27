@@ -34,13 +34,16 @@
     }
   }
   <div class="tiquete-linea-punteada"></div>
-  <div class="d-flex justify-content-between tiquete-total"><span>TOTAL</span><span>@Formatos.Pesos(v.Total)</span></div>
+  @if (v.Descuento > 0)
+  {
+    <div class="d-flex justify-content-between"><span>Subtotal</span><span>@Formatos.Pesos(v.Subtotal)</span></div>
+    <div class="d-flex justify-content-between"><span>Descuento</span><span>-@Formatos.Pesos(v.Descuento)</span></div>
+  }
+  <div class="d-flex justify-content-between tiquete-total"><span>TOTAL</span><span>@Formatos.Pesos(v.ValorPrendas)</span></div>
   @if (v.CambioDeVentaId is { } devuelta)
   {
     <div class="d-flex justify-content-between"><span>Cambio del N.º @devuelta</span><span>-@Formatos.Pesos(v.SaldoCambio)</span></div>
-    <div class="d-flex justify-content-between tiquete-total">
-      <span>@(v.APagar < 0 ? "SE DEVOLVIÓ" : "PAGÓ")</span><span>@Formatos.Pesos(Math.Abs(v.APagar))</span>
-    </div>
+    <div class="d-flex justify-content-between tiquete-total"><span>PAGÓ</span><span>@Formatos.Pesos(v.Total)</span></div>
   }
   <div class="d-flex justify-content-between"><span>Pago</span><span>@ReglasVentas.Nombre(v.FormaPago)</span></div>
   @if (Model.Recibido is { } recibido && Model.Cambio is { } cambio)

@@ -28,6 +28,7 @@
           <td data-label="Marcar"><input class="form-check-input marcar-prenda" type="checkbox" value="@f.Id" aria-label="Marcar @f.Nombre"></td>
           <td data-label="Código" class="codigo-producto text-body-secondary text-nowrap">@f.Codigo</td>
           <td class="fw-semibold">@f.Nombre</td>
+          <td data-label="Talla">@(f.Talla ?? "—")</td>
           <td data-label="Categoría">@f.Categoria</td>
           <td data-label="Costo" class="celda-numero">@(f.Costo > 0 ? Formatos.Pesos(f.Costo) : "—")</td>
           <td data-label="Precio" class="celda-numero">@(f.Precio is { } precio ? Formatos.Pesos(precio) : "—")</td>
@@ -36,7 +37,7 @@
           <td data-label="Valor en tienda" class="celda-numero">@Formatos.Pesos(f.Valor)</td>
           <td class="text-end celda-acciones">
             <button class="btn btn-sm btn-outline-secondary editar-prenda" type="button" title="Editar" aria-label="Editar @f.Nombre"
-                    data-id="@f.Id" data-nombre="@f.Nombre" data-categoria="@f.Categoria"
+                    data-id="@f.Id" data-nombre="@f.Nombre" data-talla="@f.Talla" data-categoria="@f.Categoria"
                     data-precio="@f.Precio?.ToString(System.Globalization.CultureInfo.InvariantCulture)"
                     data-costo="@f.Costo.ToString(System.Globalization.CultureInfo.InvariantCulture)"><icono nombre="lapiz" /><span class="solo-apilada ms-1">Editar</span></button>
           </td>
@@ -44,14 +45,14 @@
       }
       @if (Model.Filas.Count == 0)
       {
-        <tr class="tabla-vacia"><td colspan="10" class="text-center text-body-secondary py-4">No hay prendas que coincidan. Créalas en Entrada › Prenda nueva.</td></tr>
+        <tr class="tabla-vacia"><td colspan="11" class="text-center text-body-secondary py-4">No hay prendas que coincidan. Créalas en Entrada › Prenda nueva.</td></tr>
       }
     </tbody>
     @if (Model.Filas.Count > 0)
     {
       <tfoot>
         <tr class="fw-bold">
-          <td colspan="6" class="text-end">TOTAL · @Formatos.Plural(Model.Filas.Count, "prenda")</td>
+          <td colspan="7" class="text-end">TOTAL · @Formatos.Plural(Model.Filas.Count, "prenda")</td>
           <td data-label="Hay" class="celda-numero">@Formatos.Numero(Model.TotalHay)</td>
           <td data-label="Vendidas (mes)" class="celda-numero">@Formatos.Numero(Model.TotalVendidas)</td>
           <td data-label="Valor en tienda" class="celda-numero">@Formatos.Pesos(Model.TotalValor)</td>

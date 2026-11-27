@@ -12,6 +12,10 @@
     <dt class="col-5 col-sm-4">Pago</dt><dd class="col-7 col-sm-8">@ReglasVentas.Nombre(v.FormaPago)</dd>
     <dt class="col-5 col-sm-4">Salió de</dt>
     <dd class="col-7 col-sm-8">@(v.RutaDel is { } ruta ? $"Planilla de ruta del {Formatos.Dia(ruta)}" : "La planta")</dd>
+    @if (v.Descuento > 0)
+    {
+      <dt class="col-5 col-sm-4">Descuento</dt><dd class="col-7 col-sm-8">@Formatos.Pesos(v.Descuento) (ya restado del total)</dd>
+    }
     @if (v.CambioDeVentaId is { } devuelta)
     {
       <dt class="col-5 col-sm-4">Cambio</dt>

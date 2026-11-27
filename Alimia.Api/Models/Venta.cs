@@ -14,7 +14,10 @@ public class Venta : IDeEmpresa
     public int Id { get; set; }
     public int? ClienteId { get; set; }
     public FormaPago FormaPago { get; set; }
+    /// <summary>Lo que cuenta como vendido: lo que se llevó, menos el descuento (y, en un cambio, menos lo devuelto).</summary>
     public decimal Total { get; set; }
+    /// <summary>Lo que se le rebajó al cliente sobre el valor de lo que se llevó (Punto de venta).</summary>
+    public decimal Descuento { get; set; }
     public string? Observacion { get; set; }
     public DateTime FechaVenta { get; set; }
     public int UsuarioVendedorId { get; set; }

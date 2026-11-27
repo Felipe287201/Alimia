@@ -10,7 +10,7 @@
 <div id="mensaje" class="alert d-none" role="alert"></div>
 
 <partial name="_Pestanas" model='new PestanasVista("Secciones del punto de venta",
-  [new("vender", "Vender"), new("devolver", "Devolver"), new("entrada", "Entrada"), new("consultar", "Consultar"), new("inventario", "Inventario"), new("resumen", "Resumen")])' />
+  [new("vender", "Vender"), new("entrada", "Entrada"), new("consultar", "Consultar"), new("inventario", "Inventario"), new("resumen", "Resumen")])' />
 
 @* Cada modo tiene su lector: la pistola escribe el código y pulsa Enter. *@
 <section class="card shadow-sm" data-seccion="vender">
@@ -24,7 +24,7 @@
       </table>
     </div>
     <p class="text-body-secondary small text-center py-4 mb-0" id="ventaVacia">Aún no hay prendas en esta venta.</p>
-    @* Cambio: lo que el cliente devolvió (pestaña Devolver) se descuenta de lo que se lleva. *@
+    @* Cambio: lo que el cliente devolvió (Entrada › Devolución de un cliente) se descuenta de lo que se lleva. *@
     <div id="cambioVenta" hidden>
       <div class="alert alert-info d-flex flex-wrap align-items-center gap-2 mt-2 mb-0" role="status">
         <span class="me-auto">Cambio del tiquete N.º <strong id="cambioTiquete"></strong>: devolvió <strong id="cambioValor"></strong>, que se descuenta.</span>
@@ -39,31 +39,33 @@
   </div>
 </section>
 
-@* El cliente devuelve prendas de su tiquete: se le devuelve la plata o se pasa a Vender como cambio. *@
-<section class="card shadow-sm" data-seccion="devolver" hidden>
-  <div class="card-body">
-    <form class="mb-3" id="lectorDevolver" novalidate>
-      <label class="form-label small fw-semibold mb-1" for="tiqueteDevolver">Escribe el número del tiquete que trae el cliente</label>
-      <div class="input-group input-group-lg">
-        <span class="input-group-text">N.º</span>
-        <input id="tiqueteDevolver" class="form-control" type="number" inputmode="numeric" min="1" step="1" autocomplete="off">
-        <button class="btn btn-primary" type="submit"><icono nombre="buscar" /><span class="visually-hidden">Buscar</span></button>
+@* Todo lo que entra a la tienda: prendas nuevas y lo que devuelve un cliente con su tiquete (se le devuelve la plata o
+   se pasa a Vender como cambio). *@
+@* Sin d-flex en el contenedor: su display ganaría sobre [hidden] y la sección no se ocultaría. *@
+<div data-seccion="entrada" hidden>
+  <section class="card shadow-sm mb-3">
+    <div class="card-body">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <h2 class="h6 fw-semibold card-title mb-0 me-auto">Llegó mercancía</h2>
+        <button class="btn btn-primary btn-sm" type="button" id="nuevaPrenda"><icono nombre="mas" /> Prenda nueva</button>
       </div>
-    </form>
-    <div id="ventaDevolucion"></div>
-  </div>
-</section>
-
-<section class="card shadow-sm" data-seccion="entrada" hidden>
-  <div class="card-body">
-    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-      <p class="small text-body-secondary mb-0 me-auto">¿Llegó más de una que ya tienes? Escanéala o búscala. ¿Es nueva? Créala aquí.</p>
-      <button class="btn btn-primary btn-sm" type="button" id="nuevaPrenda"><icono nombre="mas" /> Prenda nueva</button>
     </div>
-    <partial name="_Lector" model='("Entrada", "Escanea la etiqueta o escribe el nombre de la prenda que llegó")' />
-    <div id="prendaEntrada"></div>
-  </div>
-</section>
+  </section>
+  <section class="card shadow-sm">
+    <div class="card-body">
+      <h2 class="h6 fw-semibold card-title">Devolución de un cliente</h2>
+      <form class="mb-3" id="lectorDevolver" novalidate>
+        <label class="form-label small fw-semibold mb-1" for="tiqueteDevolver">Escribe el número del tiquete que trae el cliente</label>
+        <div class="input-group input-group-lg">
+          <span class="input-group-text">N.º</span>
+          <input id="tiqueteDevolver" class="form-control" type="number" inputmode="numeric" min="1" step="1" autocomplete="off">
+          <button class="btn btn-primary" type="submit"><icono nombre="buscar" /><span class="visually-hidden">Buscar</span></button>
+        </div>
+      </form>
+      <div id="ventaDevolucion"></div>
+    </div>
+  </section>
+</div>
 
 <section class="card shadow-sm" data-seccion="consultar" hidden>
   <div class="card-body">
@@ -76,11 +78,11 @@
 <section class="card shadow-sm" data-seccion="inventario" hidden>
   <div class="card-body">
     <form class="row g-2 align-items-end mb-3" id="filtroInventario" novalidate>
-      <div class="col-12 col-md-5">
+      <div class="col-12 col-md-4">
         <label class="form-label small fw-semibold mb-1" for="buscarInventario">Buscar</label>
         <input id="buscarInventario" class="form-control" type="search" maxlength="80" placeholder="Nombre o código" autocomplete="off">
       </div>
-      <div class="col-7 col-md-3">
+      <div class="col-6 col-md-3">
         <label class="form-label small fw-semibold mb-1" for="categoriaInventario">Categoría</label>
         <select id="categoriaInventario" class="form-select">
           <option value="">Todas</option>
@@ -90,7 +92,17 @@
           }
         </select>
       </div>
-      <div class="col-5 col-md-4">
+      <div class="col-6 col-md-2">
+        <label class="form-label small fw-semibold mb-1" for="tallaInventario">Talla</label>
+        <select id="tallaInventario" class="form-select">
+          <option value="">Todas</option>
+          @foreach (var talla in Model.Tallas)
+          {
+            <option value="@talla">@talla</option>
+          }
+        </select>
+      </div>
+      <div class="col-12 col-md-3">
         <div class="form-check form-switch mb-2">
           <input class="form-check-input" type="checkbox" role="switch" id="pocasInventario">
           <label class="form-check-label small" for="pocasInventario">Solo las que se acaban</label>
@@ -112,8 +124,16 @@
   <div class="modal-body">
     <div class="row g-3">
       <div class="col-12"><label class="form-label" for="pNombre">Nombre *</label>
-        <input id="pNombre" class="form-control" maxlength="120" required placeholder="Ej. Camisa Oxford azul talla M" data-error="Escribe el nombre."
-               data-enfocar>
+        <input id="pNombre" class="form-control" maxlength="120" required placeholder="Ej. Camisa Oxford azul" data-error="Escribe el nombre."
+               data-enfocar></div>
+      <div class="col-12"><label class="form-label" for="pTalla">Talla</label>
+        <input id="pTalla" class="form-control" maxlength="@Tallas.Maxima" list="tallasPrenda" placeholder="Ej. M, 32 (opcional)" autocomplete="off">
+        <datalist id="tallasPrenda">
+          @foreach (var talla in Model.Tallas)
+          {
+            <option value="@talla"></option>
+          }
+        </datalist>
         <div class="form-text">Cada talla y color es una prenda distinta, con su propia etiqueta.</div></div>
       <div class="col-12"><label class="form-label" for="pCategoria">Categoría *</label>
         <input id="pCategoria" class="form-control" maxlength="60" required list="categoriasPrenda" placeholder="Ej. Camisas" autocomplete="off"
@@ -126,9 +146,10 @@
         </datalist>
         <div class="form-text">Si no existe, se crea.</div></div>
       <div class="col-6"><label class="form-label" for="pPrecio">Precio de venta *</label>
-        <input id="pPrecio" class="form-control" type="number" inputmode="numeric" min="1" step="any" required data-error="Escribe el precio de venta."></div>
+        <input id="pPrecio" class="form-control" type="text" inputmode="numeric" data-pesos data-minimo="1" autocomplete="off" required
+               data-error="Escribe el precio de venta."></div>
       <div class="col-6"><label class="form-label" for="pCosto">Costo de cada una</label>
-        <input id="pCosto" class="form-control" type="number" inputmode="numeric" min="0" step="any" placeholder="Opcional"></div>
+        <input id="pCosto" class="form-control" type="text" inputmode="numeric" data-pesos autocomplete="off" placeholder="Opcional"></div>
       <div class="col-12"><label class="form-label" for="pCantidad">¿Cuántas llegaron? *</label>
         <input id="pCantidad" class="form-control" type="number" inputmode="numeric" min="0" max="9999" step="1" required value="1"
                data-error="Escribe cuántas llegaron (de 0 a 9999)."></div>
@@ -150,14 +171,17 @@
     <div class="row g-3">
       <div class="col-12"><label class="form-label" for="ePrendaNombre">Nombre *</label>
         <input id="ePrendaNombre" class="form-control" maxlength="120" required data-error="Escribe el nombre." data-enfocar></div>
+      <div class="col-12"><label class="form-label" for="ePrendaTalla">Talla</label>
+        <input id="ePrendaTalla" class="form-control" maxlength="@Tallas.Maxima" list="tallasPrenda" placeholder="Opcional" autocomplete="off"></div>
       <div class="col-12"><label class="form-label" for="ePrendaCategoria">Categoría *</label>
         <input id="ePrendaCategoria" class="form-control" maxlength="60" required list="categoriasPrenda" autocomplete="off" data-error="Escribe o elige la categoría."></div>
       <div class="col-6"><label class="form-label" for="ePrendaPrecio">Precio de venta *</label>
-        <input id="ePrendaPrecio" class="form-control" type="number" inputmode="numeric" min="1" step="any" required data-error="Escribe el precio de venta."></div>
+        <input id="ePrendaPrecio" class="form-control" type="text" inputmode="numeric" data-pesos data-minimo="1" autocomplete="off" required
+               data-error="Escribe el precio de venta."></div>
       <div class="col-6"><label class="form-label" for="ePrendaCosto">Costo de cada una</label>
-        <input id="ePrendaCosto" class="form-control" type="number" inputmode="numeric" min="0" step="any"></div>
+        <input id="ePrendaCosto" class="form-control" type="text" inputmode="numeric" data-pesos autocomplete="off"></div>
     </div>
-    <p class="small text-body-secondary mt-3 mb-0">Las existencias no se cambian aquí: suben con Entrada y bajan al vender.</p>
+    <p class="small text-body-secondary mt-3 mb-0">Las existencias no se cambian aquí: bajan al vender y suben con las devoluciones.</p>
     <div id="editarPrendaMensaje" class="alert d-none mt-3" role="alert"></div>
   </div>
   <div class="modal-footer">
@@ -168,15 +192,26 @@
 
 <ventana id="modalEtiquetasLote" titulo="Imprimir etiquetas" titulo-id="tituloEtiquetasLote" formulario="formEtiquetasLote">
   <div class="modal-body">
-    <p class="small text-body-secondary">Sale una etiqueta por cada unidad que hay. Ten puesto el rollo adhesivo.</p>
+    <p class="small text-body-secondary">Sale una etiqueta por cada unidad que hay.</p>
     <div class="form-check mb-2">
       <input class="form-check-input" type="radio" name="etiquetasCuales" id="etiquetasTodas" value="todas" checked>
-      <label class="form-check-label" for="etiquetasTodas">Todas las prendas con existencias</label>
+      <label class="form-check-label" for="etiquetasTodas">Todas las prendas del inventario</label>
     </div>
     <div class="form-check">
       <input class="form-check-input" type="radio" name="etiquetasCuales" id="etiquetasMarcadas" value="marcadas">
       <label class="form-check-label" for="etiquetasMarcadas">Solo las que marqué en la tabla (<span id="cuantasMarcadas">0</span>)</label>
     </div>
+    <fieldset class="mt-3">
+      <legend class="form-label small text-body-secondary">¿Cómo las imprimes?</legend>
+      <div class="form-check mb-2">
+        <input class="form-check-input" type="radio" name="etiquetasFormato" id="etiquetasRollo" value="false" checked>
+        <label class="form-check-label" for="etiquetasRollo">Una por etiqueta (rollo de la impresora POS)</label>
+      </div>
+      <div class="form-check">
+        <input class="form-check-input" type="radio" name="etiquetasFormato" id="etiquetasHoja" value="true">
+        <label class="form-check-label" for="etiquetasHoja">Todas juntas en hojas carta, para recortar (impresora normal)</label>
+      </div>
+    </fieldset>
     <div id="etiquetasLoteMensaje" class="alert d-none mt-3" role="alert"></div>
   </div>
   <div class="modal-footer">
@@ -202,7 +237,24 @@
 
 <ventana id="modalCobrar" titulo="Cobrar" titulo-id="tituloCobrar" formulario="formCobrar">
   <div class="modal-body">
-    <div class="text-center mb-3"><span class="text-body-secondary small d-block" id="cobrarEtiqueta">Total a cobrar</span><span class="fs-2 fw-bold" id="cobrarTotal"></span></div>
+    <div class="text-center mb-3"><span class="text-body-secondary small d-block">Total a cobrar</span><span class="fs-2 fw-bold" id="cobrarTotal"></span></div>
+    <div class="mb-3">
+      <label class="form-label small fw-semibold mb-1" for="vendedorVenta">¿Quién vendió? *</label>
+      <select id="vendedorVenta" class="form-select" required data-error="Elige quién vendió.">
+        <option value="">Elige…</option>
+        @foreach (var v in Model.Vendedores)
+        {
+          <option value="@v.Id">@v.Nombre</option>
+        }
+      </select>
+    </div>
+    <div class="mb-3">
+      <label class="form-label small fw-semibold mb-1" for="descuento">Descuento</label>
+      <div class="input-group">
+        <span class="input-group-text">$</span>
+        <input id="descuento" class="form-control" type="text" inputmode="numeric" data-pesos autocomplete="off" placeholder="Opcional: si se le rebaja">
+      </div>
+    </div>
     <span class="form-label small fw-semibold d-block mb-1">Cómo pagó *</span>
     <div class="btn-group w-100 mb-3" role="group" aria-label="Cómo pagó">
       @foreach (var forma in PuntoVentaVista.FormasPago)
@@ -213,7 +265,13 @@
     </div>
     <div id="grupoRecibido">
       <label class="form-label small fw-semibold mb-1" for="recibido">¿Con cuánto paga?</label>
-      <input id="recibido" class="form-control form-control-lg" type="number" inputmode="numeric" min="0" step="any" placeholder="Opcional: para calcular el cambio">
+      <input id="recibido" class="form-control form-control-lg" type="text" inputmode="numeric" data-pesos autocomplete="off" placeholder="Opcional: para calcular el cambio">
+      <div class="d-flex flex-wrap gap-2 mt-2" role="group" aria-label="Billetes comunes">
+        @foreach (var billete in PuntoVentaVista.BilletesComunes)
+        {
+          <button class="btn btn-sm btn-outline-secondary billete" type="button" data-valor="@billete">@Formatos.Pesos(billete)</button>
+        }
+      </div>
       <div class="fs-5 mt-2" id="cambio" hidden>Cambio: <strong id="valorCambio"></strong></div>
     </div>
     @if (Model.Cuentas.Count > 0)

@@ -29,27 +29,40 @@ public class InventarioPrendasServicio : IInventarioPrendasServicio
     {
         var hoy = DateTime.Today;
         var inicioMes = new DateTime(hoy.Year, hoy.Month, 1);
-        var consulta = _contexto.Productos.AsNoTracking().Where(p => p.Activo);
-        if (!string.IsNullOrWhiteSpace(filtro.Buscar))
-        {
-            var texto = filtro.Buscar.Trim();
-            consulta = consulta.Where(p => p.Nombre.Contains(texto) || p.Codigo.Contains(texto) || p.CodigoBarras!.Contains(texto));
-        }
-        if (filtro.CategoriaId is { } categoriaId) consulta = consulta.Where(p => p.CategoriaId == categoriaId);
-        if (filtro.Pocas) consulta = consulta.Where(p => p.StockActual <= FilaPrendaDto.UmbralPocas);
-
-        var filas = await consulta.Select(p => new FilaPrendaDto(p.Id, p.CodigoBarras ?? p.Codigo, p.Nombre, p.CategoriaId, p.Categoria!.Nombre,
-                p.PrecioCompra, p.PrecioVenta, p.StockActual,
+        var consulta = Filtrar(_contexto.Productos.AsNoTracking(), filtro);
+        var filas = await consulta.Select(p => new FilaPrendaDto(p.Id, p.CodigoBarras ?? p.Codigo, p.Nombre, p.Talla, p.CategoriaId,
+                p.Categoria!.Nombre, p.PrecioCompra, p.PrecioVenta, p.StockActual,
                 _contexto.VentasProductos.Where(l => l.ProductoId == p.Id && !l.Venta!.Anulada && l.Venta.FechaVenta >= inicioMes)
                     .Sum(l => (decimal?)(l.Cantidad - l.CantidadDevuelta)) ?? 0))
             .ToListAsync(cancelacion);
         return new InventarioPrendasDto(Ordenar(filas, filtro), filtro);
     }
 
+    /// <summary>Las prendas activas que deja ver el filtro de la tabla.</summary>
+    private static IQueryable<Producto> Filtrar(IQueryable<Producto> productos, InventarioFiltro filtro)
+    {
+        var consulta = productos.Where(p => p.Activo);
+        if (!string.IsNullOrWhiteSpace(filtro.Buscar))
+        {
+            var texto = filtro.Buscar.Trim();
+            consulta = consulta.Where(p => p.Nombre.Contains(texto) || p.Codigo.Contains(texto) || p.CodigoBarras!.Contains(texto));
+        }
+        if (filtro.CategoriaId is { } categoriaId) consulta = consulta.Where(p => p.CategoriaId == categoriaId);
+        if (Tallas.Limpiar(filtro.Talla) is { } talla) consulta = consulta.Where(p => p.Talla == talla);
+        if (filtro.Pocas) consulta = consulta.Where(p => p.StockActual <= FilaPrendaDto.UmbralPocas);
+        return consulta;
+    }
+
+    /// <summary>Las tallas que ya usa la tienda: para el filtro y para sugerirlas al escribir.</summary>
+    public async Task<IReadOnlyList<string>> ListarTallasAsync(CancellationToken cancelacion) =>
+        await _contexto.Productos.AsNoTracking().Where(p => p.Activo && p.Talla != null)
+            .Select(p => p.Talla!).Distinct().OrderBy(t => t).ToListAsync(cancelacion);
+
     private static IReadOnlyList<FilaPrendaDto> Ordenar(IEnumerable<FilaPrendaDto> filas, InventarioFiltro filtro)
     {
         Func<FilaPrendaDto, object?> clave = filtro.Orden switch
         {
+            OrdenInventario.Talla => f => f.Talla,
             OrdenInventario.Categoria => f => f.Categoria,
             OrdenInventario.Costo => f => f.Costo,
             OrdenInventario.Precio => f => f.Precio,
@@ -67,11 +80,11 @@ public class InventarioPrendasServicio : IInventarioPrendasServicio
     {
         var tabla = await ListarAsync(filtro, cancelacion);
         var texto = new StringBuilder();
-        Linea(texto, "Código", "Prenda", "Categoría", "Costo", "Precio", "Hay", "Vendidas este mes", "Valor en tienda");
+        Linea(texto, "Código", "Prenda", "Talla", "Categoría", "Costo", "Precio", "Hay", "Vendidas este mes", "Valor en tienda");
         foreach (var f in tabla.Filas)
-            Linea(texto, f.Codigo, f.Nombre, f.Categoria, Numero(f.Costo), f.Precio is { } precio ? Numero(precio) : "", Numero(f.Hay),
-                Numero(f.VendidasMes), Numero(f.Valor));
-        Linea(texto, "", "TOTAL", "", "", "", Numero(tabla.TotalHay), Numero(tabla.TotalVendidas), Numero(tabla.TotalValor));
+            Linea(texto, f.Codigo, f.Nombre, f.Talla ?? "", f.Categoria, Numero(f.Costo), f.Precio is { } precio ? Numero(precio) : "",
+                Numero(f.Hay), Numero(f.VendidasMes), Numero(f.Valor));
+        Linea(texto, "", "TOTAL", "", "", "", "", Numero(tabla.TotalHay), Numero(tabla.TotalVendidas), Numero(tabla.TotalValor));
         return Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(texto.ToString())).ToArray();
     }
 
@@ -80,12 +93,13 @@ public class InventarioPrendasServicio : IInventarioPrendasServicio
     private static void Linea(StringBuilder texto, params string[] celdas) =>
         texto.AppendLine(string.Join(SeparadorExcel, celdas.Select(c => c.Contains(SeparadorExcel) || c.Contains('"') ? $"\"{c.Replace("\"", "\"\"")}\"" : c)));
 
-    /// <summary>Nombre, categoría y precios. Las existencias no: esas cambian con ventas y entradas (quedan registradas).</summary>
+    /// <summary>Nombre, talla, categoría y precios. Las existencias no: esas cambian con ventas y entradas (quedan registradas).</summary>
     public async Task EditarAsync(int id, EditarPrendaDto datos)
     {
         var producto = await _contexto.Productos.FirstOrDefaultAsync(p => p.Id == id && p.Activo)
                        ?? throw new RecursoNoEncontradoException("La prenda", id);
         producto.Nombre = datos.Nombre.Trim();
+        producto.Talla = Tallas.Limpiar(datos.Talla);
         producto.CategoriaId = await Categorias.IdAsync(_contexto, datos.Categoria);
         producto.PrecioVenta = datos.PrecioVenta;
         if (datos.Costo is { } costo) producto.PrecioCompra = costo;
@@ -147,18 +161,21 @@ public class InventarioPrendasServicio : IInventarioPrendasServicio
         return await ArmarAsync([producto], _ => cantidad);
     }
 
-    public async Task<EtiquetasDto> EtiquetasDeExistenciasAsync(IReadOnlyList<int> ids)
+    public async Task<EtiquetasDto> EtiquetasDeExistenciasAsync() =>
+        await EtiquetasDeAsync(_contexto.Productos.Where(p => p.Activo && p.StockActual > 0), p => (int)Math.Ceiling(p.StockActual));
+
+    /// <summary>Si se marcó una agotada, sale una para tenerla.</summary>
+    public async Task<EtiquetasDto> EtiquetasDeMarcadasAsync(IReadOnlyList<int> ids) =>
+        await EtiquetasDeAsync(_contexto.Productos.Where(p => p.Activo && ids.Contains(p.Id)), p => Math.Max(1, (int)Math.Ceiling(p.StockActual)));
+
+    private async Task<EtiquetasDto> EtiquetasDeAsync(IQueryable<Producto> consulta, Func<Producto, int> cantidad)
     {
-        var consulta = _contexto.Productos.Where(p => p.Activo);
-        consulta = ids.Count > 0 ? consulta.Where(p => ids.Contains(p.Id)) : consulta.Where(p => p.StockActual > 0);
         var productos = await consulta.OrderBy(p => p.Nombre).ToListAsync();
-        if (productos.Count == 0) throw new ReglaNegocioException("No hay prendas con existencias para etiquetar.");
-        // Una por unidad; si no hay ninguna (se marcó una agotada), una para tenerla.
-        int Cantidad(Producto p) => Math.Max(1, (int)Math.Ceiling(p.StockActual));
-        var total = productos.Sum(Cantidad);
+        if (productos.Count == 0) throw new ReglaNegocioException("No hay prendas para etiquetar.");
+        var total = productos.Sum(cantidad);
         if (total > EtiquetasMaximas)
             throw new ReglaNegocioException($"Serían {total} etiquetas; se imprimen hasta {EtiquetasMaximas} a la vez. Marca menos prendas o filtra por categoría.");
-        return await ArmarAsync(productos, Cantidad);
+        return await ArmarAsync(productos, cantidad);
     }
 
     /// <summary>La primera vez que se imprimen, las prendas reciben su código.</summary>
@@ -168,6 +185,6 @@ public class InventarioPrendasServicio : IInventarioPrendasServicio
         await _contexto.SaveChangesAsync();
         var empresaId = _contexto.EmpresaActual;
         var empresa = await _contexto.Empresas.AsNoTracking().Where(e => e.Id == empresaId).Select(e => e.Nombre).FirstAsync();
-        return new EtiquetasDto(empresa, productos.Select(p => new EtiquetaPrendaDto(p.Nombre, p.CodigoBarras!, p.PrecioVenta, cantidad(p))).ToList());
+        return new EtiquetasDto(empresa, productos.Select(p => new EtiquetaPrendaDto(Tallas.ConNombre(p.Nombre, p.Talla), p.CodigoBarras!, p.PrecioVenta, cantidad(p))).ToList());
     }
 }

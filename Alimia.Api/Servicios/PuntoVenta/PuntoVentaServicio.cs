@@ -1,4 +1,4 @@
-using Alimia.Api.Data;
+﻿using Alimia.Api.Data;
 using Alimia.Api.Excepciones;
 using Alimia.Api.Models;
 using Microsoft.EntityFrameworkCore;
@@ -7,7 +7,7 @@ namespace Alimia.Api.Servicios.PuntoVenta;
 
 /// <summary>
 /// Mostrador con pistola e impresora POS. No repite reglas: vender es una venta de Ventas (descuenta el inventario y
-/// entra sola a Caja), devolver es una devolución de Ventas y dar entrada es una entrada de Registro. Aquí solo se busca la prenda por lo que lee la pistola,
+/// entra sola a Caja) y devolver es una devolución de Ventas. Aquí solo se busca la prenda por lo que lee la pistola,
 /// se crea la prenda con su código de barras y se arman el tiquete y el resumen. La tabla y las etiquetas: InventarioPrendasServicio.
 /// </summary>
 public class PuntoVentaServicio : IPuntoVentaServicio
@@ -18,19 +18,16 @@ public class PuntoVentaServicio : IPuntoVentaServicio
 
     private readonly AlimiaDbContext _contexto;
     private readonly IVentaServicio _ventas;
-    private readonly IRegistroServicio _registro;
     private readonly ICajaVentas _caja;
     private readonly IProductoServicio _productos;
     /// <summary>Las prendas se cuentan por unidad.</summary>
     private const string Unidad = "und";
 
-    public PuntoVentaServicio(AlimiaDbContext contexto, IVentaServicio ventas, IRegistroServicio registro, ICajaVentas caja,
-        IProductoServicio productos)
+    public PuntoVentaServicio(AlimiaDbContext contexto, IVentaServicio ventas, ICajaVentas caja, IProductoServicio productos)
     {
         _productos = productos;
         _contexto = contexto;
         _ventas = ventas;
-        _registro = registro;
         _caja = caja;
     }
 
@@ -57,7 +54,7 @@ public class PuntoVentaServicio : IPuntoVentaServicio
     }
 
     private static IQueryable<PrendaDto> Prendas(IQueryable<Producto> consulta) =>
-        consulta.Select(p => new PrendaDto(p.Id, p.Codigo, p.CodigoBarras, p.Nombre, p.Categoria!.Nombre, p.PrecioVenta,
+        consulta.Select(p => new PrendaDto(p.Id, p.Codigo, p.CodigoBarras, Tallas.ConNombre(p.Nombre, p.Talla), p.Categoria!.Nombre, p.PrecioVenta,
             p.StockActual, p.UnidadMedida!.Abreviatura));
 
     /// <summary>
@@ -75,7 +72,9 @@ public class PuntoVentaServicio : IPuntoVentaServicio
                 ? throw new ReglaNegocioException("En el punto de venta no se vende a crédito.")
                 : datos.FormaPago,
             CuentaId = datos.CuentaId,
-            Insumos = lineas
+            Insumos = lineas,
+            VendedorId = datos.VendedorId,
+            Descuento = datos.Descuento
         };
         var venta = datos.Cambio is { } cambio ? await _ventas.CambiarAsync(cambio, nueva) : await _ventas.RegistrarAsync(nueva);
         return new VentaPuntoDto(venta.Id);
@@ -85,16 +84,6 @@ public class PuntoVentaServicio : IPuntoVentaServicio
         _ventas.ParaDevolverAsync(ventaId, cancelacion);
 
     public Task<DevolucionRegistradaDto> DevolverAsync(DevolverVentaDto datos) => _ventas.DevolverAsync(datos);
-
-    /// <summary>Llegó mercancía. Lo que devuelve un cliente no entra por aquí: va por Devolver, con su tiquete.</summary>
-    public Task<MovimientoRegistradoDto> DarEntradaAsync(EntradaPrendaDto datos) =>
-        _registro.RegistrarEntradaAsync(new RegistrarEntradaDto
-        {
-            ProductoId = datos.ProductoId,
-            Cantidad = datos.Cantidad,
-            Motivo = MotivoMovimiento.Compra,
-            ValorPagado = datos.ValorPagado
-        });
 
     /// <summary>
     /// Se crea como un insumo del Inventario (las mismas reglas), por unidad, con lo que llegó como existencia inicial.
@@ -115,6 +104,7 @@ public class PuntoVentaServicio : IPuntoVentaServicio
         });
         var producto = await _contexto.Productos.FirstAsync(p => p.Id == prenda.Id);
         producto.CodigoBarras = codigo;
+        producto.Talla = Tallas.Limpiar(datos.Talla);
         await _contexto.SaveChangesAsync();
         return new PrendaCreadaDto(prenda.Id, datos.Cantidad);
     }
@@ -124,7 +114,7 @@ public class PuntoVentaServicio : IPuntoVentaServicio
 
     public async Task<TiqueteDto> TiqueteAsync(int ventaId, decimal? recibido, CancellationToken cancelacion)
     {
-        var venta = await _ventas.ObtenerAsync(ventaId, cancelacion);
+        var venta = await _ventas.ObtenerTiqueteAsync(ventaId, cancelacion);
         var empresa = await NombreEmpresaAsync();
         return new TiqueteDto(empresa.Nombre, empresa.Nit, venta, recibido);
     }
@@ -146,19 +136,37 @@ public class PuntoVentaServicio : IPuntoVentaServicio
 
         var masVendidas = await _contexto.VentasProductos.AsNoTracking()
             .Where(l => !l.Venta!.Anulada && l.Venta.FechaVenta >= inicioMes)
-            .GroupBy(l => l.Producto!.Nombre)
-            .Select(g => new { Nombre = g.Key, Unidades = g.Sum(l => l.Cantidad - l.CantidadDevuelta) })
+            .GroupBy(l => new { l.Producto!.Nombre, l.Producto.Talla })
+            .Select(g => new { g.Key.Nombre, g.Key.Talla, Unidades = g.Sum(l => l.Cantidad - l.CantidadDevuelta) })
             .Where(m => m.Unidades > 0)
             .OrderByDescending(m => m.Unidades)
             .Take(MasVendidasResumen)
-            .Select(m => new MasVendidaDto(m.Nombre, m.Unidades))
+            .Select(m => new MasVendidaDto(Tallas.ConNombre(m.Nombre, m.Talla), m.Unidades))
             .ToListAsync(cancelacion);
 
         var totalMes = await ventas.Where(v => v.FechaVenta >= inicioMes).SumAsync(v => v.Total, cancelacion);
-        return new ResumenPuntoDto(dias, masVendidas, porDia.GetValueOrDefault(hoy), totalMes);
+        return new ResumenPuntoDto(dias, masVendidas, porDia.GetValueOrDefault(hoy), totalMes,
+            await VentasVendedoresAsync(DateOnly.FromDateTime(hoy), cancelacion));
+    }
+
+    /// <summary>Para pagarle a cada persona por día: lo que vendió ese día, de mayor a menor (quien no vendió no sale).</summary>
+    public async Task<VentasVendedoresDto> VentasVendedoresAsync(DateOnly dia, CancellationToken cancelacion)
+    {
+        var desde = dia.ToDateTime(TimeOnly.MinValue);
+        var hasta = desde.AddDays(1);
+        var vendedores = await _contexto.Ventas.AsNoTracking()
+            .Where(v => !v.Anulada && v.FechaVenta >= desde && v.FechaVenta < hasta)
+            .GroupBy(v => new { v.UsuarioVendedorId, v.Vendedor!.Nombres, v.Vendedor.Apellidos })
+            .Select(g => new { g.Key.Nombres, g.Key.Apellidos, Total = g.Sum(v => v.Total) })
+            .Where(g => g.Total > 0)
+            .OrderByDescending(g => g.Total)
+            .ToListAsync(cancelacion);
+        return new VentasVendedoresDto(dia, vendedores.Select(v => new VendedorDiaDto($"{v.Nombres} {v.Apellidos}".Trim(), v.Total)).ToList());
     }
 
     public Task<IReadOnlyList<CajaOpcionDto>> ListarCuentasAsync(CancellationToken cancelacion) => _caja.ListarCuentasAsync(cancelacion);
+
+    public Task<IReadOnlyList<OpcionVendedorDto>> ListarVendedoresAsync(CancellationToken cancelacion) => _ventas.ListarVendedoresAsync(cancelacion);
 
     private async Task<(string Nombre, string? Nit)> NombreEmpresaAsync()
     {

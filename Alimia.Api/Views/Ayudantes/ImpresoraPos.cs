@@ -9,6 +9,12 @@ public static class ImpresoraPos
     public const int AnchoMm = 58;
     public const int AltoEtiquetaMm = 30;
 
-    /// <summary>Variables de estilo para app.css (--ancho-papel, --alto-etiqueta).</summary>
-    public static string Variables => $"--ancho-papel: {AnchoMm}mm; --alto-etiqueta: {AltoEtiquetaMm}mm";
+    /// <summary>Hoja carta de una impresora normal, para imprimir las etiquetas juntas y recortarlas.</summary>
+    public const int AnchoCartaMm = 216;
+    public const int AltoCartaMm = 279;
+    public const int MargenCartaMm = 8;
+
+    /// <summary>Variables de estilo para app.css (--ancho-papel, --alto-etiqueta, --ancho-carta, --margen-carta).</summary>
+    public static string Variables =>
+        $"--ancho-papel: {AnchoMm}mm; --alto-etiqueta: {AltoEtiquetaMm}mm; --ancho-carta: {AnchoCartaMm}mm; --margen-carta: {MargenCartaMm}mm";
 }

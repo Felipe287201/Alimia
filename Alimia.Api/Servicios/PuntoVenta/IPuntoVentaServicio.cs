@@ -7,10 +7,11 @@ public interface IPuntoVentaServicio
     Task<VentaPuntoDto> VenderAsync(VenderDto datos);
     Task<VentaParaDevolverDto> ParaDevolverAsync(int ventaId, CancellationToken cancelacion);
     Task<DevolucionRegistradaDto> DevolverAsync(DevolverVentaDto datos);
-    Task<MovimientoRegistradoDto> DarEntradaAsync(EntradaPrendaDto datos);
     Task<PrendaCreadaDto> CrearPrendaAsync(PrendaNuevaDto datos);
     Task<IReadOnlyList<string>> ListarCategoriasAsync(CancellationToken cancelacion);
     Task<TiqueteDto> TiqueteAsync(int ventaId, decimal? recibido, CancellationToken cancelacion);
     Task<ResumenPuntoDto> ResumenAsync(CancellationToken cancelacion);
+    Task<VentasVendedoresDto> VentasVendedoresAsync(DateOnly dia, CancellationToken cancelacion);
     Task<IReadOnlyList<CajaOpcionDto>> ListarCuentasAsync(CancellationToken cancelacion);
+    Task<IReadOnlyList<OpcionVendedorDto>> ListarVendedoresAsync(CancellationToken cancelacion);
 }

@@ -292,31 +292,30 @@
         ["Cantidad · 🗑️", "Cambia cuántas lleva o quita la prenda de la venta."],
         ["Cobrar", "Elige cómo pagó. En efectivo, escribe con cuánto paga y verás el cambio. Al cobrar se descuenta del inventario, entra a Caja y se imprime el tiquete."],
         ["Vaciar", "Quita todas las prendas (y el cambio, si hay uno) para empezar de nuevo."],
-        ["Quitar cambio", "Aparece en un cambio: lo deja sin descontar si el cliente se arrepiente."]
+        ["Quitar cambio", "Aparece en un cambio: lo deja sin descontar si el cliente se arrepiente."],
+        ["¿Quién vendió? (al cobrar)", "El equipo es de todos: escoge en cada venta a la persona que atendió. La venta, el tiquete («Atendió») y la gráfica de Ventas por vendedor quedan a su nombre, no al de quien abrió la sesión."],
+        ["Descuento (al cobrar)", "Si le rebajas, escribe cuánto en pesos. Sale de lo que paga, el tiquete lo muestra y las ventas cuentan lo que de verdad pagó. Si después devuelve una prenda, se le devuelve lo que pagó por ella, con su parte del descuento."],
+        ["Billetes $20.000 · $50.000 · $100.000", "Al cobrar en efectivo, toca el billete con que paga en vez de escribirlo y Alimia calcula el cambio."]
       ], "El tiquete no es factura electrónica."),
-      paso("Devolver", [
-        ["N.º del tiquete", "Escribe el número que sale arriba en el tiquete del cliente y verás lo que se llevó."],
-        ["¿Cuántas devuelve?", "Escribe cuántas devuelve de cada prenda; abajo ves cuánto vale."],
-        ["Devolver la plata", "Las prendas vuelven al inventario, dejan de contar como vendidas y la plata sale de la caja por donde pagó."],
-        ["Hacer un cambio", "Te lleva a Vender: escanea lo que se lleva y lo devuelto se descuenta. Paga solo la diferencia (o se la devuelves si sobra). Se guarda al cobrar."]
-      ], "Se devuelve solo lo que se llevó en ese tiquete."),
       paso("Entrada", [
-        ["+ Prenda nueva", "Crea la prenda con su nombre (con talla y color), categoría, precio y cuántas llegaron. Alimia le da su código e imprime sus etiquetas."],
-        ["Lector", "Escanea o busca por nombre una prenda que ya tienes, para sumar las que llegaron."],
-        ["Dar entrada", "Suma la mercancía que llegó e imprime una etiqueta por cada una. Lo que devuelve un cliente va por Devolver."],
-        ["Solo imprimir etiquetas", "Imprime etiquetas sin sumar al inventario (por ejemplo, si una se dañó)."]
+        ["Llegó mercancía · + Prenda nueva", "Crea la prenda con su nombre (con el color), su talla, categoría, precio y cuántas llegaron. Alimia le da su código e imprime sus etiquetas."],
+        ["Devolución de un cliente · N.º del tiquete", "Escribe el número que sale arriba en el tiquete del cliente y verás lo que se llevó."],
+        ["¿Cuántas devuelve?", "Escribe cuántas devuelve de cada prenda; abajo ves cuánto vale (lo que pagó, con su parte del descuento)."],
+        ["Devolver la plata", "Las prendas vuelven al inventario, dejan de contar como vendidas y la plata sale de la caja por donde pagó."],
+        ["Hacer un cambio", "Te lleva a Vender: escanea lo que se lleva (debe valer al menos lo devuelto) y lo devuelto se descuenta. Paga solo la diferencia, que es lo único que suma a las ventas: la venta original no cambia. Se guarda al cobrar."]
       ], "Usa rollo térmico adhesivo continuo para las etiquetas."),
       paso("Inventario", [
-        ["Buscar · Categoría · Solo las que se acaban", "Filtra la tabla. Los totales de abajo son de lo que se ve."],
+        ["Buscar · Categoría · Talla · Solo las que se acaban", "Filtra la tabla. Los totales de abajo son de lo que se ve."],
         ["Títulos de las columnas", "Ordenan la tabla; otro toque invierte el orden."],
-        ["✏️", "Cambia el nombre, la categoría, el precio o el costo de la prenda. Las existencias cambian solas con ventas y entradas."],
+        ["✏️", "Cambia el nombre, la talla, la categoría, el precio o el costo de la prenda. Las existencias cambian solas con ventas y entradas."],
         ["Categorías", "Agrega las categorías de tu tienda, cámbiales el nombre o desactiva las que no uses."],
         ["Descargar para Excel", "Baja la tabla tal como se ve, en un archivo que Excel abre directo."],
-        ["Imprimir etiquetas", "Una por cada unidad que hay: de todas las prendas o solo de las que marques en la tabla."]
+        ["Imprimir etiquetas", "Una por cada unidad que hay: de todas las prendas del inventario o solo de las que marques en la tabla. Para un grupo (ej. Camisas talla S), filtra la tabla, marca la casilla del encabezado y escoge «Solo las que marqué». Salen una por etiqueta en el rollo de la impresora POS, o todas juntas en hojas carta para recortar."]
       ], "En «Hay», en rojo = agotada. «Solo las que se acaban» muestra las que tienen 2 o menos."),
       paso("Consultar y Resumen", [
         ["Consultar", "Escanea una prenda para ver su precio y cuántas quedan, sin cambiar nada. Desde ahí puedes reimprimir su etiqueta."],
-        ["Resumen", "Lo vendido hoy y en el mes, las ventas de los últimos días en barras y lo más vendido."]
+        ["Resumen", "Lo vendido hoy y en el mes, las ventas de los últimos días en barras y lo más vendido."],
+        ["Ventas por vendedor", "Escoge el día (trae hoy) y ves cuánto vendió cada persona, de mayor a menor, para pagarle por día. Ya descuenta lo devuelto; un cambio solo cuenta la diferencia que pagó el cliente."]
       ]),
       encabezado
     ]),

@@ -7,8 +7,8 @@ namespace Alimia.Api.Controllers.Api;
 
 [ApiController]
 [Route("api/puntoventa")]
-// Lo que el Punto de venta cambia sin recargar: cobrar una venta, registrar una devolución, crear y editar prendas y
-// categorías, y darles entrada.
+// Lo que el Punto de venta cambia sin recargar: cobrar una venta, registrar una devolución y crear y editar prendas y
+// categorías.
 [Authorize(Policy = Politicas.PuntoVenta)]
 public class PuntoVentaApiController : ControllerBase
 {
@@ -61,12 +61,5 @@ public class PuntoVentaApiController : ControllerBase
     {
         await _inventarioServicio.DesactivarCategoriaAsync(id);
         return NoContent();
-    }
-
-    [HttpPost("entradas")]
-    public async Task<ActionResult<AvisoDto>> DarEntrada(EntradaPrendaDto datos)
-    {
-        var entrada = await _puntoVentaServicio.DarEntradaAsync(datos);
-        return Ok(new AvisoDto($"{entrada.Producto}: +{Formatos.Numero(entrada.Cantidad)} {entrada.UnidadMedida}."));
     }
 }

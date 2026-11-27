@@ -15,8 +15,8 @@ async function buscar(modo, texto) {
 }
 
 // ---------------------------------------------------------------- Lectores
-// Vender agrega la línea; Entrada y Consultar muestran la prenda. Si el nombre coincide con varias, se escoge una.
-const destinos = { Vender: "coincidenciasVender", Entrada: "prendaEntrada", Consultar: "prendaConsulta" };
+// Vender agrega la línea; Consultar muestra la prenda. Si el nombre coincide con varias, se escoge una.
+const destinos = { Vender: "coincidenciasVender", Consultar: "prendaConsulta" };
 
 async function leer(modo, texto) {
   const parcial = await buscar(modo, texto);
@@ -51,11 +51,11 @@ const lineas = () => [...el("lineasVenta").querySelectorAll("tr[data-id]")];
 const cantidadDe = fila => Number(fila.querySelector(".cantidad-linea").value) || 0;
 const totalVenta = () => lineas().reduce((suma, fila) => suma + cantidadDe(fila) * Number(fila.dataset.precio), 0);
 
-// Cambio pendiente (de la pestaña Devolver): { ventaId, lineas, valor }. Se descuenta del total y se guarda al cobrar.
+// Cambio pendiente (de Entrada › Devolución de un cliente): { ventaId, lineas, valor }. Se descuenta del total y se guarda al cobrar.
 let cambio = null;
-// Lo que paga el cliente; negativo: se le devuelve la diferencia.
+// Lo que paga el cliente. En un cambio, negativo: aún no se lleva lo que vale lo devuelto (no se puede cobrar).
 const aCobrar = () => totalVenta() - (cambio?.valor ?? 0);
-const textoACobrar = () => aCobrar() < 0 ? "A devolver al cliente" : cambio ? "A cobrar" : "Total";
+const textoACobrar = () => aCobrar() < 0 ? "Falta para igualar el cambio" : cambio ? "A cobrar" : "Total";
 
 function recalcular() {
   lineas().forEach(fila => { fila.querySelector(".valor-linea").textContent = pesos(cantidadDe(fila) * Number(fila.dataset.precio)); });
@@ -68,7 +68,7 @@ function recalcular() {
   el("etiquetaTotal").textContent = textoACobrar();
   el("totalVenta").textContent = pesos(Math.abs(aCobrar()));
   el("ventaVacia").hidden = hay;
-  el("cobrar").disabled = !hay;
+  el("cobrar").disabled = !hay || aCobrar() < 0;
   el("vaciarVenta").disabled = !hay && !cambio;
 }
 
@@ -119,43 +119,55 @@ el("quitarCambio").addEventListener("click", () => {
 // ---------------------------------------------------------------- Cobrar
 const formaPago = () => document.querySelector("input[name=formaPago]:checked").value;
 
+// En la ventana de cobrar: el descuento (si se le rebaja) sale de lo que paga.
+const descuento = () => valorPesos(el("descuento")) ?? 0;
+const aPagar = () => aCobrar() - descuento();
+
 function mostrarPago() {
   const aCuenta = PAGOS_A_CUENTA.includes(formaPago());
   if (el("grupoCuenta")) el("grupoCuenta").hidden = !aCuenta;
-  el("grupoRecibido").hidden = aCuenta || aCobrar() <= 0;
+  el("grupoRecibido").hidden = aCuenta || aPagar() <= 0;
+  el("cobrarTotal").textContent = pesos(Math.max(aPagar(), 0));
   mostrarVueltas();
 }
 
 // Las vueltas: lo que se le da al cliente de lo que entregó.
 function mostrarVueltas() {
-  const recibido = Number(el("recibido").value);
-  const vueltas = recibido - aCobrar();
+  const recibido = valorPesos(el("recibido")) ?? 0;
+  const vueltas = recibido - aPagar();
   el("cambio").hidden = !recibido || vueltas < 0;
   el("valorCambio").textContent = pesos(vueltas);
 }
 
 document.querySelectorAll("input[name=formaPago]").forEach(opcion => opcion.addEventListener("change", mostrarPago));
+el("descuento").addEventListener("input", mostrarPago);
 el("recibido").addEventListener("input", mostrarVueltas);
+// Billetes comunes: se tocan en vez de escribir con cuánto paga.
+el("grupoRecibido").addEventListener("click", e => {
+  const billete = e.target.closest(".billete");
+  if (!billete) return;
+  ponerPesos(el("recibido"), billete.dataset.valor);
+  mostrarVueltas();
+});
+agregarRegla(el("formCobrar"), () => aPagar() < 0 ? `El descuento no puede pasar de ${pesos(aCobrar())}.` : null);
 
-el("cobrar").addEventListener("click", () => abrirVentana("modalCobrar", () => {
-  el("cobrarEtiqueta").textContent = aCobrar() < 0 ? "A devolver al cliente" : "Total a cobrar";
-  el("cobrarTotal").textContent = pesos(Math.abs(aCobrar()));
-  mostrarPago();
-}));
+el("cobrar").addEventListener("click", () => abrirVentana("modalCobrar", mostrarPago));
 
 el("formCobrar").addEventListener("submit", async e => {
   e.preventDefault();
   const aCuenta = PAGOS_A_CUENTA.includes(formaPago());
-  const recibido = aCobrar() > 0 ? Number(el("recibido").value) : 0;
-  if (!aCuenta && recibido && recibido < aCobrar()) {
-    mostrarMensaje("cobrarMensaje", `Con ${pesos(recibido)} no alcanza: son ${pesos(aCobrar())}.`);
+  const recibido = aPagar() > 0 ? valorPesos(el("recibido")) ?? 0 : 0;
+  if (!aCuenta && recibido && recibido < aPagar()) {
+    mostrarMensaje("cobrarMensaje", `Con ${pesos(recibido)} no alcanza: son ${pesos(aPagar())}.`);
     return;
   }
   const datos = {
     formaPago: formaPago(),
+    vendedorId: Number(el("vendedorVenta").value),
     cuentaId: aCuenta && el("grupoCuenta") ? Number(el("cuentaVenta").value) : null,
     lineas: lineas().map(fila => ({ productoId: Number(fila.dataset.id), cantidad: cantidadDe(fila) })),
-    cambio: cambio && { ventaId: cambio.ventaId, lineas: cambio.lineas }
+    cambio: cambio && { ventaId: cambio.ventaId, lineas: cambio.lineas },
+    descuento: descuento()
   };
   await enviando(el("cobrarBoton"), async () => {
     const venta = await api("/api/puntoventa/ventas", { method: "POST", body: JSON.stringify(datos) });
@@ -164,7 +176,7 @@ el("formCobrar").addEventListener("submit", async e => {
   }, { mensaje: "cobrarMensaje" });
 });
 
-// ---------------------------------------------------------------- Devolver
+// ---------------------------------------------------------------- Entrada › Devolución de un cliente
 // Se busca el tiquete por su número y se escribe cuántas devuelve de cada prenda. «Devolver la plata» lo registra ya;
 // «Hacer un cambio» lo pasa a Vender, donde se descuenta de lo que se lleva y se guarda al cobrar.
 const devueltas = () => [...el("ventaDevolucion").querySelectorAll(".cantidad-devolucion")]
@@ -218,7 +230,7 @@ el("ventaDevolucion").addEventListener("submit", async e => {
   });
 });
 
-// ---------------------------------------------------------------- Entrada y etiquetas
+// ---------------------------------------------------------------- Prenda nueva y etiquetas
 // Al terminar de imprimir se vuelve a la pestaña abierta (la de la dirección: #entrada, #consultar…).
 const pestanaAbierta = () => location.hash.slice(1);
 const etiquetas = (id, cantidad) => `/puntoventa/etiquetas/${id}?cantidad=${cantidad}&volver=${pestanaAbierta()}`;
@@ -227,10 +239,9 @@ el("nuevaPrenda").addEventListener("click", () => abrirVentana("modalPrenda"));
 
 el("formPrenda").addEventListener("submit", async e => {
   e.preventDefault();
-  const costo = el("pCosto").value;
   const datos = {
-    nombre: el("pNombre").value.trim(), categoria: el("pCategoria").value.trim(), precioVenta: Number(el("pPrecio").value),
-    costo: costo === "" ? null : Number(costo), cantidad: Number(el("pCantidad").value)
+    nombre: el("pNombre").value.trim(), talla: el("pTalla").value.trim(), categoria: el("pCategoria").value.trim(),
+    precioVenta: valorPesos(el("pPrecio")), costo: valorPesos(el("pCosto")), cantidad: Number(el("pCantidad").value)
   };
   await enviando(el("prendaBoton"), async () => {
     const prenda = await api("/api/puntoventa/prendas", { method: "POST", body: JSON.stringify(datos) });
@@ -241,32 +252,6 @@ el("formPrenda").addEventListener("submit", async e => {
     dialogo("modalPrenda").hide();
     notificar(`${datos.nombre}: ${datos.cantidad} en existencia.`, "ok", "Prenda creada");
   }, { mensaje: "prendaMensaje" });
-});
-
-el("prendaEntrada").addEventListener("submit", async e => {
-  if (e.target.id !== "formEntradaPrenda") return;
-  e.preventDefault();
-  const formulario = e.target;
-  const cantidad = Number(el("cantidadEntrada").value);
-  const valor = el("valorEntrada").value;
-  const datos = { productoId: Number(formulario.dataset.id), cantidad, valorPagado: valor === "" ? null : Number(valor) };
-  await enviando(el("botonEntrada"), async () => {
-    const r = await api("/api/puntoventa/entradas", { method: "POST", body: JSON.stringify(datos) });
-    if (el("imprimirEntrada").checked) {
-      location.href = etiquetas(datos.productoId, cantidad);
-      return;
-    }
-    notificar(r.mensaje, "ok", "Entrada registrada");
-    el("prendaEntrada").innerHTML = "";
-    lectorAbierto()?.focus();
-  });
-});
-
-el("prendaEntrada").addEventListener("click", e => {
-  if (e.target.closest("#soloEtiquetas")) {
-    const cantidad = Number(el("cantidadEntrada").value) || 1;
-    location.href = etiquetas(el("formEntradaPrenda").dataset.id, cantidad);
-  }
 });
 
 el("prendaConsulta").addEventListener("click", e => {
@@ -282,7 +267,7 @@ const ordenInventario = { orden: "Prenda", descendente: false };
 
 function filtroInventario() {
   const filtro = { buscar: el("buscarInventario").value.trim(), categoriaId: el("categoriaInventario").value,
-    pocas: el("pocasInventario").checked, ...ordenInventario };
+    talla: el("tallaInventario").value, pocas: el("pocasInventario").checked, ...ordenInventario };
   return new URLSearchParams(Object.entries(filtro).filter(([, valor]) => valor !== "" && valor !== false));
 }
 
@@ -298,6 +283,7 @@ el("buscarInventario").addEventListener("input", () => {
   esperaBusqueda = setTimeout(() => intentar(cargarInventario), 300);
 });
 el("categoriaInventario").addEventListener("change", () => intentar(cargarInventario));
+el("tallaInventario").addEventListener("change", () => intentar(cargarInventario));
 // Ventas, entradas y devoluciones cambian las existencias sin recargar: al abrir la pestaña se vuelve a pedir.
 el("pestanas").addEventListener("click", e => {
   if (e.target.closest('[data-pestana="inventario"]')) intentar(cargarInventario);
@@ -326,17 +312,17 @@ el("tablaInventario").addEventListener("click", e => {
     el("formEditarPrenda").dataset.id = d.id;
     el("tituloEditarPrenda").textContent = `Editar ${d.nombre}`;
     el("ePrendaNombre").value = d.nombre;
+    el("ePrendaTalla").value = d.talla;
     el("ePrendaCategoria").value = d.categoria;
-    el("ePrendaPrecio").value = d.precio;
-    el("ePrendaCosto").value = Number(d.costo) > 0 ? d.costo : "";
+    ponerPesos(el("ePrendaPrecio"), d.precio);
+    ponerPesos(el("ePrendaCosto"), Number(d.costo) > 0 ? d.costo : null);
   });
 });
 
 el("formEditarPrenda").addEventListener("submit", async e => {
   e.preventDefault();
-  const costo = el("ePrendaCosto").value;
-  const datos = { nombre: el("ePrendaNombre").value.trim(), categoria: el("ePrendaCategoria").value.trim(),
-    precioVenta: Number(el("ePrendaPrecio").value), costo: costo === "" ? null : Number(costo) };
+  const datos = { nombre: el("ePrendaNombre").value.trim(), talla: el("ePrendaTalla").value.trim(), categoria: el("ePrendaCategoria").value.trim(),
+    precioVenta: valorPesos(el("ePrendaPrecio")), costo: valorPesos(el("ePrendaCosto")) };
   await enviando(el("editarPrendaBoton"), async () => {
     await api(`/api/puntoventa/prendas/${el("formEditarPrenda").dataset.id}`, { method: "PUT", body: JSON.stringify(datos) });
     dialogo("modalEditarPrenda").hide();
@@ -356,7 +342,14 @@ el("formEtiquetasLote").addEventListener("submit", e => {
   e.preventDefault();
   const soloMarcadas = document.querySelector("input[name=etiquetasCuales]:checked").value === "marcadas";
   const ids = soloMarcadas ? marcadas() : [];
-  location.href = `/puntoventa/etiquetas?${new URLSearchParams([...ids.map(id => ["ids", id]), ["volver", "inventario"]])}`;
+  const enHoja = document.querySelector("input[name=etiquetasFormato]:checked").value;
+  location.href = `/puntoventa/etiquetas?${new URLSearchParams([...ids.map(id => ["ids", id]), ["hoja", enHoja], ["volver", "inventario"]])}`;
+});
+
+// ---------------------------------------------------------------- Resumen: ventas por vendedor del día escogido
+el("diaVendedores").addEventListener("change", () => {
+  const dia = el("diaVendedores").value;
+  if (dia) intentar(async () => { el("ventasVendedores").innerHTML = await html(`/puntoventa/vendedores?${new URLSearchParams({ dia })}`); });
 });
 
 // ---------------------------------------------------------------- Categorías de la tienda

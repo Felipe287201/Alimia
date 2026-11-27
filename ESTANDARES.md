@@ -199,6 +199,7 @@ el ancho de la pantalla (el menú lateral cambia cuánto espacio queda). Por eso
 | Filtros de una página | `nav nav-pills nav-compacta` con botones `nav-link` (más bajos que el menú) |
 | Lista paginada (una sola forma) | El servidor pagina (`PaginaResultado`, `PaginaResultado.DeLista`; resumen con `Desde`/`Hasta`) y pinta el paginador con la parcial `_Paginacion` (botones `data-pagina`, oculto si cabe en una página). En el JS: `paginarParcial(contenedor, pagina => ruta)` o, si la carga es especial, `paginar(contenedor, (pagina, boton) => …)` |
 | Validar un formulario (una sola forma) | Cada campo declara su regla en el HTML (`required`, `min`, `max`, `maxlength`, `pattern`) y su mensaje en `data-error`; el `<form novalidate data-validar>` lo revisa `comun.js` antes de enviarse (al servidor o por JS) y muestra el error en su alerta. Las ventanas con `formulario` ya lo traen. Reglas que no son un campo: `agregarRegla(formulario, () => error)`; mensajes que cambian: `setCustomValidity()`. No escribir `if` de validación en cada script |
+| Campo de plata (pesos) | `<input type="text" inputmode="numeric" data-pesos>`: al escribir, `comun.js` pone el punto de miles (50.000), como se muestran los valores en toda la app. El mínimo va en `data-minimo` (con su `data-error`), porque `min` no aplica a texto. Se lee con `valorPesos(campo)` (null si está vacío) y se llena con `ponerPesos(campo, valor)` |
 | Abrir una ventana (una sola forma) | `abrirVentana("idVentana", preparar)`: limpia el formulario y el error anterior, deja que `preparar` llene los datos, la muestra y enfoca el primer campo (o el de `data-enfocar`) |
 | Filtros colapsables | `collapse` de Bootstrap |
 | Ayuda paso a paso | botón con `data-ayuda="app"` o `data-ayuda="passkey"` (`js/ayuda.js`) |
@@ -258,7 +259,7 @@ Alimia.Api/
   `paginarParcial()` (lista paginada que pinta el servidor), `html()`, `repartirPartes()`, `api()` (JSON), `mostrarMensaje()`,
   `notificar()`, `procesando()`, `preguntar()`, `dialogo()`, `enlazarPrecioTotal()` (precio por unidad ↔ valor total),
   `filasRepetibles()` (filas de formulario que se agregan y quitan, desde una `<template>` que pinta Razor),
-  `pesos()`, `numero()`, `hora()`.
+  `pesos()`, `numero()`, `hora()`, `valorPesos()` y `ponerPesos()` (campos de plata con `data-pesos`).
 - Formularios simples (recuperar, cambiar contraseña, insumo, registro): formulario MVC que procesa el controlador,
   con el error en la misma vista (`_ErroresFormulario`) y el aviso de éxito en la página siguiente (`TempData` →
   `<body data-aviso>`). Los números y fechas se leen con formato invariante (`FormularioInvarianteFactory`).

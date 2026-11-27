@@ -394,7 +394,8 @@ public class AutenticacionServicio : IAutenticacionServicio
 
         if (agotado) throw new IngresoVencidoException("Demasiados intentos fallidos. Vuelve a escribir tu contraseña.");
         var restantes = IngresosPendientes.IntentosMaximos - pendiente.Intentos;
-        throw new ReglaNegocioException($"{mensaje} Te queda{(restantes == 1 ? "" : "n")} {restantes} intento{(restantes == 1 ? "" : "s")}.");
+
+
     }
 
     private async Task<RespuestaIngreso> CompletarIngresoAsync(Usuario usuario, string evento, string detalle)

@@ -131,6 +131,7 @@ public class AlimiaDbContext : DbContext
         modelBuilder.Entity<Producto>(entidad =>
         {
             entidad.ToTable("Productos");
+            entidad.Property(p => p.Talla).HasMaxLength(Tallas.Maxima);
             entidad.Property(p => p.PrecioCompra).HasPrecision(12, 2);
             entidad.Property(p => p.PrecioVenta).HasPrecision(12, 2);
             entidad.Property(p => p.StockActual).HasPrecision(12, 2);
@@ -262,6 +263,7 @@ public class AlimiaDbContext : DbContext
             entidad.Property(v => v.FormaPago).HasConversion<string>().HasMaxLength(15);
             entidad.Property(v => v.Total).HasPrecision(14, 2);
             entidad.Property(v => v.SaldoCambio).HasPrecision(14, 2);
+            entidad.Property(v => v.Descuento).HasPrecision(14, 2);
             entidad.Property(v => v.FechaVenta).HasDefaultValueSql("SYSDATETIME()");
             entidad.HasOne<Venta>().WithMany().HasForeignKey(v => v.CambioDeVentaId);
             entidad.HasOne(v => v.Cliente).WithMany().HasForeignKey(v => v.ClienteId);

@@ -800,8 +800,8 @@ button.tarjeta-usuario { cursor: pointer; }
 
 /* ---------- Impresora POS: tiquete y etiquetas ----------
    Las medidas vienen de ImpresoraPos (--ancho-papel, --alto-etiqueta, en el body de _LayoutImpresion). En pantalla se
-   ven como una vista previa centrada; al imprimir, imprimir.js fija la hoja: cada etiqueta es una hoja (la impresora
-   la corta o se corta a mano del rollo adhesivo continuo) y el tiquete, una sola del largo de su contenido. */
+   ven como una vista previa centrada; al imprimir, imprimir.js fija la hoja: el tiquete y las etiquetas del rollo van en
+   una sola hoja del largo de su contenido (las etiquetas, una tras otra con línea punteada para cortar, sin partirse). */
 .fondo-impresion { background: var(--bs-tertiary-bg); min-height: 100vh; }
 .barra-impresion { display: flex; justify-content: center; flex-wrap: wrap; gap: .5rem; padding: 1rem; }
 .tiquete-pos, .etiqueta-pos {
@@ -822,10 +822,18 @@ button.tarjeta-usuario { cursor: pointer; }
 .etiqueta-precio { font-size: 13px; font-weight: 700; }
 .etiqueta-pos .codigo-barras { width: 100%; height: 10mm; fill: #000; margin-top: .5mm; }
 .etiqueta-codigo { font-size: 9px; letter-spacing: .15em; }
+/* Hojas carta: las etiquetas juntas en cuadrícula, con línea punteada para recortar (el margen lo pone la hoja). */
+.etiquetas-hoja {
+  display: grid; grid-template-columns: repeat(auto-fill, var(--ancho-papel)); justify-content: center;
+  width: calc(var(--ancho-carta) - 2 * var(--margen-carta)); margin: 0 auto 1rem; background: #fff;
+}
+.etiquetas-hoja .etiqueta-pos { margin: 0; box-shadow: none; outline: 1px dashed #999; outline-offset: -1px; break-inside: avoid; }
 @media print {
   .fondo-impresion { background: #fff; min-height: 0; }
   .tiquete-pos, .etiqueta-pos { margin: 0; box-shadow: none; }
   .tiquete-pos { width: 100%; }
-  .etiqueta-pos { break-after: page; }
-  .etiqueta-pos:last-child { break-after: auto; }
+  .etiqueta-pos { break-inside: avoid; }
+  .etiqueta-pos + .etiqueta-pos { border-top: 1px dashed #000; }
+  .etiquetas-hoja { margin: 0; }
+  .etiquetas-hoja .etiqueta-pos + .etiqueta-pos { border-top: 0; }
 }
