@@ -65,7 +65,7 @@ public class AdministracionController : PaginaInternaController
             id is { } usuarioId ? await _administracionServicio.ObtenerUsuarioAsync(usuarioId, cancelacion) : null,
             await _administracionServicio.ListarCargosAsync(cancelacion),
             await _administracionServicio.ListarRolesAsync(cancelacion),
-            await _administracionServicio.ListarAreasTrabajoAsync(cancelacion)));
+            await _administracionServicio.ListarAreasTrabajoAsync(cancelacion), await _administracionServicio.CamposUsuarioAsync(cancelacion)));
 
     [HttpGet("accesos")]
     public async Task<IActionResult> Accesos(CancellationToken cancelacion) =>

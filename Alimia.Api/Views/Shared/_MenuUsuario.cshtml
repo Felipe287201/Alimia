@@ -41,7 +41,10 @@
       {
         <li><button class="dropdown-item" type="submit" form="formSalirEmpresa"><icono nombre="anterior" /><span>Volver a mis empresas</span></button></li>
       }
-      <li><a class="dropdown-item" href="/seguridad"><icono nombre="llave" /><span>Mi cuenta y seguridad</span></a></li>
+      @if (Model.NivelAcceso >= NivelesAcceso.Total)
+      {
+        <li><a class="dropdown-item" href="/seguridad"><icono nombre="llave" /><span>Mi cuenta y seguridad</span></a></li>
+      }
       <li><hr class="dropdown-divider"></li>
       <li><button class="dropdown-item text-danger" type="submit" form="formSalir"><icono nombre="salir" /><span>Cerrar sesión</span></button></li>
     </ul>

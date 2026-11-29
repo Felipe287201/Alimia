@@ -7,19 +7,13 @@ namespace Alimia.Api.Seguridad;
 
 public record ParametrosSeguridad(
     bool TwoFactorHabilitado,
-    string TwoFactorAlcance,
     bool PasskeysHabilitado,
     int PasskeysMaximoPorUsuario,
     string WebAuthnRpId)
 {
-    public bool AplicaDobleFactor(int nivelAcceso) =>
-        TwoFactorHabilitado && (TwoFactorAlcance == AlcancesDobleFactor.Todos || nivelAcceso >= NivelesAcceso.Total);
-}
-
-public static class AlcancesDobleFactor
-{
-    public const string SuperAdmin = "superadmin";
-    public const string Todos = "todos";
+    /// <summary>Quien supervisa lo usa siempre; los demás, si el administrador lo marcó en su usuario.</summary>
+    public bool AplicaDobleFactor(Usuario usuario) =>
+        TwoFactorHabilitado && (usuario.UsaDobleFactor || usuario.TieneAcceso(NivelesAcceso.Supervisor));
 }
 
 /// <summary>Lee «Configuraciones generales» de la base de datos; los cambios se aplican en menos de un minuto.</summary>
@@ -46,7 +40,6 @@ public class ConfiguracionSeguridad
 
         var parametros = new ParametrosSeguridad(
             Valor("TwoFactorHabilitado", "false").Equals("true", StringComparison.OrdinalIgnoreCase),
-            Valor("TwoFactorAlcance", AlcancesDobleFactor.SuperAdmin).ToLowerInvariant(),
             Valor("PasskeysHabilitado", "false").Equals("true", StringComparison.OrdinalIgnoreCase),
             int.TryParse(Valor("PasskeysMaximoPorUsuario", "5"), out var maximo) ? Math.Clamp(maximo, 1, 20) : 5,
             Valor("WebAuthnRpId", "localhost").ToLowerInvariant());

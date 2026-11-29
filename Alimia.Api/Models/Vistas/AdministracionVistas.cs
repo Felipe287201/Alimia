@@ -30,7 +30,7 @@ public record UsuariosVista(IReadOnlyList<UsuarioSeguridadDto> Lista, int MiId);
 
 /// <summary>Formulario para crear (Usuario null) o editar un usuario, con sus listas.</summary>
 public record FormularioUsuarioVista(UsuarioEdicionDto? Usuario, IReadOnlyList<OpcionDto> Cargos, IReadOnlyList<RolOpcionDto> Roles,
-    IReadOnlyList<OpcionDto> Areas)
+    IReadOnlyList<OpcionDto> Areas, CamposUsuarioDto Campos)
 {
     /// <summary>Administrador y Desarrollador supervisan: no marcan asistencia ni llevan área de trabajo.</summary>
     public static bool Supervisa(RolOpcionDto rol) => rol.NivelAcceso >= NivelesAcceso.Supervisor;
@@ -44,8 +44,7 @@ public static class OpcionesParametro
     public static readonly IReadOnlyDictionary<string, string[]> PorClave = new Dictionary<string, string[]>
     {
         ["TwoFactorHabilitado"] = SiNo,
-        ["PasskeysHabilitado"] = SiNo,
-        ["TwoFactorAlcance"] = [AlcancesDobleFactor.SuperAdmin, AlcancesDobleFactor.Todos]
+        ["PasskeysHabilitado"] = SiNo
     };
 
     /// <summary>Cambiarla invalida todas las passkeys registradas: se pregunta antes de guardar.</summary>

@@ -261,138 +261,142 @@ el("prendaConsulta").addEventListener("click", e => {
   location.href = etiquetas(enlace.dataset.id, Number(el("cantidadEtiquetas").value) || 1);
 });
 
-// ---------------------------------------------------------------- Inventario (su hoja de cálculo)
-// El servidor pinta la tabla con el filtro y el orden; aquí se piden, se marcan prendas y se edita.
-const ordenInventario = { orden: "Prenda", descendente: false };
-
-function filtroInventario() {
-  const filtro = { buscar: el("buscarInventario").value.trim(), categoriaId: el("categoriaInventario").value,
-    talla: el("tallaInventario").value, pocas: el("pocasInventario").checked, ...ordenInventario };
-  return new URLSearchParams(Object.entries(filtro).filter(([, valor]) => valor !== "" && valor !== false));
-}
-
-async function cargarInventario() {
-  const parametros = filtroInventario();
-  el("tablaInventario").innerHTML = await html(`/puntoventa/inventario?${parametros}`);
-  el("descargarInventario").href = `/puntoventa/inventario/descargar?${parametros}`;
-}
-
-let esperaBusqueda;
-el("buscarInventario").addEventListener("input", () => {
-  clearTimeout(esperaBusqueda);
-  esperaBusqueda = setTimeout(() => intentar(cargarInventario), 300);
-});
-el("categoriaInventario").addEventListener("change", () => intentar(cargarInventario));
-el("tallaInventario").addEventListener("change", () => intentar(cargarInventario));
-// Ventas, entradas y devoluciones cambian las existencias sin recargar: al abrir la pestaña se vuelve a pedir.
-el("pestanas").addEventListener("click", e => {
-  if (e.target.closest('[data-pestana="inventario"]')) intentar(cargarInventario);
-});
-el("pocasInventario").addEventListener("change", () => intentar(cargarInventario));
-el("filtroInventario").addEventListener("submit", e => { e.preventDefault(); intentar(cargarInventario); });
-
-const marcadas = () => [...el("tablaInventario").querySelectorAll(".marcar-prenda:checked")].map(c => c.value);
-
-el("tablaInventario").addEventListener("change", e => {
-  if (e.target.id === "marcarTodas")
-    el("tablaInventario").querySelectorAll(".marcar-prenda").forEach(c => { c.checked = e.target.checked; });
-});
-
-el("tablaInventario").addEventListener("click", e => {
-  const orden = e.target.closest("[data-orden]");
-  if (orden) {
-    ordenInventario.orden = orden.dataset.orden;
-    ordenInventario.descendente = orden.dataset.descendente === "true";
-    intentar(cargarInventario);
-    return;
-  }
-  const editar = e.target.closest(".editar-prenda");
-  if (editar) abrirVentana("modalEditarPrenda", () => {
-    const d = editar.dataset;
-    el("formEditarPrenda").dataset.id = d.id;
-    el("tituloEditarPrenda").textContent = `Editar ${d.nombre}`;
-    el("ePrendaNombre").value = d.nombre;
-    el("ePrendaTalla").value = d.talla;
-    el("ePrendaCategoria").value = d.categoria;
-    ponerPesos(el("ePrendaPrecio"), d.precio);
-    ponerPesos(el("ePrendaCosto"), Number(d.costo) > 0 ? d.costo : null);
-  });
-});
-
-el("formEditarPrenda").addEventListener("submit", async e => {
-  e.preventDefault();
-  const datos = { nombre: el("ePrendaNombre").value.trim(), talla: el("ePrendaTalla").value.trim(), categoria: el("ePrendaCategoria").value.trim(),
-    precioVenta: valorPesos(el("ePrendaPrecio")), costo: valorPesos(el("ePrendaCosto")) };
-  await enviando(el("editarPrendaBoton"), async () => {
-    await api(`/api/puntoventa/prendas/${el("formEditarPrenda").dataset.id}`, { method: "PUT", body: JSON.stringify(datos) });
-    dialogo("modalEditarPrenda").hide();
-    notificar(datos.nombre, "ok", "Prenda actualizada");
-    await cargarInventario();
-  }, { mensaje: "editarPrendaMensaje" });
-});
-
-el("etiquetasLote").addEventListener("click", () => abrirVentana("modalEtiquetasLote", () => {
-  const cuantas = marcadas().length;
-  el("cuantasMarcadas").textContent = cuantas;
-  el("etiquetasMarcadas").disabled = cuantas === 0;
-  el(cuantas > 0 ? "etiquetasMarcadas" : "etiquetasTodas").checked = true;
-}));
-
-el("formEtiquetasLote").addEventListener("submit", e => {
-  e.preventDefault();
-  const soloMarcadas = document.querySelector("input[name=etiquetasCuales]:checked").value === "marcadas";
-  const ids = soloMarcadas ? marcadas() : [];
-  const enHoja = document.querySelector("input[name=etiquetasFormato]:checked").value;
-  location.href = `/puntoventa/etiquetas?${new URLSearchParams([...ids.map(id => ["ids", id]), ["hoja", enHoja], ["volver", "inventario"]])}`;
-});
-
 // ---------------------------------------------------------------- Resumen: ventas por vendedor del día escogido
-el("diaVendedores").addEventListener("change", () => {
+// (solo lo tiene el administrador)
+el("diaVendedores")?.addEventListener("change", () => {
   const dia = el("diaVendedores").value;
   if (dia) intentar(async () => { el("ventasVendedores").innerHTML = await html(`/puntoventa/vendedores?${new URLSearchParams({ dia })}`); });
 });
 
-// ---------------------------------------------------------------- Categorías de la tienda
-// Al cerrar, si algo cambió, la página se recarga para que el filtro y las sugerencias traigan las nuevas.
-let categoriasCambiaron = false;
-const cargarCategorias = async () => { el("listaCategorias").innerHTML = await html("/puntoventa/categorias"); };
+// Inventario y categorías: solo si la persona puede verlos (si no, la vista no trae la pestaña).
+if (el("tablaInventario")) {
+  // ---------------------------------------------------------------- Inventario (su hoja de cálculo)
+  // El servidor pinta la tabla con el filtro y el orden; aquí se piden, se marcan prendas y se edita.
+  const ordenInventario = { orden: "Prenda", descendente: false };
 
-async function cambiarCategorias(accion, boton) {
-  await enviando(boton, async () => {
-    await accion();
-    categoriasCambiaron = true;
+  function filtroInventario() {
+    const filtro = { buscar: el("buscarInventario").value.trim(), categoriaId: el("categoriaInventario").value,
+      talla: el("tallaInventario").value, pocas: el("pocasInventario").checked, ...ordenInventario };
+    return new URLSearchParams(Object.entries(filtro).filter(([, valor]) => valor !== "" && valor !== false));
+  }
+
+  async function cargarInventario() {
+    const parametros = filtroInventario();
+    el("tablaInventario").innerHTML = await html(`/puntoventa/inventario?${parametros}`);
+    el("descargarInventario").href = `/puntoventa/inventario/descargar?${parametros}`;
+  }
+
+  let esperaBusqueda;
+  el("buscarInventario").addEventListener("input", () => {
+    clearTimeout(esperaBusqueda);
+    esperaBusqueda = setTimeout(() => intentar(cargarInventario), 300);
+  });
+  el("categoriaInventario").addEventListener("change", () => intentar(cargarInventario));
+  el("tallaInventario").addEventListener("change", () => intentar(cargarInventario));
+  // Ventas, entradas y devoluciones cambian las existencias sin recargar: al abrir la pestaña se vuelve a pedir.
+  el("pestanas").addEventListener("click", e => {
+    if (e.target.closest('[data-pestana="inventario"]')) intentar(cargarInventario);
+  });
+  el("pocasInventario").addEventListener("change", () => intentar(cargarInventario));
+  el("filtroInventario").addEventListener("submit", e => { e.preventDefault(); intentar(cargarInventario); });
+
+  const marcadas = () => [...el("tablaInventario").querySelectorAll(".marcar-prenda:checked")].map(c => c.value);
+
+  el("tablaInventario").addEventListener("change", e => {
+    if (e.target.id === "marcarTodas")
+      el("tablaInventario").querySelectorAll(".marcar-prenda").forEach(c => { c.checked = e.target.checked; });
+  });
+
+  el("tablaInventario").addEventListener("click", e => {
+    const orden = e.target.closest("[data-orden]");
+    if (orden) {
+      ordenInventario.orden = orden.dataset.orden;
+      ordenInventario.descendente = orden.dataset.descendente === "true";
+      intentar(cargarInventario);
+      return;
+    }
+    const editar = e.target.closest(".editar-prenda");
+    if (editar) abrirVentana("modalEditarPrenda", () => {
+      const d = editar.dataset;
+      el("formEditarPrenda").dataset.id = d.id;
+      el("tituloEditarPrenda").textContent = `Editar ${d.nombre}`;
+      el("ePrendaNombre").value = d.nombre;
+      el("ePrendaTalla").value = d.talla;
+      el("ePrendaCategoria").value = d.categoria;
+      ponerPesos(el("ePrendaPrecio"), d.precio);
+      ponerPesos(el("ePrendaCosto"), Number(d.costo) > 0 ? d.costo : null);
+    });
+  });
+
+  el("formEditarPrenda").addEventListener("submit", async e => {
+    e.preventDefault();
+    const datos = { nombre: el("ePrendaNombre").value.trim(), talla: el("ePrendaTalla").value.trim(), categoria: el("ePrendaCategoria").value.trim(),
+      precioVenta: valorPesos(el("ePrendaPrecio")), costo: valorPesos(el("ePrendaCosto")) };
+    await enviando(el("editarPrendaBoton"), async () => {
+      await api(`/api/puntoventa/prendas/${el("formEditarPrenda").dataset.id}`, { method: "PUT", body: JSON.stringify(datos) });
+      dialogo("modalEditarPrenda").hide();
+      notificar(datos.nombre, "ok", "Prenda actualizada");
+      await cargarInventario();
+    }, { mensaje: "editarPrendaMensaje" });
+  });
+
+  el("etiquetasLote").addEventListener("click", () => abrirVentana("modalEtiquetasLote", () => {
+    const cuantas = marcadas().length;
+    el("cuantasMarcadas").textContent = cuantas;
+    el("etiquetasMarcadas").disabled = cuantas === 0;
+    el(cuantas > 0 ? "etiquetasMarcadas" : "etiquetasTodas").checked = true;
+  }));
+
+  el("formEtiquetasLote").addEventListener("submit", e => {
+    e.preventDefault();
+    const soloMarcadas = document.querySelector("input[name=etiquetasCuales]:checked").value === "marcadas";
+    const ids = soloMarcadas ? marcadas() : [];
+    const enHoja = document.querySelector("input[name=etiquetasFormato]:checked").value;
+    location.href = `/puntoventa/etiquetas?${new URLSearchParams([...ids.map(id => ["ids", id]), ["hoja", enHoja], ["volver", "inventario"]])}`;
+  });
+
+  // ---------------------------------------------------------------- Categorías de la tienda
+  // Al cerrar, si algo cambió, la página se recarga para que el filtro y las sugerencias traigan las nuevas.
+  let categoriasCambiaron = false;
+  const cargarCategorias = async () => { el("listaCategorias").innerHTML = await html("/puntoventa/categorias"); };
+
+  async function cambiarCategorias(accion, boton) {
+    await enviando(boton, async () => {
+      await accion();
+      categoriasCambiaron = true;
+      await cargarCategorias();
+    }, { mensaje: "categoriasMensaje" });
+  }
+
+  el("abrirCategorias").addEventListener("click", () => intentar(async () => {
     await cargarCategorias();
-  }, { mensaje: "categoriasMensaje" });
+    abrirVentana("modalCategorias");
+  }));
+
+  el("formNuevaCategoria").addEventListener("submit", e => {
+    e.preventDefault();
+    const nombre = el("nuevaCategoria").value.trim();
+    cambiarCategorias(async () => {
+      await api("/api/puntoventa/categorias", { method: "POST", body: JSON.stringify({ nombre }) });
+      el("nuevaCategoria").value = "";
+    }, el("crearCategoriaBoton"));
+  });
+
+  el("listaCategorias").addEventListener("submit", e => {
+    e.preventDefault();
+    const formulario = e.target.closest("[data-categoria]");
+    const nombre = formulario.querySelector("input").value.trim();
+    if (!nombre) { mostrarMensaje("categoriasMensaje", "Escribe el nombre de la categoría."); return; }
+    cambiarCategorias(() => api(`/api/puntoventa/categorias/${formulario.dataset.categoria}`, { method: "PUT", body: JSON.stringify({ nombre }) }),
+      formulario.querySelector("[type=submit]"));
+  });
+
+  el("listaCategorias").addEventListener("click", async e => {
+    const boton = e.target.closest(".desactivar-categoria");
+    if (!boton || !await preguntar({ titulo: `¿Desactivar «${boton.dataset.nombre}»?`, texto: "Deja de salir al crear o editar prendas.",
+      confirmar: "Desactivar", peligro: true })) return;
+    cambiarCategorias(() => api(`/api/puntoventa/categorias/${boton.closest("[data-categoria]").dataset.categoria}`, { method: "DELETE" }), boton);
+  });
+
+  el("modalCategorias").addEventListener("hidden.bs.modal", () => { if (categoriasCambiaron) location.reload(); });
 }
-
-el("abrirCategorias").addEventListener("click", () => intentar(async () => {
-  await cargarCategorias();
-  abrirVentana("modalCategorias");
-}));
-
-el("formNuevaCategoria").addEventListener("submit", e => {
-  e.preventDefault();
-  const nombre = el("nuevaCategoria").value.trim();
-  cambiarCategorias(async () => {
-    await api("/api/puntoventa/categorias", { method: "POST", body: JSON.stringify({ nombre }) });
-    el("nuevaCategoria").value = "";
-  }, el("crearCategoriaBoton"));
-});
-
-el("listaCategorias").addEventListener("submit", e => {
-  e.preventDefault();
-  const formulario = e.target.closest("[data-categoria]");
-  const nombre = formulario.querySelector("input").value.trim();
-  if (!nombre) { mostrarMensaje("categoriasMensaje", "Escribe el nombre de la categoría."); return; }
-  cambiarCategorias(() => api(`/api/puntoventa/categorias/${formulario.dataset.categoria}`, { method: "PUT", body: JSON.stringify({ nombre }) }),
-    formulario.querySelector("[type=submit]"));
-});
-
-el("listaCategorias").addEventListener("click", async e => {
-  const boton = e.target.closest(".desactivar-categoria");
-  if (!boton || !await preguntar({ titulo: `¿Desactivar «${boton.dataset.nombre}»?`, texto: "Deja de salir al crear o editar prendas.",
-    confirmar: "Desactivar", peligro: true })) return;
-  cambiarCategorias(() => api(`/api/puntoventa/categorias/${boton.closest("[data-categoria]").dataset.categoria}`, { method: "DELETE" }), boton);
-});
-
-el("modalCategorias").addEventListener("hidden.bs.modal", () => { if (categoriasCambiaron) location.reload(); });

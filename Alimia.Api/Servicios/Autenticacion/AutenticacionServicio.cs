@@ -86,7 +86,7 @@ public class AutenticacionServicio : IAutenticacionServicio
         usuario.BloqueadoHasta = null;
 
         var parametros = await _configuracion.ObtenerAsync();
-        if (!parametros.AplicaDobleFactor(usuario.Rol?.NivelAcceso ?? 0))
+        if (!parametros.AplicaDobleFactor(usuario))
             return await IniciarSesionAsync(usuario, EventosAuditoria.IngresoCorrecto, "Solo contraseña (doble factor no aplica)");
 
         _pendientes.Crear(Http, usuario.Id, _empresa.EmpresaId);
@@ -193,7 +193,8 @@ public class AutenticacionServicio : IAutenticacionServicio
 
         var parametros = await _configuracion.ObtenerAsync();
         var respuesta = await CompletarIngresoAsync(usuario, EventosAuditoria.IngresoCorrecto, "Primer ingreso con app autenticadora");
-        return respuesta with { OfrecerPasskey = parametros.PasskeysHabilitado };
+        // Las passkeys se agregan en Mi cuenta y seguridad, que es solo de Administrador y Desarrollador.
+        return respuesta with { OfrecerPasskey = parametros.PasskeysHabilitado && usuario.TieneAcceso(NivelesAcceso.Total) };
     }
 
     public async Task<RespuestaIngreso> VerificarCodigoAsync(CodigoDto datos)

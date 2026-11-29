@@ -817,8 +817,11 @@ button.tarjeta-usuario { cursor: pointer; }
   height: var(--alto-etiqueta); padding: 1.5mm 2.5mm; display: flex; flex-direction: column; align-items: center; justify-content: center;
   overflow: hidden; text-align: center; line-height: 1.15;
 }
+/* La térmica no imprime grises: la letra delgada y pequeña sale pálida. En las etiquetas se usa una letra sin serifa
+   gruesa, con un trazo negro alrededor de cada letra para que quede negro sólido como el código de barras. */
+.etiqueta-pos { font-family: Arial, Helvetica, sans-serif; font-weight: 700; -webkit-text-stroke: .3px #000; }
 .etiqueta-tienda { font-size: 8px; text-transform: uppercase; letter-spacing: .05em; }
-.etiqueta-nombre { font-size: 10px; font-weight: 700; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.etiqueta-nombre { font-size: 10px; font-weight: 900; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .etiqueta-precio { font-size: 13px; font-weight: 700; }
 .etiqueta-pos .codigo-barras { width: 100%; height: 10mm; fill: #000; margin-top: .5mm; }
 .etiqueta-codigo { font-size: 9px; letter-spacing: .15em; }

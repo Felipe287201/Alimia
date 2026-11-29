@@ -64,6 +64,12 @@ public class DatosUsuarioDto
     /// <summary>Puede registrar compras directas en Registro (Administrador y Desarrollador siempre pueden).</summary>
     public bool PuedeComprar { get; set; }
 
+    /// <summary>Ve la pestaña Inventario del Punto de venta (Administrador y Desarrollador siempre).</summary>
+    public bool PuedeVerInventario { get; set; }
+
+    /// <summary>Entra con app autenticadora (Administrador y Desarrollador siempre).</summary>
+    public bool UsaDobleFactor { get; set; }
+
     [StringLength(20)]
     public string? Telefono { get; set; }
 
@@ -79,8 +85,15 @@ public class CrearUsuarioDto : DatosUsuarioDto
 /// <summary>Rol que se puede asignar; el nivel le dice al formulario si pide área de trabajo.</summary>
 public record RolOpcionDto(int Id, string Nombre, int NivelAcceso);
 
+/// <summary>
+/// Lo que el formulario de usuario pide según las opciones de la empresa: el área de trabajo solo sirve en Asistencia y
+/// el permiso de compras, en Registro (un Sistema POS no tiene ninguna de las dos) y el de ver el inventario, en Punto
+/// de venta. El doble factor, solo si está encendido en Configuraciones generales.
+/// </summary>
+public record CamposUsuarioDto(bool PideArea, bool PermiteCompras, bool PermiteInventarioPuntoVenta, bool PideDobleFactor);
+
 public record UsuarioEdicionDto(int Id, string Cedula, string Nombres, string Apellidos, int CargoId, int RolId,
-    int? AreaTrabajoId, string? Telefono, string? CorreoElectronico, bool PuedeComprar);
+    int? AreaTrabajoId, string? Telefono, string? CorreoElectronico, bool PuedeComprar, bool PuedeVerInventario, bool UsaDobleFactor);
 
 public record ClaveTemporalDto(int UsuarioId, string Cedula, string ClaveTemporal);
 

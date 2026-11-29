@@ -197,6 +197,14 @@ public class AdministracionServicio : IAdministracionServicio
         await _contexto.AreasTrabajo.AsNoTracking().Where(a => a.Activo).OrderBy(a => a.Nombre)
             .Select(a => new OpcionDto(a.Id, a.Sede == null ? a.Nombre : a.Nombre + " · " + a.Sede.Nombre)).ToListAsync(cancelacion);
 
+    public async Task<CamposUsuarioDto> CamposUsuarioAsync(CancellationToken cancelacion)
+    {
+        var modulos = Http.User.EmpresaId() is { } empresaId ? await _accesos.DeLaEmpresa(empresaId).ToListAsync(cancelacion) : [];
+        var parametros = await _configuracion.ObtenerAsync();
+        return new CamposUsuarioDto(modulos.Contains(ModulosSistema.Asistencia), modulos.Contains(ModulosSistema.Registro),
+            modulos.Contains(ModulosSistema.PuntoVenta), parametros.TwoFactorHabilitado);
+    }
+
     public async Task<IReadOnlyList<OpcionDto>> ListarCargosAsync(CancellationToken cancelacion) =>
         await CargosAsignables().OrderBy(c => c.Nombre).Select(c => new OpcionDto(c.Id, c.Nombre)).ToListAsync(cancelacion);
 
@@ -207,11 +215,11 @@ public class AdministracionServicio : IAdministracionServicio
 
     public async Task<ClaveTemporalDto> CrearUsuarioAsync(CrearUsuarioDto datos)
     {
-        var rol = await ValidarDatosUsuarioAsync(datos, usuarioId: null);
+        var (rol, campos) = await ValidarDatosUsuarioAsync(datos, usuarioId: null);
 
         var claveTemporal = Claves.GenerarTemporal();
         var usuario = new Usuario { FechaIngreso = datos.FechaIngreso };
-        AplicarDatos(usuario, datos, rol);
+        AplicarDatos(usuario, datos, rol, campos);
         PoliticaClaves.Asignar(usuario, claveTemporal, debeCambiarla: true);
 
         _contexto.Usuarios.Add(usuario);
@@ -225,28 +233,34 @@ public class AdministracionServicio : IAdministracionServicio
     {
         var u = await UsuarioAsync(id, cancelacion);
         return new UsuarioEdicionDto(u.Id, u.Cedula, u.Nombres, u.Apellidos, u.CargoId ?? 0, u.RolId, u.AreaTrabajoId, u.Telefono,
-            u.CorreoElectronico, u.PuedeComprar);
+            u.CorreoElectronico, u.PuedeComprar, u.PuedeVerInventario, u.UsaDobleFactor);
     }
 
     public async Task EditarUsuarioAsync(int id, DatosUsuarioDto datos)
     {
         var usuario = await UsuarioAsync(id, CancellationToken.None);
-        var rol = await ValidarDatosUsuarioAsync(datos, usuario.Id);
+        var (rol, campos) = await ValidarDatosUsuarioAsync(datos, usuario.Id);
 
         // El rol viaja en la sesión: si cambia, se cierran sus sesiones para que entre con los permisos nuevos.
         var cambioRol = usuario.RolId != datos.RolId;
         var permisoCompras = usuario.PuedeComprar;
-        AplicarDatos(usuario, datos, rol);
-        if (cambioRol) usuario.SelloSeguridad = Guid.NewGuid();
+        var permisoInventario = usuario.PuedeVerInventario;
+        var dobleFactor = usuario.UsaDobleFactor;
+        AplicarDatos(usuario, datos, rol, campos);
+        // Cambiar cómo entra es cambiar sus métodos: se cierran sus sesiones (igual que al cambiar el rol).
+        var cambioDobleFactor = usuario.UsaDobleFactor != dobleFactor;
+        if (cambioRol || cambioDobleFactor) usuario.SelloSeguridad = Guid.NewGuid();
 
         var cambios = (cambioRol ? ". Cambió el rol" : "") +
-                      (usuario.PuedeComprar != permisoCompras ? (usuario.PuedeComprar ? ". Ahora puede registrar compras" : ". Ya no puede registrar compras") : "");
+                      (usuario.PuedeComprar != permisoCompras ? (usuario.PuedeComprar ? ". Ahora puede registrar compras" : ". Ya no puede registrar compras") : "") +
+                      (usuario.PuedeVerInventario != permisoInventario ? (usuario.PuedeVerInventario ? ". Ahora puede ver el inventario" : ". Ya no puede ver el inventario") : "") +
+                      (cambioDobleFactor ? (usuario.UsaDobleFactor ? ". Ahora usa doble factor" : ". Ya no usa doble factor") : "");
         _auditoria.Registrar(EventosAuditoria.UsuarioEditado, true, usuario, $"Por el usuario {AdministradorId}{cambios}");
         await _contexto.SaveChangesAsync();
     }
 
     /// <summary>Reglas comunes de crear y editar; <paramref name="usuarioId"/> es null al crear.</summary>
-    private async Task<Rol> ValidarDatosUsuarioAsync(DatosUsuarioDto datos, int? usuarioId)
+    private async Task<(Rol Rol, CamposUsuarioDto Campos)> ValidarDatosUsuarioAsync(DatosUsuarioDto datos, int? usuarioId)
     {
         var cedula = datos.Cedula.Trim();
         // Con la cédula se sabe a qué empresa entra: tiene una sola cuenta en todo Alimia.
@@ -261,23 +275,28 @@ public class AdministracionServicio : IAdministracionServicio
             throw new AccesoDenegadoException("Solo puedes asignar un rol inferior al tuyo.");
         if (!await CargosAsignables().AnyAsync(c => c.Id == datos.CargoId))
             throw new ReglaNegocioException($"El cargo {datos.CargoId} no existe, está inactivo o no se puede asignar.");
-        if (rol.NivelAcceso >= NivelesAcceso.Supervisor) return rol;
+        var campos = await CamposUsuarioAsync(CancellationToken.None);
+        if (rol.NivelAcceso >= NivelesAcceso.Supervisor || !campos.PideArea) return (rol, campos);
         if (datos.AreaTrabajoId is null)
             throw new ReglaNegocioException("Seleccione un área de trabajo.");
         if (!await _contexto.AreasTrabajo.AnyAsync(a => a.Id == datos.AreaTrabajoId && a.Activo))
             throw new ReglaNegocioException($"El área de trabajo {datos.AreaTrabajoId} no existe o está inactiva.");
-        return rol;
+        return (rol, campos);
     }
 
-    private static void AplicarDatos(Usuario usuario, DatosUsuarioDto datos, Rol rol)
+    private static void AplicarDatos(Usuario usuario, DatosUsuarioDto datos, Rol rol, CamposUsuarioDto campos)
     {
+        var empleado = rol.NivelAcceso < NivelesAcceso.Supervisor;
         usuario.Cedula = datos.Cedula.Trim();
         usuario.Nombres = datos.Nombres.Trim();
         usuario.Apellidos = datos.Apellidos.Trim();
         usuario.CargoId = datos.CargoId;
-        usuario.AreaTrabajoId = rol.NivelAcceso >= NivelesAcceso.Supervisor ? null : datos.AreaTrabajoId;
-        // Quien supervisa siempre puede comprar: el permiso es solo para los empleados.
-        usuario.PuedeComprar = rol.NivelAcceso < NivelesAcceso.Supervisor && datos.PuedeComprar;
+        usuario.AreaTrabajoId = empleado && campos.PideArea ? datos.AreaTrabajoId : null;
+        // Quien supervisa siempre puede comprar: el permiso es solo para los empleados (y si la empresa tiene Registro).
+        usuario.PuedeComprar = empleado && campos.PermiteCompras && datos.PuedeComprar;
+        usuario.PuedeVerInventario = empleado && campos.PermiteInventarioPuntoVenta && datos.PuedeVerInventario;
+        // Quien supervisa lo usa siempre. Con el doble factor apagado la casilla no sale: se deja lo que tenía.
+        usuario.UsaDobleFactor = empleado && (campos.PideDobleFactor ? datos.UsaDobleFactor : usuario.UsaDobleFactor);
         usuario.RolId = datos.RolId;
         usuario.Telefono = string.IsNullOrWhiteSpace(datos.Telefono) ? null : datos.Telefono.Trim();
         usuario.CorreoElectronico = CorreoNormalizado(datos);
@@ -374,7 +393,6 @@ public class AdministracionServicio : IAdministracionServicio
         var valido = clave switch
         {
             "TwoFactorHabilitado" or "PasskeysHabilitado" => valor is "true" or "false",
-            "TwoFactorAlcance" => valor is AlcancesDobleFactor.SuperAdmin or AlcancesDobleFactor.Todos,
             "PasskeysMaximoPorUsuario" => int.TryParse(valor, out var n) && n is >= 1 and <= 20,
             "WebAuthnRpId" => Dominio.IsMatch(valor),
             _ => true

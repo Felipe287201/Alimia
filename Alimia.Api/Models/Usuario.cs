@@ -13,6 +13,10 @@ public class Usuario : IEmpresaOpcional
     public int? AreaTrabajoId { get; set; }
     /// <summary>Puede registrar compras directas (sin pedido) con lo que pagó. Administrador y Desarrollador siempre pueden.</summary>
     public bool PuedeComprar { get; set; }
+    /// <summary>Ve la pestaña Inventario del Punto de venta (costos y existencias). Administrador y Desarrollador siempre.</summary>
+    public bool PuedeVerInventario { get; set; }
+    /// <summary>Entra con app autenticadora (si el doble factor está encendido). Administrador y Desarrollador siempre.</summary>
+    public bool UsaDobleFactor { get; set; }
     public string? Telefono { get; set; }
     public string? CorreoElectronico { get; set; }
     public string ClaveHash { get; set; } = string.Empty;

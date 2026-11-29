@@ -8,7 +8,7 @@ namespace Alimia.Api.Controllers.Api;
 [ApiController]
 [Route("api/puntoventa")]
 // Lo que el Punto de venta cambia sin recargar: cobrar una venta, registrar una devolución y crear y editar prendas y
-// categorías.
+// categorías. Editar prendas y categorías se hace desde el Inventario: pide además el permiso de la persona.
 [Authorize(Policy = Politicas.PuntoVenta)]
 public class PuntoVentaApiController : ControllerBase
 {
@@ -36,6 +36,7 @@ public class PuntoVentaApiController : ControllerBase
     public async Task<ActionResult<PrendaCreadaDto>> CrearPrenda(PrendaNuevaDto datos) => Ok(await _puntoVentaServicio.CrearPrendaAsync(datos));
 
     [HttpPut("prendas/{id:int}")]
+    [Authorize(Policy = Politicas.InventarioPuntoVenta)]
     public async Task<IActionResult> EditarPrenda(int id, EditarPrendaDto datos)
     {
         await _inventarioServicio.EditarAsync(id, datos);
@@ -43,6 +44,7 @@ public class PuntoVentaApiController : ControllerBase
     }
 
     [HttpPost("categorias")]
+    [Authorize(Policy = Politicas.InventarioPuntoVenta)]
     public async Task<IActionResult> CrearCategoria(NombreCategoriaDto datos)
     {
         await _inventarioServicio.CrearCategoriaAsync(datos);
@@ -50,6 +52,7 @@ public class PuntoVentaApiController : ControllerBase
     }
 
     [HttpPut("categorias/{id:int}")]
+    [Authorize(Policy = Politicas.InventarioPuntoVenta)]
     public async Task<IActionResult> RenombrarCategoria(int id, NombreCategoriaDto datos)
     {
         await _inventarioServicio.RenombrarCategoriaAsync(id, datos);
@@ -57,6 +60,7 @@ public class PuntoVentaApiController : ControllerBase
     }
 
     [HttpDelete("categorias/{id:int}")]
+    [Authorize(Policy = Politicas.InventarioPuntoVenta)]
     public async Task<IActionResult> DesactivarCategoria(int id)
     {
         await _inventarioServicio.DesactivarCategoriaAsync(id);

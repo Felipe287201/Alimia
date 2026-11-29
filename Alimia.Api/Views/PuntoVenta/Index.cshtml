@@ -9,8 +9,7 @@
 <partial name="_Avisos" />
 <div id="mensaje" class="alert d-none" role="alert"></div>
 
-<partial name="_Pestanas" model='new PestanasVista("Secciones del punto de venta",
-  [new("vender", "Vender"), new("entrada", "Entrada"), new("consultar", "Consultar"), new("inventario", "Inventario"), new("resumen", "Resumen")])' />
+<partial name="_Pestanas" model='new PestanasVista("Secciones del punto de venta", Model.Pestanas)' />
 
 @* Cada modo tiene su lector: la pistola escribe el código y pulsa Enter. *@
 <section class="card shadow-sm" data-seccion="vender">
@@ -74,7 +73,9 @@
   </div>
 </section>
 
-@* Su hoja de cálculo: se llena sola con ventas y entradas. *@
+@* Su hoja de cálculo: se llena sola con ventas y entradas. Solo para quien tiene permiso de ver el inventario. *@
+@if (Model.Inventario is not null)
+{
 <section class="card shadow-sm" data-seccion="inventario" hidden>
   <div class="card-body">
     <form class="row g-2 align-items-end mb-3" id="filtroInventario" novalidate>
@@ -117,8 +118,12 @@
     <div id="tablaInventario"><partial name="_Inventario" model="Model.Inventario" /></div>
   </div>
 </section>
+}
 
-<section data-seccion="resumen" hidden><partial name="_Resumen" model="Model.Resumen" /></section>
+@if (Model.Resumen is not null)
+{
+  <section data-seccion="resumen" hidden><partial name="_Resumen" model="Model.Resumen" /></section>
+}
 
 <ventana id="modalPrenda" titulo="Prenda nueva" titulo-id="tituloPrenda" formulario="formPrenda" desplazable="true">
   <div class="modal-body">
@@ -166,6 +171,9 @@
   </div>
 </ventana>
 
+@* Lo que se abre desde el Inventario. *@
+@if (Model.Inventario is not null)
+{
 <ventana id="modalEditarPrenda" titulo="Editar prenda" titulo-id="tituloEditarPrenda" formulario="formEditarPrenda" desplazable="true">
   <div class="modal-body">
     <div class="row g-3">
@@ -234,6 +242,7 @@
     <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
   </div>
 </ventana>
+}
 
 <ventana id="modalCobrar" titulo="Cobrar" titulo-id="tituloCobrar" formulario="formCobrar">
   <div class="modal-body">

@@ -1,9 +1,11 @@
 @model FormularioUsuarioVista
-@* Campos del formulario de usuario (crear o editar). El rol dice si pide área: quien supervisa no la lleva. *@
+@* Campos del formulario de usuario (crear o editar). El rol dice si pide área: quien supervisa no la lleva. El área y
+   el permiso de compras solo salen si la empresa tiene Asistencia y Registro (un Sistema POS no los tiene); el de ver el
+   inventario, si tiene Punto de venta. *@
 @{
     var u = Model.Usuario;
 }
-<div class="row g-3" data-id="@u?.Id" data-rol-original="@u?.RolId"
+<div class="row g-3" data-id="@u?.Id" data-rol-original="@u?.RolId" data-doble-factor-original="@(u?.UsaDobleFactor == true ? "1" : "0")"
      data-titulo="@(u is null ? "Nuevo usuario" : $"Editar a {u.Nombres} {u.Apellidos}")" data-boton="@(u is null ? "Crear usuario" : "Guardar cambios")">
   <div class="col-12 col-sm-6"><label class="form-label" for="uNombres">Nombres *</label><input id="uNombres" class="form-control" maxlength="80" required value="@u?.Nombres" data-error="Escribe los nombres."></div>
   <div class="col-12 col-sm-6"><label class="form-label" for="uApellidos">Apellidos *</label><input id="uApellidos" class="form-control" maxlength="80" required value="@u?.Apellidos" data-error="Escribe los apellidos."></div>
@@ -30,23 +32,51 @@
       }
     </select>
   </div>
-  <div class="col-12" id="grupoArea">
-    <label class="form-label" for="uArea">Área de trabajo *</label>
-    <select id="uArea" class="form-select" required data-error="Elige el área de trabajo.">
-      <option value="">Seleccione…</option>
-      @foreach (var a in Model.Areas)
-      {
-        <option value="@a.Id" selected="@(a.Id == u?.AreaTrabajoId)">@a.Nombre</option>
-      }
-    </select>
-    <div class="form-text">Dónde aparece en el plano de Asistencia cuando está en turno. Administradores no llevan área: supervisan.</div>
-  </div>
-  @* Permisos que dependen de la persona (no del perfil). Quien supervisa los tiene siempre. *@
-  <div class="col-12" id="grupoPermisos">
-    <div class="form-check">
-      <input class="form-check-input" type="checkbox" id="uPuedeComprar" checked="@(u?.PuedeComprar == true)">
-      <label class="form-check-label" for="uPuedeComprar">Puede registrar compras</label>
+  @if (Model.Campos.PideArea)
+  {
+    <div class="col-12" id="grupoArea">
+      <label class="form-label" for="uArea">Área de trabajo *</label>
+      <select id="uArea" class="form-select" required data-error="Elige el área de trabajo.">
+        <option value="">Seleccione…</option>
+        @foreach (var a in Model.Areas)
+        {
+          <option value="@a.Id" selected="@(a.Id == u?.AreaTrabajoId)">@a.Nombre</option>
+        }
+      </select>
+      <div class="form-text">Dónde aparece en el plano de Asistencia cuando está en turno. Administradores no llevan área: supervisan.</div>
     </div>
-    <div class="form-text">Para lo que compra sin pedido (ej.: un tomate que faltó) y cuánto pagó, en Registro. Recibir pedidos no lo necesita.</div>
-  </div>
+  }
+  @if (Model.Campos.PermiteCompras || Model.Campos.PermiteInventarioPuntoVenta)
+  {
+    @* Permisos que dependen de la persona (no del perfil). Quien supervisa los tiene siempre. *@
+    <div class="col-12" id="grupoPermisos">
+      @if (Model.Campos.PermiteCompras)
+      {
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" id="uPuedeComprar" checked="@(u?.PuedeComprar == true)">
+          <label class="form-check-label" for="uPuedeComprar">Puede registrar compras</label>
+        </div>
+        <div class="form-text mb-2">Para lo que compra sin pedido (ej.: un tomate que faltó) y cuánto pagó, en Registro. Recibir pedidos no lo necesita.</div>
+      }
+      @if (Model.Campos.PermiteInventarioPuntoVenta)
+      {
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" id="uPuedeVerInventario" checked="@(u?.PuedeVerInventario == true)">
+          <label class="form-check-label" for="uPuedeVerInventario">Puede ver el inventario</label>
+        </div>
+        <div class="form-text">La pestaña Inventario del Punto de venta: costos, existencias, categorías y etiquetas en lote. Vender, dar entrada y consultar una prenda no lo necesitan.</div>
+      }
+    </div>
+  }
+  @if (Model.Campos.PideDobleFactor)
+  {
+    @* Quien supervisa lo usa siempre: la casilla es solo para los empleados. *@
+    <div class="col-12" id="grupoDobleFactor">
+      <div class="form-check">
+        <input class="form-check-input" type="checkbox" id="uDobleFactor" checked="@(u?.UsaDobleFactor == true)">
+        <label class="form-check-label" for="uDobleFactor">Usa doble factor</label>
+      </div>
+      <div class="form-text">Al entrar, además de la contraseña, pide el código de 6 dígitos de una app autenticadora. Administradores lo usan siempre.</div>
+    </div>
+  }
 </div>

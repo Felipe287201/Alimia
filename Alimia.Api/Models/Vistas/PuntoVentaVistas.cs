@@ -6,12 +6,21 @@ namespace Alimia.Api.Models.Vistas;
 public enum ModoPuntoVenta { Vender, Consultar }
 
 /// <summary>
-/// Página del Punto de venta: el resumen (gráficas), las cuentas a donde llegan transferencias y tarjeta, las
-/// categorías (filtro de la tabla y sugerencias al crear o editar una prenda) y la tabla de inventario.
+/// Página del Punto de venta: el resumen (gráficas; null si quien entra no es administrador), las cuentas a donde
+/// llegan transferencias y tarjeta, las categorías (filtro de la tabla y sugerencias al crear o editar una prenda) y la
+/// tabla de inventario (null si la persona no tiene permiso de verlo).
 /// </summary>
-public record PuntoVentaVista(ResumenPuntoDto Resumen, IReadOnlyList<CajaOpcionDto> Cuentas, IReadOnlyList<OpcionVendedorDto> Vendedores,
-    IReadOnlyList<OpcionCategoriaDto> Categorias, IReadOnlyList<string> Tallas, InventarioPrendasDto Inventario)
+public record PuntoVentaVista(ResumenPuntoDto? Resumen, IReadOnlyList<CajaOpcionDto> Cuentas, IReadOnlyList<OpcionVendedorDto> Vendedores,
+    IReadOnlyList<OpcionCategoriaDto> Categorias, IReadOnlyList<string> Tallas, InventarioPrendasDto? Inventario)
 {
+    /// <summary>Secciones de la página: el Inventario y el Resumen solo si vienen.</summary>
+    public IReadOnlyList<Pestana> Pestanas =>
+    [
+        new("vender", "Vender"), new("entrada", "Entrada"), new("consultar", "Consultar"),
+        .. Inventario is null ? Array.Empty<Pestana>() : [new Pestana("inventario", "Inventario")],
+        .. Resumen is null ? Array.Empty<Pestana>() : [new Pestana("resumen", "Resumen")]
+    ];
+
     /// <summary>Formas de pago del mostrador (a crédito no: no hay cliente).</summary>
     public static readonly FormaPago[] FormasPago = [FormaPago.Efectivo, FormaPago.Transferencia, FormaPago.Tarjeta];
 

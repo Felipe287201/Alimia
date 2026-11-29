@@ -15,7 +15,7 @@
     ["🧭 ¿Quieres que te guíe paso a paso?", "Solo para el Administrador, al pie de esta ayuda: muestra los «Primeros pasos», el orden para registrar todo (usuarios, insumos, existencias, referencias, clientes, cajas… hasta la primera venta y el cuadre). Cada paso se marca solo cuando ya está hecho e «Ir» abre la pantalla donde se hace."],
     ["🔔 Notificaciones", "Avisos de tu cuenta, como una contraseña temporal asignada o una solicitud resuelta."],
     ["☀️ / 🌙 Tema", "Cambia entre tema claro y oscuro."],
-    ["Tu nombre", "Abre «Mi cuenta y seguridad» y «Cerrar sesión»."]
+    ["Tu nombre", "Abre «Cerrar sesión» y, a los administradores, «Mi cuenta y seguridad»."]
   ]);
 
   registrarGuias({
@@ -305,6 +305,7 @@
         ["Hacer un cambio", "Te lleva a Vender: escanea lo que se lleva (debe valer al menos lo devuelto) y lo devuelto se descuenta. Paga solo la diferencia, que es lo único que suma a las ventas: la venta original no cambia. Se guarda al cobrar."]
       ], "Usa rollo térmico adhesivo continuo para las etiquetas."),
       paso("Inventario", [
+        ["Quién la ve", "Los administradores y quien tenga «Puede ver el inventario» en su usuario (Administración › Usuarios)."],
         ["Buscar · Categoría · Talla · Solo las que se acaban", "Filtra la tabla. Los totales de abajo son de lo que se ve."],
         ["Títulos de las columnas", "Ordenan la tabla; otro toque invierte el orden."],
         ["✏️", "Cambia el nombre, la talla, la categoría, el precio o el costo de la prenda. Las existencias cambian solas con ventas y entradas."],
@@ -314,7 +315,7 @@
       ], "En «Hay», en rojo = agotada. «Solo las que se acaban» muestra las que tienen 2 o menos."),
       paso("Consultar y Resumen", [
         ["Consultar", "Escanea una prenda para ver su precio y cuántas quedan, sin cambiar nada. Desde ahí puedes reimprimir su etiqueta."],
-        ["Resumen", "Lo vendido hoy y en el mes, las ventas de los últimos días en barras y lo más vendido."],
+        ["Resumen", "Solo el administrador: lo vendido hoy y en el mes, las ventas de los últimos días en barras, lo más vendido y las ventas por vendedor. Los vendedores no ven esta pestaña."],
         ["Ventas por vendedor", "Escoge el día (trae hoy) y ves cuánto vendió cada persona, de mayor a menor, para pagarle por día. Ya descuenta lo devuelto; un cambio solo cuenta la diferencia que pagó el cliente."]
       ]),
       encabezado
@@ -335,7 +336,7 @@
       ]),
       paso("Usuarios", [
         ["Accesos por perfil", "Elige qué opciones del menú ve y usa cada perfil por debajo de Administrador, entre las que tiene la empresa. Aplica a todas las personas con ese rol. Administrador y Desarrollador ven todas las de la empresa."],
-        ["+ Nuevo usuario", "Crea una persona con su cargo, su rol y su área de trabajo. Te muestra una contraseña temporal para entregarle en persona."],
+        ["+ Nuevo usuario", "Crea una persona con su cargo y su rol (y su área de trabajo y el permiso de compras, si la empresa tiene Asistencia y Registro; en un Sistema POS no salen). «Puede ver el inventario» le abre la pestaña Inventario del Punto de venta, con costos y existencias. Con «Usa doble factor» decides si entra también con el código de una app autenticadora (los administradores lo usan siempre). Te muestra una contraseña temporal para entregarle en persona."],
         ["Desbloquear", "Quita el bloqueo por intentos fallidos."],
         ["Acciones › Editar datos", "Cambia nombres, cédula, teléfono, correo, cargo, rol o área de trabajo (los administradores no llevan área). Si cambias el rol, se cierran sus sesiones."],
         ["Acciones › Asignar clave temporal", "Genera una contraseña nueva que deberá cambiar al entrar."],

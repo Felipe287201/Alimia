@@ -99,11 +99,15 @@ if (el("filasUsuarios")) {
   // Administrador y Desarrollador supervisan: no marcan asistencia ni llevan área de trabajo.
   const rolSupervisa = () => el("uRol").selectedOptions[0]?.dataset.supervisa === "1";
 
-  // Quien supervisa tampoco lleva permisos por persona: ya los tiene todos.
+  // Quien supervisa tampoco lleva permisos por persona: ya los tiene todos. El área y el permiso de compras solo vienen
+  // si la empresa tiene Asistencia y Registro.
   function mostrarArea() {
-    el("grupoArea").hidden = rolSupervisa();
-    el("uArea").required = !rolSupervisa();
-    el("grupoPermisos").hidden = rolSupervisa();
+    if (el("grupoArea")) {
+      el("grupoArea").hidden = rolSupervisa();
+      el("uArea").required = !rolSupervisa();
+    }
+    if (el("grupoPermisos")) el("grupoPermisos").hidden = rolSupervisa();
+    if (el("grupoDobleFactor")) el("grupoDobleFactor").hidden = rolSupervisa();
   }
 
   // El mismo formulario sirve para crear (sin id) y para editar: el servidor lo trae ya lleno.
@@ -121,20 +125,26 @@ if (el("filasUsuarios")) {
   el("formUsuario").addEventListener("submit", async e => {
     e.preventDefault();
     const valor = id => el(id).value.trim();
-    const { id, rolOriginal } = el("camposUsuario").firstElementChild.dataset;
+    const { id, rolOriginal, dobleFactorOriginal } = el("camposUsuario").firstElementChild.dataset;
+    // Sin la casilla (doble factor apagado) se manda lo que tenía: el servidor tampoco lo cambia.
+    const usaDobleFactor = el("uDobleFactor") ? el("uDobleFactor").checked : dobleFactorOriginal === "1";
     const datos = {
       cedula: valor("uCedula"), nombres: valor("uNombres"), apellidos: valor("uApellidos"),
-      cargoId: Number(valor("uCargo")), rolId: Number(valor("uRol")), areaTrabajoId: rolSupervisa() ? null : Number(valor("uArea")),
+      cargoId: Number(valor("uCargo")), rolId: Number(valor("uRol")), areaTrabajoId: rolSupervisa() || !el("uArea") ? null : Number(valor("uArea")),
       telefono: valor("uTelefono") || null, correoElectronico: valor("uCorreo") || null,
-      puedeComprar: !rolSupervisa() && el("uPuedeComprar").checked
+      puedeComprar: !rolSupervisa() && el("uPuedeComprar")?.checked === true,
+      puedeVerInventario: !rolSupervisa() && el("uPuedeVerInventario")?.checked === true,
+      usaDobleFactor: !rolSupervisa() && usaDobleFactor
     };
     const nombre = `${datos.nombres} ${datos.apellidos}`;
+    const cambio = datos.rolId !== Number(rolOriginal) ? "Cambió su rol"
+      : datos.usaDobleFactor !== (dobleFactorOriginal === "1") ? "Cambió su forma de entrar" : null;
     await enviando(el("usuarioBoton"), async () => {
       if (id) {
         await api(`/api/admin/usuarios/${id}`, { method: "PUT", body: JSON.stringify(datos) });
         dialogo("modalUsuario").hide();
-        mostrar("ok", datos.rolId === Number(rolOriginal) ? `Datos de ${nombre} actualizados.`
-          : `Datos de ${nombre} actualizados. Cambió su rol: se cerraron sus sesiones.`);
+        mostrar("ok", cambio ? `Datos de ${nombre} actualizados. ${cambio}: se cerraron sus sesiones.`
+          : `Datos de ${nombre} actualizados.`);
       } else {
         const r = await api("/api/admin/usuarios", { method: "POST", body: JSON.stringify(datos) });
         dialogo("modalUsuario").hide();

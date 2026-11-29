@@ -136,8 +136,6 @@ GO
 
 IF NOT EXISTS (SELECT 1 FROM ConfiguracionSistema WHERE Clave = 'TwoFactorHabilitado')
     INSERT INTO ConfiguracionSistema VALUES ('TwoFactorHabilitado', 'true', N'Seguridad', N'Encender o apagar el doble factor (true / false).');
-IF NOT EXISTS (SELECT 1 FROM ConfiguracionSistema WHERE Clave = 'TwoFactorAlcance')
-    INSERT INTO ConfiguracionSistema VALUES ('TwoFactorAlcance', 'todos', N'Seguridad', N'A quién aplica el doble factor: superadmin / todos.');
 IF NOT EXISTS (SELECT 1 FROM ConfiguracionSistema WHERE Clave = 'PasskeysHabilitado')
     INSERT INTO ConfiguracionSistema VALUES ('PasskeysHabilitado', 'true', N'Seguridad', N'Permitir passkeys (true / false).');
 IF NOT EXISTS (SELECT 1 FROM ConfiguracionSistema WHERE Clave = 'PasskeysMaximoPorUsuario')

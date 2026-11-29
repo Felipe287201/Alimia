@@ -1,4 +1,5 @@
 using Alimia.Api.Excepciones;
+using Alimia.Api.Models;
 using Alimia.Api.Models.Vistas;
 using Alimia.Api.Seguridad;
 using Microsoft.AspNetCore.Authorization;
@@ -7,8 +8,9 @@ using Microsoft.AspNetCore.Mvc;
 namespace Alimia.Api.Controllers;
 
 /// <summary>
-/// Punto de venta: Vender, Entrada, Consultar y Resumen. Lo que lee la pistola se pinta aquí (vistas parciales que pide
+/// Punto de venta: Vender, Entrada, Consultar, Inventario y Resumen (las gráficas: solo el administrador). Lo que lee la pistola se pinta aquí (vistas parciales que pide
 /// punto-venta.js); las etiquetas y el tiquete son páginas para la impresora POS, que se imprimen solas al abrir.
+/// El Inventario (tabla, descarga, categorías y etiquetas en lote) pide además el permiso de la persona.
 /// </summary>
 [Route("puntoventa")]
 [Authorize(Policy = Politicas.PuntoVenta)]
@@ -18,35 +20,47 @@ public class PuntoVentaController : PaginaInternaController
 
     private readonly IPuntoVentaServicio _puntoVentaServicio;
     private readonly IInventarioPrendasServicio _inventarioServicio;
+    private readonly IAuthorizationService _autorizacion;
 
-    public PuntoVentaController(IPuntoVentaServicio puntoVentaServicio, IInventarioPrendasServicio inventarioServicio)
+    public PuntoVentaController(IPuntoVentaServicio puntoVentaServicio, IInventarioPrendasServicio inventarioServicio,
+        IAuthorizationService autorizacion)
     {
         _puntoVentaServicio = puntoVentaServicio;
         _inventarioServicio = inventarioServicio;
+        _autorizacion = autorizacion;
     }
 
+    private bool EsAdministrador => User.NivelAcceso() >= NivelesAcceso.Total;
+
     [HttpGet("")]
-    public async Task<IActionResult> Index(CancellationToken cancelacion) =>
-        View(new PuntoVentaVista(await _puntoVentaServicio.ResumenAsync(cancelacion), await _puntoVentaServicio.ListarCuentasAsync(cancelacion),
+    public async Task<IActionResult> Index(CancellationToken cancelacion)
+    {
+        var veInventario = (await _autorizacion.AuthorizeAsync(User, Politicas.InventarioPuntoVenta)).Succeeded;
+        return View(new PuntoVentaVista(EsAdministrador ? await _puntoVentaServicio.ResumenAsync(cancelacion) : null, await _puntoVentaServicio.ListarCuentasAsync(cancelacion),
             await _puntoVentaServicio.ListarVendedoresAsync(cancelacion),
             await _inventarioServicio.ListarCategoriasAsync(cancelacion), await _inventarioServicio.ListarTallasAsync(cancelacion),
-            await _inventarioServicio.ListarAsync(new InventarioFiltro(), cancelacion)));
+            veInventario ? await _inventarioServicio.ListarAsync(new InventarioFiltro(), cancelacion) : null));
+    }
 
     /// <summary>La tabla de inventario con el filtro y el orden pedidos.</summary>
     [HttpGet("inventario")]
+    [Authorize(Policy = Politicas.InventarioPuntoVenta)]
     public async Task<IActionResult> Inventario([FromQuery] InventarioFiltro filtro, CancellationToken cancelacion) =>
         PartialView("_Inventario", await _inventarioServicio.ListarAsync(filtro, cancelacion));
 
     /// <summary>Resumen: lo que vendió cada persona el día escogido.</summary>
     [HttpGet("vendedores")]
+    [Authorize(Policy = Politicas.Administrador)]
     public async Task<IActionResult> Vendedores(DateOnly dia, CancellationToken cancelacion) =>
         PartialView("_Vendedores", await _puntoVentaServicio.VentasVendedoresAsync(dia, cancelacion));
 
     [HttpGet("categorias")]
+    [Authorize(Policy = Politicas.InventarioPuntoVenta)]
     public async Task<IActionResult> Categorias(CancellationToken cancelacion) =>
         PartialView("_Categorias", await _inventarioServicio.ListarCategoriasConPrendasAsync(cancelacion));
 
     [HttpGet("inventario/descargar")]
+    [Authorize(Policy = Politicas.InventarioPuntoVenta)]
     public async Task<IActionResult> DescargarInventario([FromQuery] InventarioFiltro filtro, CancellationToken cancelacion) =>
         File(await _inventarioServicio.DescargarAsync(filtro, cancelacion), TipoExcel, $"Inventario {DateTime.Today:yyyy-MM-dd}.csv");
 
@@ -78,6 +92,7 @@ public class PuntoVentaController : PaginaInternaController
     /// <summary>Una etiqueta por unidad.</summary>
     /// <param name="ids">Las prendas marcadas; vacío: todas las del inventario que tienen existencias.</param>
     [HttpGet("etiquetas")]
+    [Authorize(Policy = Politicas.InventarioPuntoVenta)]
     public async Task<IActionResult> EtiquetasDeExistencias([FromQuery] List<int> ids) =>
         View("Etiquetas", ids.Count > 0
             ? await _inventarioServicio.EtiquetasDeMarcadasAsync(ids)
