@@ -74,7 +74,7 @@ public class AdministracionServicio : IAdministracionServicio
             // La contraseña la entrega el administrador en persona; el usuario debe cambiarla al entrar.
             var temporal = Claves.GenerarTemporal();
             PoliticaClaves.Asignar(usuario, temporal, debeCambiarla: true);
-            claveTemporal = new ClaveTemporalDto(usuario.Id, usuario.Cedula, temporal);
+            claveTemporal = new ClaveTemporalDto(usuario.Id, usuario.Cedula, temporal, usuario.Ingreso);
             _auditoria.Registrar(EventosAuditoria.SolicitudClaveAprobada, true, usuario, $"Solicitud #{solicitud.Id}. {datos.Nota}");
             _notificador.AvisarUsuario(usuario, "Te asignaron una contraseña temporal",
                 "Un administrador aprobó tu solicitud y te entregará personalmente una contraseña temporal. Al entrar deberás cambiarla.");
@@ -134,7 +134,7 @@ public class AdministracionServicio : IAdministracionServicio
         return await _contexto.Usuarios.AsNoTracking().Where(u => u.EmpresaId != null)
             .OrderByDescending(u => u.Rol!.NivelAcceso).ThenBy(u => u.Nombres).ThenBy(u => u.Apellidos)
             .Select(u => new UsuarioSeguridadDto(
-                u.Id, u.Cedula, u.Nombres + " " + u.Apellidos, u.Rol!.Nombre, u.CorreoElectronico, u.Activo,
+                u.Id, u.Ingreso, u.Cedula, u.Nombres + " " + u.Apellidos, u.Rol!.Nombre, u.CorreoElectronico, u.Activo,
                 u.TotpActivo, u.Passkeys.Count, u.DebeCambiarClave,
                 u.BloqueadoHasta > DateTime.Now ? u.BloqueadoHasta : null, u.FechaUltimoAcceso,
                 u.Id != yo && u.Rol.NivelAcceso < nivel))
@@ -213,69 +213,115 @@ public class AdministracionServicio : IAdministracionServicio
         _contexto.Cargos.AsNoTracking().Where(c => c.Activo
             && (c.RolSugerido == null || c.RolSugerido.NivelAcceso < NivelesAcceso.Desarrollador));
 
-    public async Task<ClaveTemporalDto> CrearUsuarioAsync(CrearUsuarioDto datos)
+    /// <summary>Devuelve la contraseña temporal para entregar en persona; nada si no entra a Alimia.</summary>
+    public async Task<ClaveTemporalDto?> CrearUsuarioAsync(CrearUsuarioDto datos)
     {
         var (rol, campos) = await ValidarDatosUsuarioAsync(datos, usuarioId: null);
 
-        var claveTemporal = Claves.GenerarTemporal();
         var usuario = new Usuario { FechaIngreso = datos.FechaIngreso };
         AplicarDatos(usuario, datos, rol, campos);
-        PoliticaClaves.Asignar(usuario, claveTemporal, debeCambiarla: true);
+        var claveTemporal = AsignarClaveInicial(usuario);
 
         _contexto.Usuarios.Add(usuario);
         await _contexto.SaveChangesAsync();
-        await _auditoria.RegistrarYGuardarAsync(EventosAuditoria.UsuarioCreado, true, usuario, $"Por el usuario {AdministradorId}");
+        await _auditoria.RegistrarYGuardarAsync(EventosAuditoria.UsuarioCreado, true, usuario,
+            $"Por el usuario {AdministradorId}. {DescripcionIngreso(usuario.Ingreso)}");
 
-        return new ClaveTemporalDto(usuario.Id, usuario.Cedula, claveTemporal);
+        return claveTemporal is null ? null : new ClaveTemporalDto(usuario.Id, usuario.Cedula, claveTemporal, usuario.Ingreso);
     }
+
+    /// <summary>
+    /// Quien entra recibe una contraseña temporal. Quien no entra queda con una clave aleatoria que nadie conoce (la
+    /// columna la exige); además el ingreso lo rechaza.
+    /// </summary>
+    private static string? AsignarClaveInicial(Usuario usuario)
+    {
+        var clave = Claves.GenerarTemporal();
+        PoliticaClaves.Asignar(usuario, clave, debeCambiarla: true);
+        return usuario.Ingreso == FormaIngreso.Ninguno ? null : clave;
+    }
+
+    private static string DescripcionIngreso(FormaIngreso ingreso) => ingreso switch
+    {
+        FormaIngreso.CodigoLocal => "Cuenta del local: entra con el código del local",
+        FormaIngreso.Ninguno => "Solo registrado: no entra a Alimia",
+        _ => "Entra con su cédula"
+    };
 
     public async Task<UsuarioEdicionDto> ObtenerUsuarioAsync(int id, CancellationToken cancelacion)
     {
         var u = await UsuarioAsync(id, cancelacion);
-        return new UsuarioEdicionDto(u.Id, u.Cedula, u.Nombres, u.Apellidos, u.CargoId ?? 0, u.RolId, u.AreaTrabajoId, u.Telefono,
+        return new UsuarioEdicionDto(u.Id, u.Ingreso, u.Cedula, u.Nombres, u.Apellidos, u.CargoId, u.RolId, u.AreaTrabajoId, u.Telefono,
             u.CorreoElectronico, u.PuedeComprar, u.PuedeVerInventario, u.UsaDobleFactor);
     }
 
-    public async Task EditarUsuarioAsync(int id, DatosUsuarioDto datos)
+    /// <summary>Si antes no entraba y ahora sí, devuelve su contraseña temporal para entregarla en persona.</summary>
+    public async Task<ClaveTemporalDto?> EditarUsuarioAsync(int id, DatosUsuarioDto datos)
     {
         var usuario = await UsuarioAsync(id, CancellationToken.None);
         var (rol, campos) = await ValidarDatosUsuarioAsync(datos, usuario.Id);
 
         // El rol viaja en la sesión: si cambia, se cierran sus sesiones para que entre con los permisos nuevos.
-        var cambioRol = usuario.RolId != datos.RolId;
+        var cambioRol = usuario.RolId != rol.Id;
+        var ingreso = usuario.Ingreso;
         var permisoCompras = usuario.PuedeComprar;
         var permisoInventario = usuario.PuedeVerInventario;
         var dobleFactor = usuario.UsaDobleFactor;
         AplicarDatos(usuario, datos, rol, campos);
         // Cambiar cómo entra es cambiar sus métodos: se cierran sus sesiones (igual que al cambiar el rol).
+        var cambioIngreso = usuario.Ingreso != ingreso;
         var cambioDobleFactor = usuario.UsaDobleFactor != dobleFactor;
-        if (cambioRol || cambioDobleFactor) usuario.SelloSeguridad = Guid.NewGuid();
+        if (cambioRol || cambioDobleFactor || cambioIngreso) usuario.SelloSeguridad = Guid.NewGuid();
+        // Quien deja de entrar pierde su app autenticadora y sus passkeys; quien empieza, recibe contraseña temporal.
+        if (cambioIngreso && usuario.Ingreso == FormaIngreso.Ninguno) await ReiniciarMetodosDeAsync(usuario);
+        var claveTemporal = cambioIngreso && ingreso == FormaIngreso.Ninguno ? AsignarClaveInicial(usuario) : null;
 
-        var cambios = (cambioRol ? ". Cambió el rol" : "") +
+        var cambios = (cambioIngreso ? $". {DescripcionIngreso(usuario.Ingreso)}" : "") +
+                      (cambioRol ? ". Cambió el rol" : "") +
                       (usuario.PuedeComprar != permisoCompras ? (usuario.PuedeComprar ? ". Ahora puede registrar compras" : ". Ya no puede registrar compras") : "") +
                       (usuario.PuedeVerInventario != permisoInventario ? (usuario.PuedeVerInventario ? ". Ahora puede ver el inventario" : ". Ya no puede ver el inventario") : "") +
                       (cambioDobleFactor ? (usuario.UsaDobleFactor ? ". Ahora usa doble factor" : ". Ya no usa doble factor") : "");
         _auditoria.Registrar(EventosAuditoria.UsuarioEditado, true, usuario, $"Por el usuario {AdministradorId}{cambios}");
         await _contexto.SaveChangesAsync();
+
+        return claveTemporal is null ? null : new ClaveTemporalDto(usuario.Id, usuario.Cedula, claveTemporal, usuario.Ingreso);
     }
 
-    /// <summary>Reglas comunes de crear y editar; <paramref name="usuarioId"/> es null al crear.</summary>
+    /// <summary>
+    /// Reglas comunes de crear y editar; <paramref name="usuarioId"/> es null al crear. Devuelve el rol que queda: el
+    /// elegido, o el perfil más bajo si no entra a Alimia (no lo usa, pero la columna lo exige).
+    /// </summary>
     private async Task<(Rol Rol, CamposUsuarioDto Campos)> ValidarDatosUsuarioAsync(DatosUsuarioDto datos, int? usuarioId)
     {
+        var campos = await CamposUsuarioAsync(CancellationToken.None);
+        var local = datos.Ingreso == FormaIngreso.CodigoLocal;
+        if (local && !campos.TienePuntoVenta)
+            throw new ReglaNegocioException("La cuenta del local es para el Punto de venta, y esta empresa no lo tiene.");
+
         var cedula = datos.Cedula.Trim();
-        // Con la cédula se sabe a qué empresa entra: tiene una sola cuenta en todo Alimia.
+        if (!local && cedula.Length < LargoMinimoCedula)
+            throw new ReglaNegocioException($"La cédula lleva al menos {LargoMinimoCedula} números.");
+        // Con la cédula (o el código del local) se sabe a qué empresa entra: es única en todo Alimia.
         if (await _contexto.CedulasIngreso.AnyAsync(c => c.Cedula == cedula && c.UsuarioId != usuarioId))
-            throw new ConflictoException($"La cédula {cedula} ya tiene una cuenta en Alimia.");
+            throw new ConflictoException(local ? $"El código {cedula} ya está en uso en Alimia. Escoge otro."
+                                               : $"La cédula {cedula} ya tiene una cuenta en Alimia.");
         var correo = CorreoNormalizado(datos);
         if (correo is not null && await _contexto.Usuarios.AnyAsync(u => u.EmpresaId != null && u.CorreoElectronico == correo && u.Id != usuarioId))
             throw new ConflictoException("Ese correo ya está registrado en otro usuario.");
-        var rol = await _contexto.Roles.FirstOrDefaultAsync(r => r.Id == datos.RolId)
-                  ?? throw new ReglaNegocioException($"El rol {datos.RolId} no existe.");
+
+        var rol = datos.Ingreso == FormaIngreso.Ninguno
+            ? await _contexto.Roles.OrderBy(r => r.NivelAcceso).FirstAsync()
+            : await _contexto.Roles.FirstOrDefaultAsync(r => r.Id == datos.RolId)
+              ?? throw new ReglaNegocioException("Seleccione un rol.");
         if (rol.NivelAcceso >= NivelPropio)
             throw new AccesoDenegadoException("Solo puedes asignar un rol inferior al tuyo.");
+        if (local && rol.NivelAcceso >= NivelesAcceso.Supervisor)
+            throw new ReglaNegocioException("La cuenta del local no puede ser de Administrador: la usan los empleados.");
+        if (local) return (rol, campos);
+
+        if (string.IsNullOrWhiteSpace(datos.Apellidos)) throw new ReglaNegocioException("Escribe los apellidos.");
         if (!await CargosAsignables().AnyAsync(c => c.Id == datos.CargoId))
-            throw new ReglaNegocioException($"El cargo {datos.CargoId} no existe, está inactivo o no se puede asignar.");
-        var campos = await CamposUsuarioAsync(CancellationToken.None);
+            throw new ReglaNegocioException("Seleccione un cargo activo.");
         if (rol.NivelAcceso >= NivelesAcceso.Supervisor || !campos.PideArea) return (rol, campos);
         if (datos.AreaTrabajoId is null)
             throw new ReglaNegocioException("Seleccione un área de trabajo.");
@@ -284,20 +330,27 @@ public class AdministracionServicio : IAdministracionServicio
         return (rol, campos);
     }
 
+    /// <summary>La cédula de una persona; el código de un local puede ser más corto (desde 3 números, ver DatosUsuarioDto).</summary>
+    private const int LargoMinimoCedula = 5;
+
     private static void AplicarDatos(Usuario usuario, DatosUsuarioDto datos, Rol rol, CamposUsuarioDto campos)
     {
+        var local = datos.Ingreso == FormaIngreso.CodigoLocal;
+        var entra = datos.Ingreso != FormaIngreso.Ninguno;
         var empleado = rol.NivelAcceso < NivelesAcceso.Supervisor;
+        usuario.Ingreso = datos.Ingreso;
         usuario.Cedula = datos.Cedula.Trim();
         usuario.Nombres = datos.Nombres.Trim();
-        usuario.Apellidos = datos.Apellidos.Trim();
-        usuario.CargoId = datos.CargoId;
-        usuario.AreaTrabajoId = empleado && campos.PideArea ? datos.AreaTrabajoId : null;
+        // La cuenta de un local no es una persona: no lleva apellidos, cargo, área ni permiso de compras.
+        usuario.Apellidos = local ? string.Empty : datos.Apellidos!.Trim();
+        usuario.CargoId = local ? null : datos.CargoId;
+        usuario.AreaTrabajoId = !local && empleado && campos.PideArea ? datos.AreaTrabajoId : null;
         // Quien supervisa siempre puede comprar: el permiso es solo para los empleados (y si la empresa tiene Registro).
-        usuario.PuedeComprar = empleado && campos.PermiteCompras && datos.PuedeComprar;
-        usuario.PuedeVerInventario = empleado && campos.PermiteInventarioPuntoVenta && datos.PuedeVerInventario;
+        usuario.PuedeComprar = entra && !local && empleado && campos.PermiteCompras && datos.PuedeComprar;
+        usuario.PuedeVerInventario = entra && empleado && campos.TienePuntoVenta && datos.PuedeVerInventario;
         // Quien supervisa lo usa siempre. Con el doble factor apagado la casilla no sale: se deja lo que tenía.
-        usuario.UsaDobleFactor = empleado && (campos.PideDobleFactor ? datos.UsaDobleFactor : usuario.UsaDobleFactor);
-        usuario.RolId = datos.RolId;
+        usuario.UsaDobleFactor = entra && empleado && (campos.PideDobleFactor ? datos.UsaDobleFactor : usuario.UsaDobleFactor);
+        usuario.RolId = rol.Id;
         usuario.Telefono = string.IsNullOrWhiteSpace(datos.Telefono) ? null : datos.Telefono.Trim();
         usuario.CorreoElectronico = CorreoNormalizado(datos);
     }
@@ -308,6 +361,8 @@ public class AdministracionServicio : IAdministracionServicio
     public async Task<ClaveTemporalDto> AsignarClaveTemporalAsync(int id)
     {
         var usuario = await UsuarioAsync(id, CancellationToken.None);
+        if (usuario.Ingreso == FormaIngreso.Ninguno)
+            throw new ReglaNegocioException($"{usuario.NombreCompleto} no entra a Alimia. Para darle acceso, edita sus datos.");
         var claveTemporal = Claves.GenerarTemporal();
         PoliticaClaves.Asignar(usuario, claveTemporal, debeCambiarla: true);
 
@@ -316,7 +371,7 @@ public class AdministracionServicio : IAdministracionServicio
             "Un administrador te asignó una contraseña temporal; te la entregará personalmente. Al entrar deberás cambiarla. Se cerraron tus sesiones abiertas.");
         await _contexto.SaveChangesAsync();
 
-        return new ClaveTemporalDto(usuario.Id, usuario.Cedula, claveTemporal);
+        return new ClaveTemporalDto(usuario.Id, usuario.Cedula, claveTemporal, usuario.Ingreso);
     }
 
     /// <summary>Botón «Reiniciar métodos de autenticación», para cuando el administrador ya verificó la identidad.</summary>

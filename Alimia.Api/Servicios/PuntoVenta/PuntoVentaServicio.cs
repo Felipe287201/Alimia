@@ -1,6 +1,7 @@
 ﻿using Alimia.Api.Data;
 using Alimia.Api.Excepciones;
 using Alimia.Api.Models;
+using Alimia.Api.Seguridad;
 using Microsoft.EntityFrameworkCore;
 
 namespace Alimia.Api.Servicios.PuntoVenta;
@@ -8,7 +9,7 @@ namespace Alimia.Api.Servicios.PuntoVenta;
 /// <summary>
 /// Mostrador con pistola e impresora POS. No repite reglas: vender es una venta de Ventas (descuenta el inventario y
 /// entra sola a Caja) y devolver es una devolución de Ventas. Aquí solo se busca la prenda por lo que lee la pistola,
-/// se crea la prenda con su código de barras y se arman el tiquete y el resumen. La tabla y las etiquetas: InventarioPrendasServicio.
+/// se crea la prenda con su código de barras (o se le suma lo que vuelve a llegar) y se arman el tiquete y el resumen. La tabla y las etiquetas: InventarioPrendasServicio.
 /// </summary>
 public class PuntoVentaServicio : IPuntoVentaServicio
 {
@@ -20,12 +21,16 @@ public class PuntoVentaServicio : IPuntoVentaServicio
     private readonly IVentaServicio _ventas;
     private readonly ICajaVentas _caja;
     private readonly IProductoServicio _productos;
+    private readonly IHttpContextAccessor _http;
     /// <summary>Las prendas se cuentan por unidad.</summary>
     private const string Unidad = "und";
+    private const string Recurso = "La prenda";
 
-    public PuntoVentaServicio(AlimiaDbContext contexto, IVentaServicio ventas, ICajaVentas caja, IProductoServicio productos)
+    public PuntoVentaServicio(AlimiaDbContext contexto, IVentaServicio ventas, ICajaVentas caja, IProductoServicio productos,
+        IHttpContextAccessor http)
     {
         _productos = productos;
+        _http = http;
         _contexto = contexto;
         _ventas = ventas;
         _caja = caja;
@@ -54,7 +59,7 @@ public class PuntoVentaServicio : IPuntoVentaServicio
     }
 
     private static IQueryable<PrendaDto> Prendas(IQueryable<Producto> consulta) =>
-        consulta.Select(p => new PrendaDto(p.Id, p.Codigo, p.CodigoBarras, Tallas.ConNombre(p.Nombre, p.Talla), p.Categoria!.Nombre, p.PrecioVenta,
+        consulta.Select(p => new PrendaDto(p.Id, p.Codigo, p.CodigoBarras, Tallas.ConNombre(p.Nombre, p.Talla, p.Color), p.Categoria!.Nombre, p.PrecioVenta,
             p.StockActual, p.UnidadMedida!.Abreviatura));
 
     /// <summary>
@@ -91,6 +96,9 @@ public class PuntoVentaServicio : IPuntoVentaServicio
     /// </summary>
     public async Task<PrendaCreadaDto> CrearPrendaAsync(PrendaNuevaDto datos)
     {
+        if (await BuscarExistenteAsync(datos.Nombre, datos.Talla, datos.Color, CancellationToken.None) is { } existente)
+            throw new ConflictoException($"Ya existe «{existente.Nombre}». Súmale las unidades en vez de crearla otra vez.");
+        var color = await ColoresTienda.ValidarAsync(_contexto, datos.Color);
         var codigo = Ean13.Siguiente(await CodigosBarras.MayorAsync(_contexto));
         var prenda = await _productos.CrearAsync(new ProductoCrearDto
         {
@@ -105,8 +113,82 @@ public class PuntoVentaServicio : IPuntoVentaServicio
         var producto = await _contexto.Productos.FirstAsync(p => p.Id == prenda.Id);
         producto.CodigoBarras = codigo;
         producto.Talla = Tallas.Limpiar(datos.Talla);
+        producto.Color = color;
         await _contexto.SaveChangesAsync();
         return new PrendaCreadaDto(prenda.Id, datos.Cantidad);
+    }
+
+    /// <summary>La prenda activa con el mismo nombre, talla y color, si ya existe (así no se crea otra fila con otro código).</summary>
+    public async Task<PrendaExistenteDto?> BuscarExistenteAsync(string nombre, string? talla, string? color, CancellationToken cancelacion)
+    {
+        var limpio = nombre.Trim();
+        var tallaLimpia = Tallas.Limpiar(talla);
+        var colorLimpio = Colores.Limpiar(color);
+        return await _contexto.Productos.AsNoTracking()
+            .Where(p => p.Activo && p.Nombre == limpio && p.Talla == tallaLimpia && p.Color == colorLimpio)
+            .Select(p => new PrendaExistenteDto(p.Id, Tallas.ConNombre(p.Nombre, p.Talla, p.Color), p.StockActual, p.PrecioVenta))
+            .FirstOrDefaultAsync(cancelacion);
+    }
+
+    /// <summary>
+    /// Consultar: cuántas hay de cada color de la prenda (mismo nombre y talla), para ver todas juntas. Vacío si la leída no tiene color.
+    /// </summary>
+    public async Task<IReadOnlyList<ColorPrendaDto>> ColoresAsync(int id, CancellationToken cancelacion)
+    {
+        var prenda = await _contexto.Productos.AsNoTracking().Where(p => p.Id == id)
+            .Select(p => new { p.Nombre, p.Talla, p.Color }).FirstAsync(cancelacion);
+        if (prenda.Color is null) return [];
+        return await _contexto.Productos.AsNoTracking()
+            .Where(p => p.Activo && p.Nombre == prenda.Nombre && p.Talla == prenda.Talla && p.Color != null)
+            .OrderBy(p => p.Color)
+            .Select(p => new ColorPrendaDto(p.Color!, _contexto.ColoresPrenda.Where(c => c.Nombre == p.Color).Select(c => c.Tono).FirstOrDefault(),
+                p.StockActual))
+            .ToListAsync(cancelacion);
+    }
+
+    /// <summary>
+    /// Llegaron más de una prenda que ya existe: entran como compra a la misma prenda (mismo código y etiquetas). Con
+    /// costo, el de la prenda queda en el promedio; con precio, cambia el de venta.
+    /// </summary>
+    public async Task<ExistenciasPrendaDto> SumarUnidadesAsync(int id, SumarUnidadesDto datos)
+    {
+        var producto = await BuscarActivaAsync(id);
+        if (datos.PrecioVenta is { } precio) producto.PrecioVenta = precio;
+        return await GuardarMovimientoAsync(producto, ReglasInventario.RegistrarLlegada(producto, datos.Cantidad, fechaVencimiento: null,
+            MotivoMovimiento.Compra, valorPagado: datos.Costo * datos.Cantidad));
+    }
+
+    /// <summary>
+    /// Sobran unidades (se escribió de más al registrar): se restan como ajuste, al costo de hoy, con quién lo hizo.
+    /// No se puede quitar más de lo que hay.
+    /// </summary>
+    public async Task<ExistenciasPrendaDto> QuitarUnidadesAsync(int id, QuitarUnidadesDto datos)
+    {
+        var producto = await BuscarActivaAsync(id);
+        return await GuardarMovimientoAsync(producto, ReglasInventario.RegistrarRetiro(producto, datos.Cantidad, MotivoMovimiento.Ajuste));
+    }
+
+    /// <summary>
+    /// El administrador escribe cuántas hay de verdad: «Hay» pasa a ese número y la diferencia queda como ajuste
+    /// (entrada si faltaban, salida si sobraban), al costo de hoy, con quién lo hizo. Si es el mismo número no se guarda nada.
+    /// </summary>
+    public async Task<ExistenciasPrendaDto> CorregirExistenciasAsync(int id, CorregirExistenciasDto datos)
+    {
+        var producto = await BuscarActivaAsync(id);
+        return ReglasInventario.RegistrarConteo(producto, datos.Hay) is { } movimiento
+            ? await GuardarMovimientoAsync(producto, movimiento)
+            : new ExistenciasPrendaDto(Tallas.ConNombre(producto.Nombre, producto.Talla, producto.Color), producto.StockActual);
+    }
+
+    private async Task<Producto> BuscarActivaAsync(int id) =>
+        await _contexto.Productos.FirstOrDefaultAsync(p => p.Id == id && p.Activo) ?? throw new RecursoNoEncontradoException(Recurso, id);
+
+    private async Task<ExistenciasPrendaDto> GuardarMovimientoAsync(Producto producto, MovimientoInventario movimiento)
+    {
+        movimiento.UsuarioRegistroId = (_http.HttpContext ?? throw new InvalidOperationException("Sin petición HTTP.")).User.UsuarioId();
+        _contexto.MovimientosInventario.Add(movimiento);
+        await _contexto.SaveChangesAsync();
+        return new ExistenciasPrendaDto(Tallas.ConNombre(producto.Nombre, producto.Talla, producto.Color), producto.StockActual);
     }
 
     public async Task<IReadOnlyList<string>> ListarCategoriasAsync(CancellationToken cancelacion) =>
@@ -136,12 +218,12 @@ public class PuntoVentaServicio : IPuntoVentaServicio
 
         var masVendidas = await _contexto.VentasProductos.AsNoTracking()
             .Where(l => !l.Venta!.Anulada && l.Venta.FechaVenta >= inicioMes)
-            .GroupBy(l => new { l.Producto!.Nombre, l.Producto.Talla })
-            .Select(g => new { g.Key.Nombre, g.Key.Talla, Unidades = g.Sum(l => l.Cantidad - l.CantidadDevuelta) })
+            .GroupBy(l => new { l.Producto!.Nombre, l.Producto.Talla, l.Producto.Color })
+            .Select(g => new { g.Key.Nombre, g.Key.Talla, g.Key.Color, Unidades = g.Sum(l => l.Cantidad - l.CantidadDevuelta) })
             .Where(m => m.Unidades > 0)
             .OrderByDescending(m => m.Unidades)
             .Take(MasVendidasResumen)
-            .Select(m => new MasVendidaDto(Tallas.ConNombre(m.Nombre, m.Talla), m.Unidades))
+            .Select(m => new MasVendidaDto(Tallas.ConNombre(m.Nombre, m.Talla, m.Color), m.Unidades))
             .ToListAsync(cancelacion);
 
         var totalMes = await ventas.Where(v => v.FechaVenta >= inicioMes).SumAsync(v => v.Total, cancelacion);

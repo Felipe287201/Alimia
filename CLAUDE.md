@@ -67,7 +67,9 @@ Modelo MVC (`Alimia.Api/`):
 5. Si cambia la base: script nuevo en `BaseDatos/` re-ejecutable (`IF OBJECT_ID(...) IS NULL`, `IF COL_LENGTH(...)`),
    y actualizar el modelo en `Models/` y `AlimiaDbContext`. **Tabla nueva = de una empresa:** su clase implementa
    `IDeEmpresa` (si no, la app no arranca) y la tabla se agrega a la lista `#TablasEmpresa` de `multi_empresa.sql`, que
-   se vuelve a ejecutar (pone EmpresaId, llaves compuestas, únicos por empresa y Seguridad por filas). Solo lo común a
+   se vuelve a ejecutar (pone EmpresaId, llaves compuestas, únicos por empresa y Seguridad por filas). Si el script que
+   la crea va después de `multi_empresa.sql` en el orden, lo hace él mismo (copiar `ColoresPrenda` en `colores_prendas.sql`:
+   EmpresaId con su valor por defecto, únicos por empresa y `ALTER SECURITY POLICY`). Solo lo común a
    todas va en `AlimiaDbContext.Globales`.
 6. Vista `Views/<Opción>/Index.cshtml` (usa `_Layout` sola) y su script en `wwwroot/js/paginas/`. Si es una opción
    del menú que se da por perfil, agregarla a `Models/ModulosSistema.cs` (con su ícono: el menú sale de ahí) y a
@@ -96,9 +98,9 @@ Modelo MVC (`Alimia.Api/`):
 - Los scripts traen `USE Alimia;`: para la base de prueba, cambiar esa línea al ejecutarlos (no al guardarlos).
 - Orden en una base nueva: `alimia_modelo.sql` → `seguridad_login.sql` → `imagenes_productos.sql` → `costos_inventario.sql` → `proveedores_precios.sql` → `referencias_recetas.sql` → `produccion.sql` → `clientes.sql` → `ventas.sql` → `planillas_ruta.sql` → `caja.sql` → `cuentas_cobrar_pagar.sql` → `comisiones.sql` → `planillas_cierre.sql` → `comisiones_tramos.sql` → `ventas_insumos.sql` → `resultados.sql` → `categorias_caja.sql` (las de la empresa) → `permiso_compras.sql`
   → `temporadas_login.sql` → `asistencia.sql` → `areas_trabajo.sql` (sedes, áreas y cargos iniciales; después se manejan en Administración › Sedes, áreas y cargos) → `accesos_perfiles.sql`
-  → `multi_empresa.sql` (varias empresas; los anteriores ya no se vuelven a ejecutar sobre una base con empresas) → `punto_venta.sql` → `empresas_modulos.sql` → `ingreso_cedula.sql` → `devoluciones_venta.sql` → `tallas_prendas.sql` → `descuentos_venta.sql` → `doble_factor_usuario.sql` → `inventario_punto_venta.sql` → datos de ejemplo (`datos_ejemplo_proveedores.sql`,
+  → `multi_empresa.sql` (varias empresas; los anteriores ya no se vuelven a ejecutar sobre una base con empresas) → `punto_venta.sql` → `empresas_modulos.sql` → `ingreso_cedula.sql` → `devoluciones_venta.sql` → `tallas_prendas.sql` → `descuentos_venta.sql` → `doble_factor_usuario.sql` → `inventario_punto_venta.sql` → `eliminar_empresa.sql` → `ingreso_local.sql` → `colores_prendas.sql` → datos de ejemplo (`datos_ejemplo_proveedores.sql`,
   `datos_ejemplo_consumo.sql`; `datos_ejemplo_asistencia.sql` crea personas ficticias y `datos_ejemplo_referencias.sql`
-  una fábrica de arepas y `datos_ejemplo_clientes.sql` sus listas de precios y clientes, `datos_ejemplo_ventas.sql` producción, ventas y una planilla de ruta, con código/NIT/nombre «EJ-»: borrarlos antes de entregar al cliente, cada script trae cómo).
+  una fábrica de arepas y `datos_ejemplo_clientes.sql` sus listas de precios y clientes, `datos_ejemplo_ventas.sql` producción, ventas y una planilla de ruta, `datos_ejemplo_colores.sql` colores para las blusas del Punto de venta (descripción «EJ-»), con código/NIT/nombre «EJ-»: borrarlos antes de entregar al cliente, cada script trae cómo).
   Todos menos `alimia_modelo.sql` se pueden volver a ejecutar sin riesgo.
 - **Varias empresas** (`multi_empresa.sql`): cada tabla de datos lleva `EmpresaId`. La app filtra sola por la empresa de
   la sesión (`AlimiaDbContext`) y SQL Server lo vuelve a exigir con Seguridad por filas. Para consultar o cargar datos a
@@ -111,7 +113,10 @@ Modelo MVC (`Alimia.Api/`):
 ## Roles y jerarquía
 
 Desarrollador (100) > Administrador (50) > Inventario (30) > Consulta (10). Todos entran solo con **cédula y contraseña**: la cédula
-tiene una sola cuenta en todo Alimia y dice de qué empresa es (tabla `CedulasIngreso`, la llena un disparador). El
+tiene una sola cuenta en todo Alimia y dice de qué empresa es (tabla `CedulasIngreso`, la llena un disparador).
+`Usuarios.Ingreso` dice cómo entra: `Cedula` (una persona), `CodigoLocal` (la cuenta de un local del Punto de venta, que
+usan los empleados: entra con el código del local, guardado en la columna `Cedula`; nunca Administrador y no es vendedor)
+o `Ninguno` (solo registrado para escogerlo como vendedor; el ingreso lo trata como si no existiera). El
 Desarrollador es **global** (sin empresa): su panel general es Administración › Empresas, y puede entrar a una para darle
 soporte («Volver a mis empresas» en el menú de la cuenta). Nadie gestiona a alguien de su mismo
 nivel o superior ni resuelve sus solicitudes. Las opciones del menú (Inventario, Registro, Producción, Ventas, Clientes, Caja, Resultados, Asistencia, Punto de venta) se dan

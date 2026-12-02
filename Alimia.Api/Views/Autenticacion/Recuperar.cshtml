@@ -9,8 +9,8 @@
     <p class="text-body-secondary small mb-3">Deja tu solicitud. Un administrador te llamará para confirmar que eres tú
       y te entregará <strong>en persona</strong> una contraseña temporal, que cambiarás al entrar.</p>
     <partial name="_ErroresFormulario" />
-    <partial name="_CampoAcceso" model='new CampoAcceso("cedula", "Cédula", "usuario", "Ej. 1015479081", "username",
-      ModoTeclado: "numeric", Maximo: CampoAcceso.MaximoCedula, Enfocar: true, Nombre: nameof(Model.Cedula), Valor: Model.Cedula, Error: "Escribe tu cédula.")' />
+    <partial name="_CampoAcceso" model='new CampoAcceso("cedula", "Cédula o código del local", "usuario", "Ej. 1015479081", "username",
+      ModoTeclado: "numeric", Maximo: CampoAcceso.MaximoCedula, Enfocar: true, Nombre: nameof(Model.Cedula), Valor: Model.Cedula, Error: "Escribe tu cédula o el código del local.")' />
     <partial name="_CampoAcceso" model='new CampoAcceso("telefono", "Teléfono de contacto", "celular", "Ej. 300 123 4567", "tel",
       Tipo: "tel", Maximo: CampoAcceso.MaximoTelefono, Nombre: nameof(Model.Telefono), Valor: Model.Telefono, Error: "Escribe un teléfono de contacto.")' />
     <label class="form-label small fw-semibold mb-1" asp-for="Mensaje">Mensaje para el administrador (opcional)</label>

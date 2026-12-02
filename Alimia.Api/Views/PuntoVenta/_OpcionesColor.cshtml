@@ -1,0 +1,6 @@
+@model IReadOnlyList<ColorTiendaDto>
+@* Los colores de la tienda para escoger (crear o editar una prenda, filtro del Inventario); la primera opción la pone cada lista. *@
+@foreach (var c in Model)
+{
+  <option value="@c.Nombre">@c.Nombre</option>
+}

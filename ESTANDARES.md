@@ -65,6 +65,15 @@ Uso: `texto-estado` (texto), `tarjeta-estado` (franja izquierda de 4 px), `insig
    y se ponen rojas solo al pasar el mouse.
 5. Los enlaces secundarios («Ver todos») van en gris (`link-secondary`).
 
+### 2.2d Colores de las prendas (Punto de venta)
+
+Cada tienda crea sus colores (nombre y tono) en Punto de venta › Entrada › Colores (tabla `ColoresPrenda`) y las
+prendas los escogen de esa lista. Es la **única excepción** a «nada de hex en el HTML»: el tono es un dato de la
+tienda, validado como `#rrggbb` (`Colores.PatronTono`), y llega en `style="--color-prenda:…"`. Al crear un color, el
+tono se escoge primero en la paleta de `Colores.Sugeridos` (círculos `circulo-escoger`) o en «Otro» (selector del navegador). Se pinta con
+`circulo-color` (borde gris para que el blanco se vea en ambos temas); si el color no tiene tono, `sin-tono`
+(círculo vacío con borde punteado).
+
 ### 2.3 Colores por rol (avatar del encabezado)
 
 | Rol | Color |
@@ -176,7 +185,8 @@ el ancho de la pantalla (el menú lateral cambia cuánto espacio queda). Por eso
 - **Lo que solo aplica en modo tarjeta** (textos de botones, «seleccionar todos») lleva `solo-apilada`
   y va **dentro** del `table-responsive`.
 - **Encabezados con título + acción:** el título con `text-nowrap`, la acción con `ms-auto text-nowrap flex-shrink-0`.
-- **Modales:** `modal-dialog-centered modal-fullscreen-sm-down` (pantalla completa en celular).
+- **Modales:** `modal-dialog-centered modal-fullscreen-sm-down` (pantalla completa en celular) y `data-bs-backdrop="static"`:
+  tocar afuera no las cierra (se cierran con ✕, Cancelar o Esc). `<ventana>`, `preguntar()` y la ayuda ya lo traen.
 - **Menús desplegables dentro de tablas:** `data-bs-popper-config='{"strategy":"fixed"}'`.
 - **Grillas:** empezar en `col-12` y ampliar con `col-sm-*`, `col-md-*`, `col-lg-*`.
 - Textos largos: `text-truncate` (una línea) o `text-break` (varias líneas).

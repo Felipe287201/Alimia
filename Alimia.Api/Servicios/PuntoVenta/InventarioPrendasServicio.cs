@@ -27,13 +27,9 @@ public class InventarioPrendasServicio : IInventarioPrendasServicio
 
     public async Task<InventarioPrendasDto> ListarAsync(InventarioFiltro filtro, CancellationToken cancelacion)
     {
-        var hoy = DateTime.Today;
-        var inicioMes = new DateTime(hoy.Year, hoy.Month, 1);
         var consulta = Filtrar(_contexto.Productos.AsNoTracking(), filtro);
-        var filas = await consulta.Select(p => new FilaPrendaDto(p.Id, p.CodigoBarras ?? p.Codigo, p.Nombre, p.Talla, p.CategoriaId,
-                p.Categoria!.Nombre, p.PrecioCompra, p.PrecioVenta, p.StockActual,
-                _contexto.VentasProductos.Where(l => l.ProductoId == p.Id && !l.Venta!.Anulada && l.Venta.FechaVenta >= inicioMes)
-                    .Sum(l => (decimal?)(l.Cantidad - l.CantidadDevuelta)) ?? 0))
+        var filas = await consulta.Select(p => new FilaPrendaDto(p.Id, p.CodigoBarras ?? p.Codigo, p.Nombre, p.Color, p.Talla, p.CategoriaId,
+                p.Categoria!.Nombre, p.PrecioCompra, p.PrecioVenta, p.StockActual))
             .ToListAsync(cancelacion);
         return new InventarioPrendasDto(Ordenar(filas, filtro), filtro);
     }
@@ -49,6 +45,7 @@ public class InventarioPrendasServicio : IInventarioPrendasServicio
         }
         if (filtro.CategoriaId is { } categoriaId) consulta = consulta.Where(p => p.CategoriaId == categoriaId);
         if (Tallas.Limpiar(filtro.Talla) is { } talla) consulta = consulta.Where(p => p.Talla == talla);
+        if (Colores.Limpiar(filtro.Color) is { } color) consulta = consulta.Where(p => p.Color == color);
         if (filtro.Pocas) consulta = consulta.Where(p => p.StockActual <= FilaPrendaDto.UmbralPocas);
         return consulta;
     }
@@ -58,16 +55,18 @@ public class InventarioPrendasServicio : IInventarioPrendasServicio
         await _contexto.Productos.AsNoTracking().Where(p => p.Activo && p.Talla != null)
             .Select(p => p.Talla!).Distinct().OrderBy(t => t).ToListAsync(cancelacion);
 
+
     private static IReadOnlyList<FilaPrendaDto> Ordenar(IEnumerable<FilaPrendaDto> filas, InventarioFiltro filtro)
     {
         Func<FilaPrendaDto, object?> clave = filtro.Orden switch
         {
+            OrdenInventario.Color => f => f.Color,
             OrdenInventario.Talla => f => f.Talla,
             OrdenInventario.Categoria => f => f.Categoria,
             OrdenInventario.Costo => f => f.Costo,
             OrdenInventario.Precio => f => f.Precio,
             OrdenInventario.Hay => f => f.Hay,
-            OrdenInventario.Vendidas => f => f.VendidasMes,
+            OrdenInventario.ValorCosto => f => f.ValorCosto,
             OrdenInventario.Valor => f => f.Valor,
             _ => f => f.Nombre
         };
@@ -80,11 +79,11 @@ public class InventarioPrendasServicio : IInventarioPrendasServicio
     {
         var tabla = await ListarAsync(filtro, cancelacion);
         var texto = new StringBuilder();
-        Linea(texto, "Código", "Prenda", "Talla", "Categoría", "Costo", "Precio", "Hay", "Vendidas este mes", "Valor en tienda");
+        Linea(texto, "Código", "Prenda", "Color", "Talla", "Categoría", "Costo", "Precio", "Cantidad actual", "Total costo", "Total venta");
         foreach (var f in tabla.Filas)
-            Linea(texto, f.Codigo, f.Nombre, f.Talla ?? "", f.Categoria, Numero(f.Costo), f.Precio is { } precio ? Numero(precio) : "",
-                Numero(f.Hay), Numero(f.VendidasMes), Numero(f.Valor));
-        Linea(texto, "", "TOTAL", "", "", "", "", Numero(tabla.TotalHay), Numero(tabla.TotalVendidas), Numero(tabla.TotalValor));
+            Linea(texto, f.Codigo, f.Nombre, f.Color ?? "", f.Talla ?? "", f.Categoria, Numero(f.Costo), f.Precio is { } precio ? Numero(precio) : "",
+                Numero(f.Hay), Numero(f.ValorCosto), Numero(f.Valor));
+        Linea(texto, "", "TOTAL", "", "", "", "", "", Numero(tabla.TotalHay), Numero(tabla.TotalCosto), Numero(tabla.TotalValor));
         return Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(texto.ToString())).ToArray();
     }
 
@@ -93,13 +92,14 @@ public class InventarioPrendasServicio : IInventarioPrendasServicio
     private static void Linea(StringBuilder texto, params string[] celdas) =>
         texto.AppendLine(string.Join(SeparadorExcel, celdas.Select(c => c.Contains(SeparadorExcel) || c.Contains('"') ? $"\"{c.Replace("\"", "\"\"")}\"" : c)));
 
-    /// <summary>Nombre, talla, categoría y precios. Las existencias no: esas cambian con ventas y entradas (quedan registradas).</summary>
+    /// <summary>Nombre, color, talla, categoría y precios. Las existencias no: esas cambian con ventas y entradas (quedan registradas).</summary>
     public async Task EditarAsync(int id, EditarPrendaDto datos)
     {
         var producto = await _contexto.Productos.FirstOrDefaultAsync(p => p.Id == id && p.Activo)
                        ?? throw new RecursoNoEncontradoException("La prenda", id);
         producto.Nombre = datos.Nombre.Trim();
         producto.Talla = Tallas.Limpiar(datos.Talla);
+        producto.Color = await ColoresTienda.ValidarAsync(_contexto, datos.Color);
         producto.CategoriaId = await Categorias.IdAsync(_contexto, datos.Categoria);
         producto.PrecioVenta = datos.PrecioVenta;
         if (datos.Costo is { } costo) producto.PrecioCompra = costo;
@@ -150,6 +150,54 @@ public class InventarioPrendasServicio : IInventarioPrendasServicio
     private async Task<Categoria> CategoriaActivaAsync(int id) =>
         await _contexto.Categorias.FirstOrDefaultAsync(c => c.Id == id && c.Activo) ?? throw new RecursoNoEncontradoException("La categoría", id);
 
+    // ---------------------------------------------------------------- Colores (cada tienda crea los suyos, con su tono)
+
+    /// <summary>Los de la tienda, con cuántas prendas activas los usan: para escogerlos, filtrar y administrarlos.</summary>
+    public async Task<IReadOnlyList<ColorTiendaDto>> ListarColoresAsync(CancellationToken cancelacion) =>
+        await _contexto.ColoresPrenda.AsNoTracking().OrderBy(c => c.Nombre)
+            .Select(c => new ColorTiendaDto(c.Id, c.Nombre, c.Tono, _contexto.Productos.Count(p => p.Activo && p.Color == c.Nombre)))
+            .ToListAsync(cancelacion);
+
+    public async Task CrearColorAsync(ColorGuardarDto datos)
+    {
+        var nombre = Colores.Limpiar(datos.Nombre)!;
+        if (await _contexto.ColoresPrenda.AnyAsync(c => c.Nombre == nombre))
+            throw new ConflictoException($"Ya existe el color {nombre}.");
+        _contexto.ColoresPrenda.Add(new ColorPrenda { Nombre = nombre, Tono = datos.Tono.ToLowerInvariant() });
+        await _contexto.SaveChangesAsync();
+    }
+
+    /// <summary>Cambiar el nombre lo cambia también en las prendas que lo tienen (activas o no), en el mismo guardado.</summary>
+    public async Task EditarColorAsync(int id, ColorGuardarDto datos)
+    {
+        var color = await ColorAsync(id);
+        var nombre = Colores.Limpiar(datos.Nombre)!;
+        if (await _contexto.ColoresPrenda.AnyAsync(c => c.Nombre == nombre && c.Id != id))
+            throw new ConflictoException($"Ya existe el color {nombre}.");
+        if (nombre != color.Nombre)
+        {
+            var prendas = await _contexto.Productos.Where(p => p.Color == color.Nombre).ToListAsync();
+            prendas.ForEach(p => p.Color = nombre);
+            color.Nombre = nombre;
+        }
+        color.Tono = datos.Tono.ToLowerInvariant();
+        await _contexto.SaveChangesAsync();
+    }
+
+    /// <summary>Solo si ninguna prenda activa lo usa: primero se les cambia el color con ✏️ en el Inventario.</summary>
+    public async Task EliminarColorAsync(int id)
+    {
+        var color = await ColorAsync(id);
+        var prendas = await _contexto.Productos.CountAsync(p => p.Activo && p.Color == color.Nombre);
+        if (prendas > 0)
+            throw new ConflictoException($"{color.Nombre} lo usan {prendas} prenda(s). Cámbiales el color con ✏️ en el Inventario primero.");
+        _contexto.ColoresPrenda.Remove(color);
+        await _contexto.SaveChangesAsync();
+    }
+
+    private async Task<ColorPrenda> ColorAsync(int id) =>
+        await _contexto.ColoresPrenda.FirstOrDefaultAsync(c => c.Id == id) ?? throw new RecursoNoEncontradoException("El color", id);
+
     // ---------------------------------------------------------------- Etiquetas
 
     public async Task<EtiquetasDto> EtiquetasAsync(int productoId, int cantidad)
@@ -161,12 +209,17 @@ public class InventarioPrendasServicio : IInventarioPrendasServicio
         return await ArmarAsync([producto], _ => cantidad);
     }
 
-    public async Task<EtiquetasDto> EtiquetasDeExistenciasAsync() =>
-        await EtiquetasDeAsync(_contexto.Productos.Where(p => p.Activo && p.StockActual > 0), p => (int)Math.Ceiling(p.StockActual));
+    public async Task<EtiquetasDto> EtiquetasDeExistenciasAsync(bool unaPorPrenda) =>
+        await EtiquetasDeAsync(_contexto.Productos.Where(p => p.Activo && p.StockActual > 0),
+            unaPorPrenda ? UnaSola : p => (int)Math.Ceiling(p.StockActual));
 
     /// <summary>Si se marcó una agotada, sale una para tenerla.</summary>
-    public async Task<EtiquetasDto> EtiquetasDeMarcadasAsync(IReadOnlyList<int> ids) =>
-        await EtiquetasDeAsync(_contexto.Productos.Where(p => p.Activo && ids.Contains(p.Id)), p => Math.Max(1, (int)Math.Ceiling(p.StockActual)));
+    public async Task<EtiquetasDto> EtiquetasDeMarcadasAsync(IReadOnlyList<int> ids, bool unaPorPrenda) =>
+        await EtiquetasDeAsync(_contexto.Productos.Where(p => p.Activo && ids.Contains(p.Id)),
+            unaPorPrenda ? UnaSola : p => Math.Max(1, (int)Math.Ceiling(p.StockActual)));
+
+    /// <summary>Un solo código por prenda: esa etiqueta se escanea al vender cualquiera de sus unidades.</summary>
+    private static int UnaSola(Producto _) => 1;
 
     private async Task<EtiquetasDto> EtiquetasDeAsync(IQueryable<Producto> consulta, Func<Producto, int> cantidad)
     {
@@ -185,6 +238,6 @@ public class InventarioPrendasServicio : IInventarioPrendasServicio
         await _contexto.SaveChangesAsync();
         var empresaId = _contexto.EmpresaActual;
         var empresa = await _contexto.Empresas.AsNoTracking().Where(e => e.Id == empresaId).Select(e => e.Nombre).FirstAsync();
-        return new EtiquetasDto(empresa, productos.Select(p => new EtiquetaPrendaDto(Tallas.ConNombre(p.Nombre, p.Talla), p.CodigoBarras!, p.PrecioVenta, cantidad(p))).ToList());
+        return new EtiquetasDto(empresa, productos.Select(p => new EtiquetaPrendaDto(Tallas.ConNombre(p.Nombre, p.Talla, p.Color), p.CodigoBarras!, p.PrecioVenta, cantidad(p))).ToList());
     }
 }

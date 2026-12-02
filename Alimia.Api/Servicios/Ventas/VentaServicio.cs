@@ -47,7 +47,9 @@ public class VentaServicio : IVentaServicio
     }
 
     /// <summary>Quienes pueden quedar como vendedor: las personas activas de la empresa (no el Desarrollador, que es global).</summary>
-    private IQueryable<Usuario> Vendedores() => _contexto.Usuarios.Where(u => u.Activo && u.EmpresaId != null);
+    // La cuenta de un local no es una persona: no vende a su nombre (los empleados escogen quién vendió).
+    private IQueryable<Usuario> Vendedores() =>
+        _contexto.Usuarios.Where(u => u.Activo && u.EmpresaId != null && u.Ingreso != FormaIngreso.CodigoLocal);
 
     public async Task<IReadOnlyList<OpcionVendedorDto>> ListarVendedoresAsync(CancellationToken cancelacion) =>
         await Vendedores().AsNoTracking().OrderBy(u => u.Nombres).ThenBy(u => u.Apellidos)

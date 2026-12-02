@@ -317,6 +317,7 @@ function preguntar({ titulo, texto, confirmar = "Aceptar", cancelar = "Cancelar"
   ventana.className = "modal fade dialogo-pregunta";
   ventana.tabIndex = -1;
   ventana.setAttribute("aria-hidden", "true");
+  ventana.dataset.bsBackdrop = "static";
   ventana.innerHTML = `
     <div class="modal-dialog modal-dialog-centered modal-sm">
       <div class="modal-content text-center p-4" role="alertdialog" aria-labelledby="preguntaTitulo" aria-describedby="preguntaTexto">

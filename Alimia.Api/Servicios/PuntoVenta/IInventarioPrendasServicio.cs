@@ -12,9 +12,13 @@ public interface IInventarioPrendasServicio
     Task DesactivarCategoriaAsync(int id);
     /// <summary>Etiquetas de una prenda, cuantas se pidan.</summary>
     Task<EtiquetasDto> EtiquetasAsync(int productoId, int cantidad);
-    /// <summary>Etiquetas de todas las prendas con existencias: una por unidad.</summary>
-    Task<EtiquetasDto> EtiquetasDeExistenciasAsync();
-    /// <summary>Etiquetas de las prendas marcadas: una por unidad.</summary>
-    Task<EtiquetasDto> EtiquetasDeMarcadasAsync(IReadOnlyList<int> ids);
+    /// <summary>Etiquetas de todas las prendas con existencias: una por unidad o, con unaPorPrenda, una sola por prenda.</summary>
+    Task<EtiquetasDto> EtiquetasDeExistenciasAsync(bool unaPorPrenda);
+    /// <summary>Etiquetas de las prendas marcadas: una por unidad o, con unaPorPrenda, una sola por prenda.</summary>
+    Task<EtiquetasDto> EtiquetasDeMarcadasAsync(IReadOnlyList<int> ids, bool unaPorPrenda);
     Task<IReadOnlyList<string>> ListarTallasAsync(CancellationToken cancelacion);
+    Task<IReadOnlyList<ColorTiendaDto>> ListarColoresAsync(CancellationToken cancelacion);
+    Task CrearColorAsync(ColorGuardarDto datos);
+    Task EditarColorAsync(int id, ColorGuardarDto datos);
+    Task EliminarColorAsync(int id);
 }

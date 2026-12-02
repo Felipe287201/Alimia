@@ -39,14 +39,18 @@ public class PuntoVentaController : PaginaInternaController
         return View(new PuntoVentaVista(EsAdministrador ? await _puntoVentaServicio.ResumenAsync(cancelacion) : null, await _puntoVentaServicio.ListarCuentasAsync(cancelacion),
             await _puntoVentaServicio.ListarVendedoresAsync(cancelacion),
             await _inventarioServicio.ListarCategoriasAsync(cancelacion), await _inventarioServicio.ListarTallasAsync(cancelacion),
-            veInventario ? await _inventarioServicio.ListarAsync(new InventarioFiltro(), cancelacion) : null));
+            await _inventarioServicio.ListarColoresAsync(cancelacion),
+            veInventario ? await InventarioAsync(new InventarioFiltro(), cancelacion) : null));
     }
+
+    private async Task<InventarioPrendasVista> InventarioAsync(InventarioFiltro filtro, CancellationToken cancelacion) =>
+        new(await _inventarioServicio.ListarAsync(filtro, cancelacion), EsAdministrador);
 
     /// <summary>La tabla de inventario con el filtro y el orden pedidos.</summary>
     [HttpGet("inventario")]
     [Authorize(Policy = Politicas.InventarioPuntoVenta)]
     public async Task<IActionResult> Inventario([FromQuery] InventarioFiltro filtro, CancellationToken cancelacion) =>
-        PartialView("_Inventario", await _inventarioServicio.ListarAsync(filtro, cancelacion));
+        PartialView("_Inventario", await InventarioAsync(filtro, cancelacion));
 
     /// <summary>Resumen: lo que vendió cada persona el día escogido.</summary>
     [HttpGet("vendedores")]
@@ -59,13 +63,23 @@ public class PuntoVentaController : PaginaInternaController
     public async Task<IActionResult> Categorias(CancellationToken cancelacion) =>
         PartialView("_Categorias", await _inventarioServicio.ListarCategoriasConPrendasAsync(cancelacion));
 
+    /// <summary>Entrada › Colores: una página de la lista de la tienda (con sus prendas), o todas como opciones para escogerlas.</summary>
+    [HttpGet("colores")]
+    public async Task<IActionResult> ListaColores(bool opciones, CancellationToken cancelacion, int pagina = 1)
+    {
+        var colores = await _inventarioServicio.ListarColoresAsync(cancelacion);
+        return opciones
+            ? PartialView("_OpcionesColor", colores)
+            : PartialView("_Colores", PaginaResultado<ColorTiendaDto>.DeLista(colores, pagina, PuntoVentaVista.ColoresPorPagina));
+    }
+
     [HttpGet("inventario/descargar")]
     [Authorize(Policy = Politicas.InventarioPuntoVenta)]
     public async Task<IActionResult> DescargarInventario([FromQuery] InventarioFiltro filtro, CancellationToken cancelacion) =>
         File(await _inventarioServicio.DescargarAsync(filtro, cancelacion), TipoExcel, $"Inventario {DateTime.Today:yyyy-MM-dd}.csv");
 
     /// <summary>
-    /// La prenda leída, pintada para el modo (línea de la venta o consulta). Si el nombre coincide con varias,
+    /// La prenda leída, pintada para el modo (línea de la venta, o consulta con cuántas hay de cada color). Si el nombre coincide con varias,
     /// la lista para escoger.
     /// </summary>
     [HttpGet("prenda")]
@@ -75,7 +89,9 @@ public class PuntoVentaController : PaginaInternaController
         return busqueda.Prendas switch
         {
             [] => throw new ReglaNegocioException($"No encontramos «{busqueda.Texto}». Revisa la etiqueta o búscala por su nombre."),
-            [var prenda] => PartialView(PuntoVentaVista.Parcial(modo), prenda),
+            [var prenda] when modo == ModoPuntoVenta.Vender => PartialView("_LineaVenta", prenda),
+            [var prenda] => PartialView("_PrendaConsulta",
+                new PrendaConsultaVista(prenda, await _puntoVentaServicio.ColoresAsync(prenda.Id, cancelacion))),
             var varias => PartialView("_Coincidencias", varias)
         };
     }
@@ -89,14 +105,14 @@ public class PuntoVentaController : PaginaInternaController
     public async Task<IActionResult> Etiquetas(int id, int cantidad = 1) =>
         View(await _inventarioServicio.EtiquetasAsync(id, cantidad));
 
-    /// <summary>Una etiqueta por unidad.</summary>
+    /// <summary>Una etiqueta por unidad, o una sola por prenda (un código para todas sus unidades).</summary>
     /// <param name="ids">Las prendas marcadas; vacío: todas las del inventario que tienen existencias.</param>
     [HttpGet("etiquetas")]
     [Authorize(Policy = Politicas.InventarioPuntoVenta)]
-    public async Task<IActionResult> EtiquetasDeExistencias([FromQuery] List<int> ids) =>
+    public async Task<IActionResult> EtiquetasDeExistencias([FromQuery] List<int> ids, bool unaPorPrenda = false) =>
         View("Etiquetas", ids.Count > 0
-            ? await _inventarioServicio.EtiquetasDeMarcadasAsync(ids)
-            : await _inventarioServicio.EtiquetasDeExistenciasAsync());
+            ? await _inventarioServicio.EtiquetasDeMarcadasAsync(ids, unaPorPrenda)
+            : await _inventarioServicio.EtiquetasDeExistenciasAsync(unaPorPrenda));
 
     /// <param name="recibido">Lo que entregó el cliente en efectivo, para imprimir el cambio (no se guarda).</param>
     [HttpGet("tiquete/{id:int}")]

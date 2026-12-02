@@ -126,7 +126,8 @@ public class AsistenciaServicio : IAsistenciaServicio
         if (!_proteccion.ConsumirCupo($"asistencia:{DatosPeticion.Ip(Http)}", ConsultasPorIp, VentanaConsultas))
             throw new DemasiadosIntentosException();
         var limpia = cedula.Trim();
-        return await UsuarioActivoAsync(u => u.Cedula == limpia);
+        // La cuenta de un local no es una persona: no marca asistencia.
+        return await UsuarioActivoAsync(u => u.Cedula == limpia && u.Ingreso != FormaIngreso.CodigoLocal);
     }
 
     // ---------------------------------------------------------------- Tablets autorizadas (Administrador)

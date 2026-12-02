@@ -200,7 +200,7 @@
 
   function crear() {
     document.body.insertAdjacentHTML("beforeend", `
-      <div class="modal fade" id="modalAyuda" tabindex="-1" aria-labelledby="ayudaTitulo" aria-hidden="true">
+      <div class="modal fade" id="modalAyuda" tabindex="-1" data-bs-backdrop="static" aria-labelledby="ayudaTitulo" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg modal-fullscreen-sm-down">
           <div class="modal-content">
             <div class="modal-header">

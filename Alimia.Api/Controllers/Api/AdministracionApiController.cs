@@ -42,11 +42,8 @@ public class AdministracionApiController : ControllerBase
         Ok(await _administracionServicio.CrearUsuarioAsync(datos));
 
     [HttpPut("usuarios/{id:int}")]
-    public async Task<IActionResult> EditarUsuario(int id, DatosUsuarioDto datos)
-    {
-        await _administracionServicio.EditarUsuarioAsync(id, datos);
-        return NoContent();
-    }
+    public async Task<ActionResult<ClaveTemporalDto>> EditarUsuario(int id, DatosUsuarioDto datos) =>
+        Ok(await _administracionServicio.EditarUsuarioAsync(id, datos));
 
     [HttpPost("usuarios/{id:int}/clave-temporal")]
     public async Task<ActionResult<ClaveTemporalDto>> AsignarClaveTemporal(int id) =>

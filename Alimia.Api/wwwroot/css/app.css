@@ -211,6 +211,8 @@ button.tarjeta-usuario { cursor: pointer; }
   .tabla-apilable td[data-label]::before { content: attr(data-label); font-weight: 600; color: var(--bs-secondary-color); text-align: left; flex-shrink: 0; }
   .tabla-apilable td.celda-acciones { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; padding-top: .5rem; border-top: 1px solid var(--bs-border-color); margin-top: .25rem; }
   .tabla-apilable .tabla-vacia td { text-align: center; }
+  /* Celdas que solo rellenan columnas (ej. en la fila de totales): como tarjeta no dejan renglones en blanco. */
+  .tabla-apilable td.celda-vacia { display: none; }
 }
 @container tabla (max-width: 56rem) {
   .tabla-ancha thead { display: none; }
@@ -265,6 +267,21 @@ button.tarjeta-usuario { cursor: pointer; }
 
 /* ---------- Gráfica de consumo (barras propias, sin librería) ---------- */
 .selector-insumo { max-width: 22rem; }
+/* «Hay» que el administrador corrige en la tabla del Punto de venta: ancho de 4 cifras, pegado a la derecha. */
+.campo-hay { width: 5.5rem; margin-left: auto; }
+
+/* Colores de las prendas: el tono lo escoge cada tienda (llega en --color-prenda); el borde gris deja ver el blanco.
+   En Consultar van todos en una sola fila: si no caben, la fila se desliza de lado y «Quedan» queda fijo a la derecha. */
+.fila-colores { min-width: 0; overflow-x: auto; scrollbar-width: thin; }
+.circulo-color {
+  width: 1.75rem; height: 1.75rem; border-radius: 50%; display: block; margin: .15rem auto;
+  background: var(--color-prenda, transparent); border: 2px solid var(--bs-border-color);
+}
+.circulo-color.sin-tono { border-style: dashed; }
+/* Paleta para escoger el tono al crear un color: el escogido (o «Otro») queda con un anillo de la marca. */
+.circulo-escoger { width: 2rem; height: 2rem; cursor: pointer; }
+.btn-check:checked + .circulo-escoger, .btn-check:checked + .form-control-color,
+.btn-check:focus-visible + .circulo-escoger { outline: 3px solid var(--bs-primary); outline-offset: 2px; }
 .buscador-insumo { position: relative; }
 .grafica-zona {
   position: relative; height: 150px; display: flex; gap: 1rem; margin-top: 1.5rem;

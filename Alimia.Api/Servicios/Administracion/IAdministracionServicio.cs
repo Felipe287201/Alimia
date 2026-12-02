@@ -15,9 +15,9 @@ public interface IAdministracionServicio
     Task<CamposUsuarioDto> CamposUsuarioAsync(CancellationToken cancelacion);
     Task<AccesosPerfilesDto> ListarAccesosPerfilesAsync(CancellationToken cancelacion);
     Task GuardarAccesosPerfilAsync(int rolId, GuardarAccesosPerfilDto datos);
-    Task<ClaveTemporalDto> CrearUsuarioAsync(CrearUsuarioDto datos);
+    Task<ClaveTemporalDto?> CrearUsuarioAsync(CrearUsuarioDto datos);
     Task<UsuarioEdicionDto> ObtenerUsuarioAsync(int id, CancellationToken cancelacion);
-    Task EditarUsuarioAsync(int id, DatosUsuarioDto datos);
+    Task<ClaveTemporalDto?> EditarUsuarioAsync(int id, DatosUsuarioDto datos);
     Task<ClaveTemporalDto> AsignarClaveTemporalAsync(int id);
     Task ReiniciarMetodosAsync(int id);
     Task DesbloquearAsync(int id);

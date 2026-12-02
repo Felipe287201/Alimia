@@ -11,6 +11,8 @@ public class Producto : IDeEmpresa
     public string Nombre { get; set; } = string.Empty;
     /// <summary>Talla de la prenda (Punto de venta), escrita libre; vacía en los insumos.</summary>
     public string? Talla { get; set; }
+    /// <summary>Color de la prenda (Punto de venta), escrito libre; vacío en los insumos.</summary>
+    public string? Color { get; set; }
     public string? Descripcion { get; set; }
     public int CategoriaId { get; set; }
     /// <summary>Unidad en que se usa y se cuentan las existencias (cómo lo vende cada proveedor va en ProductoProveedor).</summary>

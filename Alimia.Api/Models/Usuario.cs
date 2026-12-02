@@ -1,10 +1,19 @@
 namespace Alimia.Api.Models;
 
+/// <summary>
+/// Cómo entra a Alimia. Cedula: una persona, con su cédula. CodigoLocal: la cuenta de un local del Punto de venta, que
+/// usan los empleados; entra con el código del local (va en <see cref="Usuario.Cedula"/>). Ninguno: solo queda
+/// registrado (sale en «¿Quién vendió?») y no entra.
+/// </summary>
+public enum FormaIngreso { Cedula, CodigoLocal, Ninguno }
+
 public class Usuario : IEmpresaOpcional
 {
     public int? EmpresaId { get; set; }
     public int Id { get; set; }
+    /// <summary>La cédula, o el código del local si es una cuenta de local. Única en todo Alimia (CedulasIngreso).</summary>
     public string Cedula { get; set; } = string.Empty;
+    public FormaIngreso Ingreso { get; set; } = FormaIngreso.Cedula;
     public string Nombres { get; set; } = string.Empty;
     public string Apellidos { get; set; } = string.Empty;
     /// <summary>Vacío en el Desarrollador: es global y los cargos son de cada empresa.</summary>

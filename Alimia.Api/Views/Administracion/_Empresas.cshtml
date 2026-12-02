@@ -1,5 +1,5 @@
 @model EmpresasVista
-@* Empresas cliente: la de la sesión dice «Estás aquí»; las demás, «Entrar». *@
+@* Empresas cliente: la de la sesión dice «Estás aquí»; las demás, «Entrar» y la papelera (no se elimina en la que se está). *@
 @if (Model.Lista.Count == 0)
 {
   <p class="small text-body-secondary mb-0">Aún no hay empresas. Crea la primera con «Nueva empresa».</p>
@@ -31,6 +31,11 @@ else
         <button class="btn btn-sm btn-outline-secondary" type="button" data-empresa="editar" data-id="@e.Id" title="Editar" aria-label="Editar @e.Nombre"><icono nombre="lapiz" /></button>
         <button class="btn btn-sm @(e.Activa ? "btn-outline-danger" : "btn-outline-secondary")" type="button"
                 data-empresa="@(e.Activa ? "suspender" : "reactivar")" data-id="@e.Id" data-nombre="@e.Nombre">@(e.Activa ? "Suspender" : "Reactivar")</button>
+        @if (!actual)
+        {
+          <button class="btn btn-sm btn-outline-danger" type="button" data-empresa="eliminar" data-id="@e.Id" data-nombre="@e.Nombre"
+                  title="Eliminar" aria-label="Eliminar @e.Nombre"><icono nombre="papelera" /></button>
+        }
       </li>
     }
   </ul>

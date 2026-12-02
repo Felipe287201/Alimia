@@ -9,6 +9,7 @@ public static class Tallas
     public static string? Limpiar(string? talla) =>
         string.IsNullOrWhiteSpace(talla) ? null : talla.Trim().ToUpperInvariant();
 
-    /// <summary>El nombre como se muestra al vender, en el resumen y en la etiqueta: «Camisa Oxford · Talla M».</summary>
-    public static string ConNombre(string nombre, string? talla) => talla is null ? nombre : $"{nombre} · Talla {talla}";
+    /// <summary>El nombre como se muestra al vender, en el resumen y en la etiqueta: «Camisa Oxford · Azul · Talla M».</summary>
+    public static string ConNombre(string nombre, string? talla, string? color) =>
+        string.Join(" · ", new[] { nombre, color, talla is null ? null : $"Talla {talla}" }.Where(parte => parte is not null));
 }

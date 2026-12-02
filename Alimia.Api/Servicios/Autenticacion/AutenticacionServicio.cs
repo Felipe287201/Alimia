@@ -426,7 +426,9 @@ public class AutenticacionServicio : IAutenticacionServicio
         if (cuenta is not { Activa: true }) return null;
 
         _empresa.Usar(cuenta.EmpresaId);
-        return await _contexto.Usuarios.Include(u => u.Rol).FirstOrDefaultAsync(u => u.Cedula == cedula && (!soloActivos || u.Activo));
+        // Quien solo está registrado (no entra a Alimia) se trata como si no existiera: misma respuesta y mismo tiempo.
+        return await _contexto.Usuarios.Include(u => u.Rol)
+            .FirstOrDefaultAsync(u => u.Cedula == cedula && u.Ingreso != FormaIngreso.Ninguno && (!soloActivos || u.Activo));
     }
 
     private static byte[] Decodificar(string base64Url)

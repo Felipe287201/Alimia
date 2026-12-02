@@ -28,7 +28,7 @@ public class ReglaNegocioException : ExcepcionNegocio
 public class CredencialesInvalidasException : ExcepcionNegocio
 {
     public CredencialesInvalidasException()
-        : base("Cédula o contraseña incorrectas.") { }
+        : base("Cédula (o código del local) o contraseña incorrectos.") { }
 }
 
 public class DemasiadosIntentosException : ExcepcionNegocio

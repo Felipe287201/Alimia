@@ -2,13 +2,16 @@
 // del rollo y el largo de lo que se imprime (así no sale papel en blanco ni se parte una etiqueta); o la hoja carta con
 // su margen, si las etiquetas van juntas en hojas. Con márgenes propios, Chrome no agrega su encabezado ni su pie de página. La ventana de impresión se abre al cargar; al cerrarla (imprimiera o no)
 // se vuelve a la pestaña de donde se mandó a imprimir.
+// La hoja del rollo nunca es más corta que ancha: si lo fuera (una sola etiqueta: 58 × 34 mm), Chrome la toma como
+// horizontal y la impresora la saca de lado.
 const MILIMETROS_POR_PIXEL = 25.4 / 96;
 const MARGEN_FINAL_MM = 4;
 
 function fijarHoja() {
   const { ancho, alto, margen } = document.body.dataset;
   const contenido = document.querySelector("main");
-  const largo = alto || Math.ceil(contenido.offsetHeight * MILIMETROS_POR_PIXEL) + MARGEN_FINAL_MM;
+  const largoContenido = Math.ceil(contenido.offsetHeight * MILIMETROS_POR_PIXEL) + MARGEN_FINAL_MM;
+  const largo = alto || Math.max(largoContenido, Number(ancho));
   let hoja = el("tamanoHoja");
   if (!hoja) {
     hoja = document.createElement("style");
