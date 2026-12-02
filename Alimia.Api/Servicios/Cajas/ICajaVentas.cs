@@ -14,8 +14,6 @@ public interface ICajaVentas
     /// tarjeta, de la cuenta a la que entró.
     /// </summary>
     Task DevolverPlataAsync(Venta venta, decimal valor);
-    /// <summary>En un cambio, lo devuelto sale de la misma caja a la que entra la venta nueva (allí queda la diferencia).</summary>
-    Task DevolverEnCambioAsync(Venta venta, decimal valor, FormaPago formaPago, int? cuentaId);
     /// <summary>
     /// Planilla cerrada (con su total): lo transferido entra a cada cuenta y el resto, en efectivo, a la caja del
     /// vendedor; los gastos de la ruta salen de esa caja. Entre transferencias y gastos no pueden pasar del total.

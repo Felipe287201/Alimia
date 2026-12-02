@@ -52,6 +52,8 @@ public class VentanaTagHelper : TagHelper
         salida.Attributes.SetAttribute("class", "modal fade");
         salida.Attributes.SetAttribute("id", Id);
         salida.Attributes.SetAttribute("tabindex", "-1");
+        // Tocar afuera no la cierra (no se pierde lo escrito): se cierra con ✕, Cancelar o Esc.
+        salida.Attributes.SetAttribute("data-bs-backdrop", "static");
         salida.Attributes.SetAttribute("aria-labelledby", tituloId);
         salida.Attributes.SetAttribute("aria-hidden", "true");
 

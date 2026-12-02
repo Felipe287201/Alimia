@@ -42,14 +42,6 @@ public class CajaVentas : ICajaVentas
             ? await CajaEfectivoAsync(_acceso.UsuarioId)
             : await _contexto.MovimientosCaja.Where(m => m.VentaId == venta.Id && m.Motivo == MotivoMovimientoCaja.Venta)
                 .Select(m => m.CajaId).FirstAsync();
-        AgregarDevolucion(cajaId, venta, valor);
-    }
-
-    public async Task DevolverEnCambioAsync(Venta venta, decimal valor, FormaPago formaPago, int? cuentaId) =>
-        AgregarDevolucion(await CajaDeCobroAsync(formaPago, _acceso.UsuarioId, cuentaId), venta, valor);
-
-    private void AgregarDevolucion(int cajaId, Venta venta, decimal valor)
-    {
         if (valor > 0)
             _contexto.MovimientosCaja.Add(Nuevo(cajaId, TipoMovimientoCaja.Egreso, MotivoMovimientoCaja.Devolucion, valor, m => m.VentaId = venta.Id));
     }

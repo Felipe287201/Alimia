@@ -60,6 +60,31 @@ public class AccesoModuloRequisito : IAuthorizationRequirement
     public string[] Modulos { get; }
 }
 
+/// <summary>
+/// Exige el permiso de la persona de ver el inventario del Punto de venta (costos y existencias). Quien supervisa lo
+/// tiene siempre; a los demás se lo da el administrador en su usuario.
+/// </summary>
+public class InventarioPuntoVentaRequisito : IAuthorizationRequirement;
+
+public class InventarioPuntoVentaManejador : AuthorizationHandler<InventarioPuntoVentaRequisito>
+{
+    private readonly AlimiaDbContext _contexto;
+
+    public InventarioPuntoVentaManejador(AlimiaDbContext contexto)
+    {
+        _contexto = contexto;
+    }
+
+    protected override async Task HandleRequirementAsync(AuthorizationHandlerContext contexto, InventarioPuntoVentaRequisito requisito)
+    {
+        var usuario = contexto.User;
+        if (usuario.Identity?.IsAuthenticated != true) return;
+        if (usuario.NivelAcceso() >= NivelesAcceso.Supervisor
+            || await _contexto.Usuarios.AnyAsync(u => u.Id == usuario.UsuarioId() && u.PuedeVerInventario))
+            contexto.Succeed(requisito);
+    }
+}
+
 public class AccesoModuloManejador : AuthorizationHandler<AccesoModuloRequisito>
 {
     private readonly AccesosModulos _accesos;

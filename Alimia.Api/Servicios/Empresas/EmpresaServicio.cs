@@ -9,7 +9,7 @@ namespace Alimia.Api.Servicios.Empresas;
 /// <summary>
 /// Empresas cliente (Administración › Empresas, solo el Desarrollador): crearlas con su primer Administrador, editar
 /// sus datos y su tipo de sistema (POS con opciones fijas, o completo con las que se escojan), suspenderlas o
-/// reactivarlas, y entrar a una para darle soporte. No se borran: sus ventas, caja e inventario se conservan. El Desarrollador es global: su sesión cambia de
+/// reactivarlas, eliminarlas con todos sus datos (para las de prueba) y entrar a una para darle soporte. El Desarrollador es global: su sesión cambia de
 /// empresa y todo lo que hace queda en la auditoría de esa empresa.
 /// </summary>
 public class EmpresaServicio : IEmpresaServicio
@@ -82,6 +82,20 @@ public class EmpresaServicio : IEmpresaServicio
         _auditoria.Registrar(datos.Activo ? EventosAuditoria.EmpresaReactivada : EventosAuditoria.EmpresaSuspendida, true,
             detalle: $"«{empresa.Nombre}» por el usuario {DesarrolladorId}");
         await _contexto.SaveChangesAsync();
+    }
+
+    /// <summary>
+    /// Borra la empresa con todos sus datos (BaseDatos/eliminar_empresa.sql); sus sesiones se cierran en la siguiente
+    /// petición. No tiene vuelta atrás. La auditoría queda en el panel general, porque la de la empresa se borra.
+    /// </summary>
+    public async Task EliminarAsync(int id)
+    {
+        var empresa = await EmpresaAsync(id);
+        if (_empresa.EmpresaId == id) throw new ReglaNegocioException("Vuelve a tus empresas antes de eliminar en la que estás.");
+
+        await _contexto.Database.ExecuteSqlInterpolatedAsync($"EXEC dbo.usp_EliminarEmpresa {id}");
+        await _auditoria.RegistrarYGuardarAsync(EventosAuditoria.EmpresaEliminada, true,
+            detalle: $"«{empresa.Nombre}» (Id {id}) con todos sus datos, por el usuario {DesarrolladorId}");
     }
 
     /// <summary>La sesión del Desarrollador pasa a trabajar con esa empresa (también si está suspendida, para revisarla).</summary>

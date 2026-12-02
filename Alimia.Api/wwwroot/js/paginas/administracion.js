@@ -12,7 +12,7 @@ iniciarPestanas(el("pestanas"));
 
 // Contraseña temporal (de un usuario o del administrador de una empresa nueva): se muestra una sola vez.
 function mostrarClaveTemporal(r, nombre) {
-  el("claveDetalle").textContent = `${nombre} (C.C. ${r.cedula})`;
+  el("claveDetalle").textContent = `${nombre} (${r.ingreso === "CodigoLocal" ? "código del local" : "C.C."} ${r.cedula})`;
   el("claveTemporal").textContent = r.claveTemporal;
   abrirVentana("modalClave");
 }
@@ -96,14 +96,26 @@ if (el("filasUsuarios")) {
     await cargarUsuarios();
   }));
 
-  // Administrador y Desarrollador supervisan: no marcan asistencia ni llevan área de trabajo.
-  const rolSupervisa = () => el("uRol").selectedOptions[0]?.dataset.supervisa === "1";
+  // Cómo entra: con su cédula (Cedula), como cuenta del local (CodigoLocal) o no entra (Ninguno).
+  const ingreso = () => el("camposUsuario").querySelector("input[name=uIngreso]:checked").value;
 
-  // Quien supervisa tampoco lleva permisos por persona: ya los tiene todos.
-  function mostrarArea() {
-    el("grupoArea").hidden = rolSupervisa();
-    el("uArea").required = !rolSupervisa();
-    el("grupoPermisos").hidden = rolSupervisa();
+  // Administrador y Desarrollador supervisan: no marcan asistencia ni llevan área de trabajo. Quien no entra no tiene
+  // rol que escoger (el servidor le pone el más bajo).
+  const rolSupervisa = () => ingreso() !== "Ninguno" && el("uRol").selectedOptions[0]?.dataset.supervisa === "1";
+
+  // Cada campo dice en data-ingresos para cuáles se pide; lo oculto no lo exige el validador. Quien supervisa tampoco
+  // lleva área ni permisos por persona: ya los tiene todos. La cuenta del local no puede tener un rol que supervisa.
+  function mostrarCampos() {
+    const actual = ingreso();
+    const local = actual === "CodigoLocal";
+    el("camposUsuario").querySelectorAll("[data-ingresos]").forEach(campo => {
+      campo.hidden = !campo.dataset.ingresos.split(" ").includes(actual);
+    });
+    el("uRol").querySelectorAll("[data-supervisa='1']").forEach(opcion => { opcion.hidden = local; });
+    if (local && rolSupervisa()) el("uRol").value = "";
+    if (el("grupoArea") && rolSupervisa()) el("grupoArea").hidden = true;
+    if (el("grupoPermisos") && rolSupervisa()) el("grupoPermisos").hidden = true;
+    if (el("grupoDobleFactor") && rolSupervisa()) el("grupoDobleFactor").hidden = true;
   }
 
   // El mismo formulario sirve para crear (sin id) y para editar: el servidor lo trae ya lleno.
@@ -112,8 +124,9 @@ if (el("filasUsuarios")) {
     const campos = el("camposUsuario").firstElementChild.dataset;
     el("tituloUsuario").textContent = campos.titulo;
     el("usuarioBoton").textContent = campos.boton;
-    el("uRol").addEventListener("change", mostrarArea);
-    abrirVentana("modalUsuario", mostrarArea);
+    el("uRol").addEventListener("change", mostrarCampos);
+    el("camposUsuario").querySelectorAll("input[name=uIngreso]").forEach(r => r.addEventListener("change", mostrarCampos));
+    abrirVentana("modalUsuario", mostrarCampos);
   }
 
   el("nuevoUsuario").addEventListener("click", () => intentar(() => abrirUsuario(null)));
@@ -121,25 +134,36 @@ if (el("filasUsuarios")) {
   el("formUsuario").addEventListener("submit", async e => {
     e.preventDefault();
     const valor = id => el(id).value.trim();
-    const { id, rolOriginal } = el("camposUsuario").firstElementChild.dataset;
+    const { id, rolOriginal, dobleFactorOriginal, ingresoOriginal } = el("camposUsuario").firstElementChild.dataset;
+    const forma = ingreso();
+    const visible = campo => Boolean(el(campo)) && !el(campo).closest("[hidden]");
+    // Sin la casilla (doble factor apagado) se manda lo que tenía: el servidor tampoco lo cambia.
+    const usaDobleFactor = el("uDobleFactor") ? el("uDobleFactor").checked : dobleFactorOriginal === "1";
     const datos = {
-      cedula: valor("uCedula"), nombres: valor("uNombres"), apellidos: valor("uApellidos"),
-      cargoId: Number(valor("uCargo")), rolId: Number(valor("uRol")), areaTrabajoId: rolSupervisa() ? null : Number(valor("uArea")),
+      ingreso: forma, cedula: valor("uCedula"), nombres: valor("uNombres"),
+      apellidos: visible("uApellidos") ? valor("uApellidos") : null,
+      cargoId: visible("uCargo") ? Number(valor("uCargo")) : null,
+      rolId: visible("uRol") ? Number(valor("uRol")) : null,
+      areaTrabajoId: visible("uArea") ? Number(valor("uArea")) : null,
       telefono: valor("uTelefono") || null, correoElectronico: valor("uCorreo") || null,
-      puedeComprar: !rolSupervisa() && el("uPuedeComprar").checked
+      puedeComprar: visible("uPuedeComprar") && el("uPuedeComprar").checked,
+      puedeVerInventario: visible("uPuedeVerInventario") && el("uPuedeVerInventario").checked,
+      usaDobleFactor: forma !== "Ninguno" && !rolSupervisa() && usaDobleFactor
     };
-    const nombre = `${datos.nombres} ${datos.apellidos}`;
+    const nombre = `${datos.nombres} ${datos.apellidos ?? ""}`.trim();
+    const cambio = forma !== ingresoOriginal ? "Cambió su forma de entrar"
+      : datos.rolId !== Number(rolOriginal) && forma !== "Ninguno" ? "Cambió su rol"
+      : datos.usaDobleFactor !== (dobleFactorOriginal === "1") ? "Cambió su forma de entrar" : null;
     await enviando(el("usuarioBoton"), async () => {
-      if (id) {
-        await api(`/api/admin/usuarios/${id}`, { method: "PUT", body: JSON.stringify(datos) });
-        dialogo("modalUsuario").hide();
-        mostrar("ok", datos.rolId === Number(rolOriginal) ? `Datos de ${nombre} actualizados.`
-          : `Datos de ${nombre} actualizados. Cambió su rol: se cerraron sus sesiones.`);
-      } else {
-        const r = await api("/api/admin/usuarios", { method: "POST", body: JSON.stringify(datos) });
-        dialogo("modalUsuario").hide();
-        mostrarClaveTemporal(r, nombre);
-      }
+      // Si queda entrando a Alimia y antes no tenía contraseña, el servidor devuelve la temporal para entregarla.
+      const r = id
+        ? await api(`/api/admin/usuarios/${id}`, { method: "PUT", body: JSON.stringify(datos) })
+        : await api("/api/admin/usuarios", { method: "POST", body: JSON.stringify(datos) });
+      dialogo("modalUsuario").hide();
+      if (r) mostrarClaveTemporal(r, nombre);
+      else if (!id) mostrar("ok", `${nombre} quedó registrado. No entra a Alimia.`);
+      else mostrar("ok", cambio ? `Datos de ${nombre} actualizados. ${cambio}: se cerraron sus sesiones.`
+        : `Datos de ${nombre} actualizados.`);
       await cargarUsuarios();
     }, { mensaje: "usuarioMensaje" });
   });
@@ -238,6 +262,15 @@ if (el("formEmpresa")) {
     if (accion === "entrar") {
       await api(`/api/admin/empresas/${id}/entrar`, { method: "POST" });
       location.href = "/inicio";
+      return;
+    }
+    if (accion === "eliminar") {
+      if (!await preguntar({ titulo: `¿Eliminar ${nombre}?`,
+        texto: "Se borran la empresa y todos sus datos: usuarios, ventas, caja, inventario y auditoría. No se puede deshacer.",
+        confirmar: "Eliminar", peligro: true })) return;
+      await api(`/api/admin/empresas/${id}`, { method: "DELETE" });
+      notificar(nombre, "ok", "Empresa eliminada");
+      await cargarEmpresas();
       return;
     }
     const activa = accion === "reactivar";

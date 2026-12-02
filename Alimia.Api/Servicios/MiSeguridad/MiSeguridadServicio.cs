@@ -57,7 +57,8 @@ public class MiSeguridadServicio : IMiSeguridadServicio
         var empresaId = Http.User.EmpresaId();
 
         var avisoPospuesto = usuario.PasskeyAviso == "MasTarde" && usuario.PasskeyAvisoHasta > DateTime.Now;
-        var mostrarAviso = parametros.PasskeysHabilitado && usuario.TotpActivo && cantidadPasskeys == 0
+        // Las passkeys se agregan en Mi cuenta y seguridad, que es solo de Administrador y Desarrollador.
+        var mostrarAviso = parametros.PasskeysHabilitado && nivel >= NivelesAcceso.Total && usuario.TotpActivo && cantidadPasskeys == 0
                            && usuario.PasskeyAviso != "NoMostrar" && !avisoPospuesto;
 
         return new SesionDto(

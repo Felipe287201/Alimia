@@ -27,7 +27,7 @@ public class ComisionServicio : IComisionServicio
     private static DateOnly Hoy => DateOnly.FromDateTime(DateTime.Today);
 
     /// <summary>Quien vende: tiene la opción Ventas, está por debajo de administrador y activo.</summary>
-    private IQueryable<Usuario> Vendedores() => _contexto.Usuarios.Where(u => u.Activo
+    private IQueryable<Usuario> Vendedores() => _contexto.Usuarios.Where(u => u.Activo && u.Ingreso != FormaIngreso.CodigoLocal
         && u.Rol!.NivelAcceso < NivelesAcceso.Supervisor && u.Rol.Modulos.Any(m => m.Modulo == ModulosSistema.Ventas));
 
     public async Task<IReadOnlyList<VendedorDto>> ListarVendedoresAsync(CancellationToken cancelacion) =>

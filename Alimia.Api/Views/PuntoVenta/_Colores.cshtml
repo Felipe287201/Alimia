@@ -1,0 +1,25 @@
+@model PaginaResultado<ColorTiendaDto>
+@* Colores de la tienda, de a PuntoVentaVista.ColoresPorPagina: cambiar el tono o el nombre y ✔, o 🗑 para eliminar (solo si ninguna prenda lo usa). *@
+@if (Model.TotalRegistros == 0)
+{
+  <p class="small text-body-secondary mb-0">Aún no hay colores. Crea el primero arriba.</p>
+}
+<ul class="list-group list-group-flush">
+  @foreach (var c in Model.Elementos)
+  {
+    <li class="list-group-item px-0">
+      <form class="d-flex align-items-center gap-2" data-color="@c.Id" novalidate>
+        <input class="form-control form-control-sm form-control-color flex-shrink-0" type="color" value="@c.Tono" name="tono" aria-label="Tono de @c.Nombre">
+        <input class="form-control form-control-sm" maxlength="@Colores.Maximo" required value="@c.Nombre" name="nombre" aria-label="Nombre del color"
+               data-error="Escribe el nombre del color.">
+        <span class="small text-body-secondary text-nowrap">@Formatos.Plural(c.Prendas, "prenda")</span>
+        <button class="btn btn-sm btn-outline-secondary" type="submit" title="Guardar" aria-label="Guardar @c.Nombre"><icono nombre="hecho" /></button>
+        <button class="btn btn-sm btn-outline-secondary boton-borrar eliminar-color" type="button" title="Eliminar" aria-label="Eliminar @c.Nombre"
+                data-nombre="@c.Nombre" disabled="@(c.Prendas > 0)"><icono nombre="papelera" /></button>
+      </form>
+    </li>
+  }
+</ul>
+<nav class="d-flex justify-content-end mt-2" aria-label="Páginas de los colores" hidden="@(Model.TotalPaginas <= 1)">
+  <ul class="pagination pagination-sm mb-0"><partial name="_Paginacion" model="new Paginacion(Model.Pagina, Model.TotalPaginas)" /></ul>
+</nav>

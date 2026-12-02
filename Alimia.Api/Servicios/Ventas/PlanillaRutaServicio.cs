@@ -50,7 +50,7 @@ public class PlanillaRutaServicio : IPlanillaRutaServicio
         var usuarioId = UsuarioId;
         if (!EsAdministrador) return _contexto.Usuarios.Where(u => u.Id == usuarioId);
         var nivel = Usuario.NivelAcceso();
-        return _contexto.Usuarios.Where(u => u.Id == usuarioId || (u.Activo && u.Rol!.NivelAcceso < nivel
+        return _contexto.Usuarios.Where(u => u.Id == usuarioId || (u.Activo && u.Ingreso != FormaIngreso.CodigoLocal && u.Rol!.NivelAcceso < nivel
             && (u.Rol.NivelAcceso >= NivelesAcceso.Supervisor || u.Rol.Modulos.Any(m => m.Modulo == ModulosSistema.Ventas))));
     }
 

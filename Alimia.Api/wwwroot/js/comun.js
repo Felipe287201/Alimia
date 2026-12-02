@@ -317,6 +317,7 @@ function preguntar({ titulo, texto, confirmar = "Aceptar", cancelar = "Cancelar"
   ventana.className = "modal fade dialogo-pregunta";
   ventana.tabIndex = -1;
   ventana.setAttribute("aria-hidden", "true");
+  ventana.dataset.bsBackdrop = "static";
   ventana.innerHTML = `
     <div class="modal-dialog modal-dialog-centered modal-sm">
       <div class="modal-content text-center p-4" role="alertdialog" aria-labelledby="preguntaTitulo" aria-describedby="preguntaTexto">
@@ -573,6 +574,38 @@ const formatoNumero = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 2 
 
 function pesos(valor) { return formatoPesos.format(valor); }
 function numero(valor) { return formatoNumero.format(valor); }
+
+// ---------- Campos de plata (data-pesos) ----------
+// Al escribir se pone el punto de miles (50.000), como se muestran los valores en toda la app, y el cursor sigue en su
+// sitio. Solo pesos enteros. data-minimo: el menor valor válido (min no aplica a un campo de texto); su error, data-error.
+const formatoMiles = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 0, useGrouping: "always" });
+
+function valorPesos(campo) {
+  const digitos = campo.value.replace(/\D/g, "");
+  return digitos === "" ? null : Number(digitos);
+}
+
+function ponerPesos(campo, valor) {
+  campo.value = valor === null || valor === undefined || valor === "" ? "" : formatoMiles.format(Math.round(Number(valor)));
+  revisarMinimo(campo);
+}
+
+function revisarMinimo(campo) {
+  const valor = valorPesos(campo);
+  const minimo = Number(campo.dataset.minimo);
+  campo.setCustomValidity(campo.dataset.minimo && valor !== null && valor < minimo ? campo.dataset.error || "" : "");
+}
+
+document.addEventListener("input", e => {
+  const campo = e.target;
+  if (!campo.matches("[data-pesos]")) return;
+  const digitosAntes = campo.value.slice(0, campo.selectionStart).replace(/\D/g, "").length;
+  ponerPesos(campo, valorPesos(campo));
+  let posicion = 0;
+  for (let vistos = 0; posicion < campo.value.length && vistos < digitosAntes; posicion++)
+    if (/\d/.test(campo.value[posicion])) vistos++;
+  campo.setSelectionRange(posicion, posicion);
+}, true);
 
 function escapar(texto) {
   const div = document.createElement("div");

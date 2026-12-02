@@ -28,6 +28,7 @@ public class ResolverSolicitudDto
 
 public record UsuarioSeguridadDto(
     int Id,
+    FormaIngreso Ingreso,
     string Cedula,
     string Nombre,
     string Rol,
@@ -43,26 +44,37 @@ public record UsuarioSeguridadDto(
 /// <summary>Datos que se piden al crear y al editar un usuario.</summary>
 public class DatosUsuarioDto
 {
-    [Required, StringLength(20), RegularExpression(@"^[0-9]{5,20}$", ErrorMessage = "La cédula solo lleva números.")]
+    public FormaIngreso Ingreso { get; set; } = FormaIngreso.Cedula;
+
+    /// <summary>La cédula (de 5 a 20 números) o, en la cuenta de un local, su código (de 3 a 20 números).</summary>
+    [Required, StringLength(20), RegularExpression(@"^[0-9]{3,20}$", ErrorMessage = "La cédula o el código solo llevan números.")]
     public string Cedula { get; set; } = string.Empty;
 
+    /// <summary>En la cuenta de un local, el nombre del local.</summary>
     [Required, StringLength(80)]
     public string Nombres { get; set; } = string.Empty;
 
-    [Required, StringLength(80)]
-    public string Apellidos { get; set; } = string.Empty;
+    /// <summary>Obligatorios para las personas; la cuenta de un local no lleva.</summary>
+    [StringLength(80)]
+    public string? Apellidos { get; set; }
 
-    [Range(1, int.MaxValue, ErrorMessage = "Seleccione un cargo.")]
-    public int CargoId { get; set; }
+    /// <summary>Obligatorio para las personas; la cuenta de un local no lleva.</summary>
+    public int? CargoId { get; set; }
 
-    [Range(1, int.MaxValue, ErrorMessage = "Seleccione un rol.")]
-    public int RolId { get; set; }
+    /// <summary>Quien no entra (Ninguno) no lleva: se le pone el perfil más bajo.</summary>
+    public int? RolId { get; set; }
 
     /// <summary>Obligatoria para quien marca asistencia; Administrador y Desarrollador no tienen.</summary>
     public int? AreaTrabajoId { get; set; }
 
     /// <summary>Puede registrar compras directas en Registro (Administrador y Desarrollador siempre pueden).</summary>
     public bool PuedeComprar { get; set; }
+
+    /// <summary>Ve la pestaña Inventario del Punto de venta (Administrador y Desarrollador siempre).</summary>
+    public bool PuedeVerInventario { get; set; }
+
+    /// <summary>Entra con app autenticadora (Administrador y Desarrollador siempre).</summary>
+    public bool UsaDobleFactor { get; set; }
 
     [StringLength(20)]
     public string? Telefono { get; set; }
@@ -79,10 +91,18 @@ public class CrearUsuarioDto : DatosUsuarioDto
 /// <summary>Rol que se puede asignar; el nivel le dice al formulario si pide área de trabajo.</summary>
 public record RolOpcionDto(int Id, string Nombre, int NivelAcceso);
 
-public record UsuarioEdicionDto(int Id, string Cedula, string Nombres, string Apellidos, int CargoId, int RolId,
-    int? AreaTrabajoId, string? Telefono, string? CorreoElectronico, bool PuedeComprar);
+/// <summary>
+/// Lo que el formulario de usuario pide según las opciones de la empresa: el área de trabajo solo sirve en Asistencia y
+/// el permiso de compras, en Registro (un Sistema POS no tiene ninguna de las dos); el de ver el inventario y la cuenta
+/// del local, en Punto de venta. El doble factor, solo si está encendido en Configuraciones generales.
+/// </summary>
+public record CamposUsuarioDto(bool PideArea, bool PermiteCompras, bool TienePuntoVenta, bool PideDobleFactor);
 
-public record ClaveTemporalDto(int UsuarioId, string Cedula, string ClaveTemporal);
+public record UsuarioEdicionDto(int Id, FormaIngreso Ingreso, string Cedula, string Nombres, string Apellidos, int? CargoId, int RolId,
+    int? AreaTrabajoId, string? Telefono, string? CorreoElectronico, bool PuedeComprar, bool PuedeVerInventario, bool UsaDobleFactor);
+
+/// <summary>Contraseña temporal para entregar en persona; <paramref name="Cedula"/> es el código si es la cuenta de un local.</summary>
+public record ClaveTemporalDto(int UsuarioId, string Cedula, string ClaveTemporal, FormaIngreso Ingreso);
 
 public class CambiarActivoDto
 {

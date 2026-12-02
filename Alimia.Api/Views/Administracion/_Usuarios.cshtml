@@ -1,19 +1,28 @@
 @model UsuariosVista
-@* Filas de la tabla de usuarios. Nadie gestiona su propia cuenta ni a alguien de su mismo nivel o superior. *@
+@* Filas de la tabla de usuarios. Nadie gestiona su propia cuenta ni a alguien de su mismo nivel o superior. La cuenta
+   del local muestra su código; quien no entra a Alimia no tiene contraseña ni métodos que reiniciar. *@
 @foreach (var u in Model.Lista)
 {
   var propio = u.Id == Model.MiId;
   <tr class="@(u.Activo ? "" : "opacity-50")">
-    <td><div class="fw-semibold">@u.Nombre</div><div class="small text-body-secondary text-break">C.C. @u.Cedula@(u.Correo is null ? "" : $" · {u.Correo}")</div></td>
+    <td><div class="fw-semibold">@u.Nombre</div><div class="small text-body-secondary text-break">@(u.Ingreso == FormaIngreso.CodigoLocal ? "Código del local" : "C.C.") @u.Cedula@(u.Correo is null ? "" : $" · {u.Correo}")</div></td>
     <td data-label="Rol">@u.Rol</td>
     <td data-label="Estado">
       <div class="d-flex flex-wrap gap-1 justify-content-end justify-content-md-start">
         <span class="badge @(u.Activo ? "text-bg-success" : "text-bg-secondary")">@(u.Activo ? "Activo" : "Inactivo")</span>
+        @if (u.Ingreso == FormaIngreso.CodigoLocal)
+        {
+          <span class="badge text-bg-info">Cuenta del local</span>
+        }
+        else if (u.Ingreso == FormaIngreso.Ninguno)
+        {
+          <span class="badge text-bg-light border">No entra</span>
+        }
         @if (u.BloqueadoHasta is not null)
         {
           <span class="badge text-bg-danger" title="Hasta @Formatos.Fecha(u.BloqueadoHasta)">Bloqueado</span>
         }
-        @if (u.DebeCambiarClave)
+        @if (u.DebeCambiarClave && u.Ingreso != FormaIngreso.Ninguno)
         {
           <span class="badge text-bg-warning">Clave temporal</span>
         }
@@ -41,8 +50,11 @@
           <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false">Acciones</button>
           <ul class="dropdown-menu dropdown-menu-end">
             <li><button class="dropdown-item" type="button" data-accion="editar" data-id="@u.Id">Editar datos</button></li>
-            <li><button class="dropdown-item" type="button" data-accion="clave" data-id="@u.Id" data-nombre="@u.Nombre">Asignar clave temporal</button></li>
-            <li><button class="dropdown-item" type="button" data-accion="metodos" data-id="@u.Id" data-nombre="@u.Nombre">Reiniciar métodos de autenticación</button></li>
+            @if (u.Ingreso != FormaIngreso.Ninguno)
+            {
+              <li><button class="dropdown-item" type="button" data-accion="clave" data-id="@u.Id" data-nombre="@u.Nombre">Asignar clave temporal</button></li>
+              <li><button class="dropdown-item" type="button" data-accion="metodos" data-id="@u.Id" data-nombre="@u.Nombre">Reiniciar métodos de autenticación</button></li>
+            }
             <li><hr class="dropdown-divider"></li>
             <li><button class="dropdown-item @(u.Activo ? "text-danger" : "text-success")" type="button" data-accion="@(u.Activo ? "desactivar" : "activar")" data-id="@u.Id" data-nombre="@u.Nombre">@(u.Activo ? "Desactivar usuario" : "Activar usuario")</button></li>
           </ul>

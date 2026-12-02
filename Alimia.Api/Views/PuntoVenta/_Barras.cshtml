@@ -1,0 +1,16 @@
+@model IReadOnlyList<Barra>
+@using System.Globalization
+@* Barras horizontales del Resumen: cada fila con su texto, su valor y una barra proporcional a la mayor. *@
+@{
+    var maximo = Model.Count == 0 ? 1 : Math.Max(Model.Max(b => b.Valor), 1);
+    string Ancho(decimal valor) => (valor / maximo * 100).ToString("0.##", CultureInfo.InvariantCulture);
+}
+@foreach (var b in Model)
+{
+  <div class="mb-2">
+    <div class="d-flex justify-content-between small"><span class="text-truncate me-2">@b.Texto</span><span class="fw-semibold text-nowrap">@b.ValorTexto</span></div>
+    <div class="progress" role="progressbar" aria-label="@b.Texto: @b.Descripcion" aria-valuenow="@b.Valor.ToString(CultureInfo.InvariantCulture)" aria-valuemin="0" aria-valuemax="@maximo.ToString(CultureInfo.InvariantCulture)">
+      <div class="progress-bar" style="width:@Ancho(b.Valor)%"></div>
+    </div>
+  </div>
+}

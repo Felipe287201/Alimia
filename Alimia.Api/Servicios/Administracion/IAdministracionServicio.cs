@@ -12,11 +12,12 @@ public interface IAdministracionServicio
     Task<IReadOnlyList<RolOpcionDto>> ListarRolesAsync(CancellationToken cancelacion);
     Task<IReadOnlyList<OpcionDto>> ListarCargosAsync(CancellationToken cancelacion);
     Task<IReadOnlyList<OpcionDto>> ListarAreasTrabajoAsync(CancellationToken cancelacion);
+    Task<CamposUsuarioDto> CamposUsuarioAsync(CancellationToken cancelacion);
     Task<AccesosPerfilesDto> ListarAccesosPerfilesAsync(CancellationToken cancelacion);
     Task GuardarAccesosPerfilAsync(int rolId, GuardarAccesosPerfilDto datos);
-    Task<ClaveTemporalDto> CrearUsuarioAsync(CrearUsuarioDto datos);
+    Task<ClaveTemporalDto?> CrearUsuarioAsync(CrearUsuarioDto datos);
     Task<UsuarioEdicionDto> ObtenerUsuarioAsync(int id, CancellationToken cancelacion);
-    Task EditarUsuarioAsync(int id, DatosUsuarioDto datos);
+    Task<ClaveTemporalDto?> EditarUsuarioAsync(int id, DatosUsuarioDto datos);
     Task<ClaveTemporalDto> AsignarClaveTemporalAsync(int id);
     Task ReiniciarMetodosAsync(int id);
     Task DesbloquearAsync(int id);

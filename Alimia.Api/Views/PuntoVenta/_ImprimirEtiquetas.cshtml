@@ -1,0 +1,18 @@
+@model string
+@* Cuántas etiquetas salen de lo que llegó (Prenda nueva y Sumar unidades). Todas las de una prenda llevan su mismo
+   código: con «Una sola», esa se escanea al vender y se pone la cantidad. El modelo es el prefijo de los id. *@
+<fieldset class="mt-3">
+  <legend class="form-label">Etiquetas</legend>
+  <div class="form-check mb-2">
+    <input class="form-check-input" type="radio" name="@(Model)Etiquetas" id="@(Model)EtiquetasCada" value="cada" checked>
+    <label class="form-check-label" for="@(Model)EtiquetasCada">Una por cada prenda</label>
+  </div>
+  <div class="form-check mb-2">
+    <input class="form-check-input" type="radio" name="@(Model)Etiquetas" id="@(Model)EtiquetasUna" value="una">
+    <label class="form-check-label" for="@(Model)EtiquetasUna">Una sola para todas <span class="small text-body-secondary">(al vender, escanéala y pon la cantidad)</span></label>
+  </div>
+  <div class="form-check">
+    <input class="form-check-input" type="radio" name="@(Model)Etiquetas" id="@(Model)EtiquetasNinguna" value="ninguna">
+    <label class="form-check-label" for="@(Model)EtiquetasNinguna">No imprimir</label>
+  </div>
+</fieldset>

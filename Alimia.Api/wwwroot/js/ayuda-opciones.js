@@ -15,7 +15,7 @@
     ["🧭 ¿Quieres que te guíe paso a paso?", "Solo para el Administrador, al pie de esta ayuda: muestra los «Primeros pasos», el orden para registrar todo (usuarios, insumos, existencias, referencias, clientes, cajas… hasta la primera venta y el cuadre). Cada paso se marca solo cuando ya está hecho e «Ir» abre la pantalla donde se hace."],
     ["🔔 Notificaciones", "Avisos de tu cuenta, como una contraseña temporal asignada o una solicitud resuelta."],
     ["☀️ / 🌙 Tema", "Cambia entre tema claro y oscuro."],
-    ["Tu nombre", "Abre «Mi cuenta y seguridad» y «Cerrar sesión»."]
+    ["Tu nombre", "Abre «Cerrar sesión» y, a los administradores, «Mi cuenta y seguridad»."]
   ]);
 
   registrarGuias({
@@ -292,31 +292,39 @@
         ["Cantidad · 🗑️", "Cambia cuántas lleva o quita la prenda de la venta."],
         ["Cobrar", "Elige cómo pagó. En efectivo, escribe con cuánto paga y verás el cambio. Al cobrar se descuenta del inventario, entra a Caja y se imprime el tiquete."],
         ["Vaciar", "Quita todas las prendas (y el cambio, si hay uno) para empezar de nuevo."],
-        ["Quitar cambio", "Aparece en un cambio: lo deja sin descontar si el cliente se arrepiente."]
+        ["Quitar cambio", "Aparece en un cambio: lo deja sin descontar si el cliente se arrepiente."],
+        ["¿Quién vendió? (al cobrar)", "El equipo es de todos: escoge en cada venta a la persona que atendió. La venta, el tiquete («Atendió») y la gráfica de Ventas por vendedor quedan a su nombre, no al de quien abrió la sesión."],
+        ["Descuento (al cobrar)", "Si le rebajas, escribe cuánto en pesos. Sale de lo que paga, el tiquete lo muestra y las ventas cuentan lo que de verdad pagó. Si después devuelve una prenda, se le devuelve lo que pagó por ella, con su parte del descuento."],
+        ["Billetes $20.000 · $50.000 · $100.000", "Al cobrar en efectivo, toca el billete con que paga en vez de escribirlo y Alimia calcula el cambio."]
       ], "El tiquete no es factura electrónica."),
-      paso("Devolver", [
-        ["N.º del tiquete", "Escanea el código de barras del tiquete del cliente (o escribe el número que sale arriba) y verás lo que se llevó."],
-        ["¿Cuántas devuelve?", "Escribe cuántas devuelve de cada prenda; abajo ves cuánto vale."],
-        ["Devolver la plata", "Las prendas vuelven al inventario, dejan de contar como vendidas y la plata sale de la caja por donde pagó."],
-        ["Hacer un cambio", "Te lleva a Vender: escanea lo que se lleva y lo devuelto se descuenta. Paga solo la diferencia (o se la devuelves si sobra). Se guarda al cobrar."]
-      ], "Se devuelve solo lo que se llevó en ese tiquete."),
       paso("Entrada", [
-        ["+ Prenda nueva", "Crea la prenda con su nombre (con talla y color), categoría, precio y cuántas llegaron. Alimia le da su código e imprime sus etiquetas."],
-        ["Lector", "Escanea o busca por nombre una prenda que ya tienes, para sumar las que llegaron."],
-        ["Dar entrada", "Suma la mercancía que llegó e imprime una etiqueta por cada una. Lo que devuelve un cliente va por Devolver."],
-        ["Solo imprimir etiquetas", "Imprime etiquetas sin sumar al inventario (por ejemplo, si una se dañó)."]
+        ["Llegó mercancía · + Prenda nueva", "Crea la prenda con su nombre, su color (escógelo de la lista; los colores se crean abajo, en Colores), su talla, categoría, precio y cuántas llegaron. Cada color y talla es una prenda distinta, con su propio código. Alimia le da su código e imprime sus etiquetas. Si ya existe una con ese nombre, color y talla, te pregunta y le suma las que llegaron (mismo código, sin otra fila)."],
+        ["Etiquetas: una por cada prenda · una sola para todas · no imprimir", "Todas las de una prenda llevan el mismo código. Con «Una sola para todas» no etiquetas cada prenda: al vender escaneas esa etiqueta y pones la cantidad."],
+        ["Colores · Agregar", "Primero toca el círculo del tono (o el último cuadro para escoger otro); sin tono no se crea. Luego escribe el nombre (ej. Azul) y Agregar. Es la lista que sale al crear o editar una prenda, y su tono es el círculo que ves en Consultar."],
+        ["Colores · ✔ · 🗑", "Cambia el tono o el nombre y toca ✔: si cambias el nombre, cambia también en sus prendas. 🗑 elimina un color solo si ninguna prenda lo usa."],
+        ["Devolución de un cliente · N.º del tiquete", "Escribe el número que sale arriba en el tiquete del cliente y verás lo que se llevó."],
+        ["¿Cuántas devuelve?", "Escribe cuántas devuelve de cada prenda; abajo ves cuánto vale (lo que pagó, con su parte del descuento)."],
+        ["Devolver la plata", "Las prendas vuelven al inventario, dejan de contar como vendidas y la plata sale de la caja por donde pagó."],
+        ["Hacer un cambio", "Te lleva a Vender: escanea lo que se lleva (debe valer al menos lo devuelto) y lo devuelto se descuenta. Paga solo la diferencia, que es lo único que suma a las ventas: la venta original no cambia. Se guarda al cobrar."]
       ], "Usa rollo térmico adhesivo continuo para las etiquetas."),
       paso("Inventario", [
-        ["Buscar · Categoría · Solo las que se acaban", "Filtra la tabla. Los totales de abajo son de lo que se ve."],
+        ["Quién la ve", "Los administradores y quien tenga «Puede ver el inventario» en su usuario (Administración › Usuarios)."],
+        ["Buscar · Categoría · Talla · Color · Solo las que se acaban", "Filtra la tabla. Los totales de abajo son de lo que se ve: escoge un color para saber cuántas tienes de él."],
         ["Títulos de las columnas", "Ordenan la tabla; otro toque invierte el orden."],
-        ["✏️", "Cambia el nombre, la categoría, el precio o el costo de la prenda. Las existencias cambian solas con ventas y entradas."],
+        ["+ Sumar", "Llegaron más de esa prenda: escribe cuántas (y su costo, si lo sabes) y se suman a la misma fila, con su mismo código. Escoge si imprimes una etiqueta por cada una, una sola o ninguna."],
+        ["✏️", "Cambia el nombre, el color (de la lista de Entrada › Colores), la talla, la categoría, el precio o el costo de la prenda. Las existencias cambian solas con ventas y entradas."],
+        ["Total costo · Total venta", "Total costo: lo que invertiste en lo que hay (cantidad × costo). Total venta: lo que esperas recibir al venderlo (cantidad × precio). Abajo, el total de todo lo que se ve."],
+        ["Cantidad actual (solo el administrador)", "Si no cuadra con lo que tienes (ej. dice 10 y son 5, o dice 5 y son 15), toca el número, escribe cuántas hay de verdad y da Enter. La diferencia queda como ajuste, con tu nombre."],
+        ["🗑️ · Quitar unidades", "Si registraste de más (ej. 11 y eran 10), escribe cuántas sobran y se restan de «Cantidad actual». Queda como ajuste, con tu nombre."],
+        ["🗑️ · Eliminar toda la prenda", "Sale del inventario y ya no se puede vender, pero sus ventas pasadas se conservan. Si no le quedan unidades, es la única opción."],
         ["Categorías", "Agrega las categorías de tu tienda, cámbiales el nombre o desactiva las que no uses."],
         ["Descargar para Excel", "Baja la tabla tal como se ve, en un archivo que Excel abre directo."],
-        ["Imprimir etiquetas", "Una por cada unidad que hay: de todas las prendas o solo de las que marques en la tabla."]
-      ], "En «Hay», en rojo = agotada. «Solo las que se acaban» muestra las que tienen 2 o menos."),
+        ["Imprimir etiquetas", "Primero escoge solo un código por prenda (sirve para todas sus unidades: al vender lo escaneas y pones la cantidad) o una por cada unidad que hay; luego, de las que marcaste en la tabla o de todas las del inventario. Para un grupo (ej. Camisas talla S), filtra la tabla, marca la casilla del encabezado y escoge «Solo las que marqué». Salen una por etiqueta en el rollo de la impresora POS, o todas juntas en hojas carta para recortar."]
+      ], "En «Cantidad actual», en rojo = agotada. «Solo las que se acaban» muestra las que tienen 2 o menos."),
       paso("Consultar y Resumen", [
-        ["Consultar", "Escanea una prenda para ver su precio y cuántas quedan, sin cambiar nada. Desde ahí puedes reimprimir su etiqueta."],
-        ["Resumen", "Lo vendido hoy y en el mes, las ventas de los últimos días en barras y lo más vendido."]
+        ["Consultar", "Escanea una prenda para ver su precio y cuántas quedan, sin cambiar nada. Si tiene colores, en la misma fila ves un círculo de cada color (de esa misma talla) con cuántas hay arriba, y «Quedan» es la suma de todos los colores. Desde ahí puedes reimprimir su etiqueta."],
+        ["Resumen", "Solo el administrador: lo vendido hoy y en el mes, las ventas de los últimos días en barras, lo más vendido y las ventas por vendedor. Los vendedores no ven esta pestaña."],
+        ["Ventas por vendedor", "Escoge el día (trae hoy) y ves cuánto vendió cada persona, de mayor a menor, para pagarle por día. Ya descuenta lo devuelto; un cambio solo cuenta la diferencia que pagó el cliente."]
       ]),
       encabezado
     ]),
@@ -327,7 +335,8 @@
         ["Tipo de sistema", "Sistema POS: solo el Punto de venta (ahí se crean las prendas, se vende, se da entrada y se ven las gráficas). Sistema completo: enciendes las opciones del menú que tendrá. Lo apagado no lo ve nadie de la empresa, ni su administrador."],
         ["✏️ Editar", "Cambia el nombre, el NIT, el tipo de sistema y sus opciones."],
         ["Entrar", "Pasa tu sesión a esa empresa para darle soporte: desde ahí ves y cambias solo sus datos. Queda en su auditoría."],
-        ["Suspender / Reactivar", "Suspender impide que alguien de la empresa entre y cierra sus sesiones; no borra nada. Reactivar le devuelve el acceso."]
+        ["Suspender / Reactivar", "Suspender impide que alguien de la empresa entre y cierra sus sesiones; no borra nada. Reactivar le devuelve el acceso."],
+        ["🗑️ Eliminar", "Borra la empresa con todos sus datos (usuarios, ventas, caja, inventario). No se puede deshacer: úsalo con las empresas de prueba; a un cliente real, mejor suspenderlo. No sale en la empresa en la que estás."]
       ], "Tu panel general (sin empresa) tiene Empresas, Configuraciones generales, Temporadas del login y Auditoría. Dentro de una empresa ves lo de ella; para volver, en el menú de tu cuenta pulsa «Volver a mis empresas»."),
       paso("Solicitudes de seguridad", [
         ["Ver también las resueltas", "Muestra el historial, no solo las pendientes."],
@@ -336,7 +345,8 @@
       ]),
       paso("Usuarios", [
         ["Accesos por perfil", "Elige qué opciones del menú ve y usa cada perfil por debajo de Administrador, entre las que tiene la empresa. Aplica a todas las personas con ese rol. Administrador y Desarrollador ven todas las de la empresa."],
-        ["+ Nuevo usuario", "Crea una persona con su cargo, su rol y su área de trabajo. Te muestra una contraseña temporal para entregarle en persona."],
+        ["¿Cómo entra a Alimia?", "Con su cédula: una persona con su contraseña. Cuenta del local (si la empresa tiene Punto de venta): la usan los empleados cuando no está el administrador; entra con el código del local (solo números) y la contraseña, no puede ser Administrador y no sale en «¿Quién vendió?». No entra: solo queda registrado para escogerlo en «¿Quién vendió?»; no tiene contraseña ni rol. Si después necesita entrar, edítalo y cámbialo: te muestra su contraseña temporal."],
+        ["+ Nuevo usuario", "Crea una persona con su cargo y su rol (y su área de trabajo y el permiso de compras, si la empresa tiene Asistencia y Registro; en un Sistema POS no salen). «Puede ver el inventario» le abre la pestaña Inventario del Punto de venta, con costos y existencias. Con «Usa doble factor» decides si entra también con el código de una app autenticadora (los administradores lo usan siempre). Te muestra una contraseña temporal para entregarle en persona."],
         ["Desbloquear", "Quita el bloqueo por intentos fallidos."],
         ["Acciones › Editar datos", "Cambia nombres, cédula, teléfono, correo, cargo, rol o área de trabajo (los administradores no llevan área). Si cambias el rol, se cierran sus sesiones."],
         ["Acciones › Asignar clave temporal", "Genera una contraseña nueva que deberá cambiar al entrar."],

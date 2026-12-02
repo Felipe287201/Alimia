@@ -40,6 +40,7 @@ public static class EventosAuditoria
     public const string EmpresaCreada = "EmpresaCreada";
     public const string EmpresaSuspendida = "EmpresaSuspendida";
     public const string EmpresaReactivada = "EmpresaReactivada";
+    public const string EmpresaEliminada = "EmpresaEliminada";
     public const string EmpresaEntrada = "EmpresaEntrada";
     public const string EmpresaSalida = "EmpresaSalida";
     public const string EmpresaEditada = "EmpresaEditada";

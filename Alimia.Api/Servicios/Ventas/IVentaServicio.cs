@@ -11,6 +11,10 @@ public interface IVentaServicio
     /// <summary>El vendedor ve las suyas; el administrador, todas.</summary>
     Task<VentasDiaDto> ListarDelDiaAsync(DateOnly fecha, int pagina, CancellationToken cancelacion);
     Task<VentaDetalleDto> ObtenerAsync(int id, CancellationToken cancelacion);
+    /// <summary>Punto de venta (equipo compartido): el tiquete de cualquier venta, sea quien sea el vendedor.</summary>
+    Task<VentaDetalleDto> ObtenerTiqueteAsync(int id, CancellationToken cancelacion);
+    /// <summary>Las personas activas de la empresa, para escoger quién vendió en el Punto de venta.</summary>
+    Task<IReadOnlyList<OpcionVendedorDto>> ListarVendedoresAsync(CancellationToken cancelacion);
     Task AnularAsync(int id, string motivo);
     /// <summary>El tiquete con lo que aún se puede devolver de cada prenda.</summary>
     Task<VentaParaDevolverDto> ParaDevolverAsync(int ventaId, CancellationToken cancelacion);

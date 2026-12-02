@@ -27,6 +27,13 @@ public class EmpresasApiController : ControllerBase
         return NoContent();
     }
 
+    [HttpDelete("{id:int}")]
+    public async Task<IActionResult> Eliminar(int id)
+    {
+        await _empresaServicio.EliminarAsync(id);
+        return NoContent();
+    }
+
     [HttpPut("{id:int}")]
     public async Task<IActionResult> Editar(int id, DatosEmpresaDto datos)
     {

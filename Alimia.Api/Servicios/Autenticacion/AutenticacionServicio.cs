@@ -86,7 +86,7 @@ public class AutenticacionServicio : IAutenticacionServicio
         usuario.BloqueadoHasta = null;
 
         var parametros = await _configuracion.ObtenerAsync();
-        if (!parametros.AplicaDobleFactor(usuario.Rol?.NivelAcceso ?? 0))
+        if (!parametros.AplicaDobleFactor(usuario))
             return await IniciarSesionAsync(usuario, EventosAuditoria.IngresoCorrecto, "Solo contraseña (doble factor no aplica)");
 
         _pendientes.Crear(Http, usuario.Id, _empresa.EmpresaId);
@@ -193,7 +193,8 @@ public class AutenticacionServicio : IAutenticacionServicio
 
         var parametros = await _configuracion.ObtenerAsync();
         var respuesta = await CompletarIngresoAsync(usuario, EventosAuditoria.IngresoCorrecto, "Primer ingreso con app autenticadora");
-        return respuesta with { OfrecerPasskey = parametros.PasskeysHabilitado };
+        // Las passkeys se agregan en Mi cuenta y seguridad, que es solo de Administrador y Desarrollador.
+        return respuesta with { OfrecerPasskey = parametros.PasskeysHabilitado && usuario.TieneAcceso(NivelesAcceso.Total) };
     }
 
     public async Task<RespuestaIngreso> VerificarCodigoAsync(CodigoDto datos)
@@ -394,7 +395,8 @@ public class AutenticacionServicio : IAutenticacionServicio
 
         if (agotado) throw new IngresoVencidoException("Demasiados intentos fallidos. Vuelve a escribir tu contraseña.");
         var restantes = IngresosPendientes.IntentosMaximos - pendiente.Intentos;
-        throw new ReglaNegocioException($"{mensaje} Te queda{(restantes == 1 ? "" : "n")} {restantes} intento{(restantes == 1 ? "" : "s")}.");
+
+
     }
 
     private async Task<RespuestaIngreso> CompletarIngresoAsync(Usuario usuario, string evento, string detalle)
@@ -424,7 +426,9 @@ public class AutenticacionServicio : IAutenticacionServicio
         if (cuenta is not { Activa: true }) return null;
 
         _empresa.Usar(cuenta.EmpresaId);
-        return await _contexto.Usuarios.Include(u => u.Rol).FirstOrDefaultAsync(u => u.Cedula == cedula && (!soloActivos || u.Activo));
+        // Quien solo está registrado (no entra a Alimia) se trata como si no existiera: misma respuesta y mismo tiempo.
+        return await _contexto.Usuarios.Include(u => u.Rol)
+            .FirstOrDefaultAsync(u => u.Cedula == cedula && u.Ingreso != FormaIngreso.Ninguno && (!soloActivos || u.Activo));
     }
 
     private static byte[] Decodificar(string base64Url)

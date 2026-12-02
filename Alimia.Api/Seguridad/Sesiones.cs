@@ -42,6 +42,8 @@ public static class Politicas
     public const string Resultados = "Resultados";
     public const string Asistencia = "Asistencia";
     public const string PuntoVenta = "PuntoVenta";
+    /// <summary>La pestaña Inventario del Punto de venta: además de la opción, el permiso de la persona.</summary>
+    public const string InventarioPuntoVenta = "InventarioPuntoVenta";
     public const string Administrador = "Administrador";
     public const string Desarrollador = "Desarrollador";
 
@@ -61,6 +63,8 @@ public static class Politicas
         opciones.AddPolicy(Resultados, p => ConEmpresa(p).AddRequirements(new AccesoModuloRequisito(ModulosSistema.Resultados)));
         opciones.AddPolicy(Asistencia, p => ConEmpresa(p).AddRequirements(new AccesoModuloRequisito(ModulosSistema.Asistencia)));
         opciones.AddPolicy(PuntoVenta, p => ConEmpresa(p).AddRequirements(new AccesoModuloRequisito(ModulosSistema.PuntoVenta)));
+        opciones.AddPolicy(InventarioPuntoVenta, p => ConEmpresa(p).AddRequirements(new AccesoModuloRequisito(ModulosSistema.PuntoVenta),
+            new InventarioPuntoVentaRequisito()));
         // El Desarrollador entra a Administración aunque aún no haya escogido empresa (Configuraciones generales).
         opciones.AddPolicy(Administrador, p => SesionCompleta(p).RequireAssertion(c => c.User.NivelAcceso() >= NivelesAcceso.Total
             && (c.User.EmpresaId() is not null || c.User.NivelAcceso() >= NivelesAcceso.Desarrollador)));

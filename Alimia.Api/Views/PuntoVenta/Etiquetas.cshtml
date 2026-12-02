@@ -1,13 +1,21 @@
 @model EtiquetasDto
 @{
+    var enHoja = PuntoVentaVista.EnHoja(Context.Request.Query[PuntoVentaVista.ParametroHoja]);
     Layout = "_LayoutImpresion";
     ViewData["Title"] = Model.Prendas.Count == 1 ? $"Etiquetas de {Model.Prendas[0].Nombre}" : $"Etiquetas de {Model.Prendas.Count} prendas";
     ViewData["Volver"] = PuntoVentaVista.Regreso(Context.Request.Query["volver"], "entrada");
     ViewData["TextoVolver"] = "Volver al punto de venta";
-    ViewData["AltoHoja"] = ImpresoraPos.AltoEtiquetaMm;
+    if (enHoja)
+    {
+        ViewData["AnchoHoja"] = ImpresoraPos.AnchoCartaMm;
+        ViewData["AltoHoja"] = ImpresoraPos.AltoCartaMm;
+        ViewData["MargenHoja"] = ImpresoraPos.MargenCartaMm;
+    }
 }
-@* Por cada prenda, una etiqueta por unidad (cada una es una hoja del rollo adhesivo): tienda, prenda, precio y código de barras. *@
-<main class="etiquetas-pos">
+@* Por cada prenda, una etiqueta por unidad: tienda, prenda, precio y código de barras. En el rollo van todas en una sola
+   tira, como el tiquete (así la impresora no avanza papel entre una y otra); en hojas carta, en cuadrícula. En ambos,
+   con línea punteada para cortarlas. *@
+<main class="etiquetas-pos @(enHoja ? "etiquetas-hoja" : null)">
   @foreach (var prenda in Model.Prendas)
   {
     for (var i = 0; i < prenda.Cantidad; i++)

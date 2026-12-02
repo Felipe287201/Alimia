@@ -3,7 +3,9 @@
     // La opción abierta es la del controlador de la página (/productos → productos).
     var abierta = ViewContext.RouteData.Values["controller"]!.ToString()!.ToLowerInvariant();
     var esAdministrador = Model.NivelAcceso >= NivelesAcceso.Total;
-    var opciones = new List<(string Clave, string Nombre, string Icono)> { ("inicio", "Inicio", "casa") };
+    // Inicio solo para quien administra: los demás entran directo a su primera opción (InicioController).
+    var opciones = new List<(string Clave, string Nombre, string Icono)>();
+    if (esAdministrador) opciones.Add(("inicio", "Inicio", "casa"));
     opciones.AddRange(ModulosSistema.Todos.Where(m => Model.Modulos.Contains(m.Clave)).Select(m => (m.Clave, m.Nombre, m.Icono)));
 }
 <aside class="offcanvas-xl offcanvas-start barra-lateral d-print-none" tabindex="-1" id="menuLateral" aria-labelledby="menuLateralTitulo">

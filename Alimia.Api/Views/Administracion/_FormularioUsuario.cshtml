@@ -1,16 +1,51 @@
 @model FormularioUsuarioVista
-@* Campos del formulario de usuario (crear o editar). El rol dice si pide área: quien supervisa no la lleva. *@
+@* Campos del formulario de usuario (crear o editar). Primero, cómo entra: con su cédula, como cuenta del local (solo si
+   la empresa tiene Punto de venta; entra con el código del local) o no entra (solo queda registrado). Cada campo dice
+   en data-ingresos para cuáles se pide; administracion.js oculta los demás. El rol dice si pide área: quien supervisa no
+   la lleva. El área y el permiso de compras solo salen si la empresa tiene Asistencia y Registro (un Sistema POS no los
+   tiene); el de ver el inventario, si tiene Punto de venta. *@
 @{
     var u = Model.Usuario;
+    var ingreso = u?.Ingreso ?? FormaIngreso.Cedula;
+    const string Personas = nameof(FormaIngreso.Cedula) + " " + nameof(FormaIngreso.Ninguno);
+    const string QuienesEntran = nameof(FormaIngreso.Cedula) + " " + nameof(FormaIngreso.CodigoLocal);
+    const string Local = nameof(FormaIngreso.CodigoLocal);
+    const string ConCedula = nameof(FormaIngreso.Cedula);
 }
-<div class="row g-3" data-id="@u?.Id" data-rol-original="@u?.RolId"
-     data-titulo="@(u is null ? "Nuevo usuario" : $"Editar a {u.Nombres} {u.Apellidos}")" data-boton="@(u is null ? "Crear usuario" : "Guardar cambios")">
-  <div class="col-12 col-sm-6"><label class="form-label" for="uNombres">Nombres *</label><input id="uNombres" class="form-control" maxlength="80" required value="@u?.Nombres" data-error="Escribe los nombres."></div>
-  <div class="col-12 col-sm-6"><label class="form-label" for="uApellidos">Apellidos *</label><input id="uApellidos" class="form-control" maxlength="80" required value="@u?.Apellidos" data-error="Escribe los apellidos."></div>
-  <div class="col-12 col-sm-6"><label class="form-label" for="uCedula">Cédula *</label><input id="uCedula" class="form-control" inputmode="numeric" maxlength="20" required value="@u?.Cedula" data-error="Escribe la cédula."></div>
+<div class="row g-3" data-id="@u?.Id" data-rol-original="@u?.RolId" data-doble-factor-original="@(u?.UsaDobleFactor == true ? "1" : "0")"
+     data-ingreso-original="@ingreso"
+     data-titulo="@(u is null ? "Nuevo usuario" : $"Editar a {u.Nombres} {u.Apellidos}".Trim())" data-boton="@(u is null ? "Crear usuario" : "Guardar cambios")">
+  <fieldset class="col-12">
+    <legend class="form-label">¿Cómo entra a Alimia? *</legend>
+    <div class="form-check">
+      <input class="form-check-input" type="radio" name="uIngreso" id="uIngresoCedula" value="@FormaIngreso.Cedula" checked="@(ingreso == FormaIngreso.Cedula)">
+      <label class="form-check-label" for="uIngresoCedula">Con su cédula <span class="small text-body-secondary">(una persona, con su contraseña)</span></label>
+    </div>
+    @if (Model.Campos.TienePuntoVenta || ingreso == FormaIngreso.CodigoLocal)
+    {
+      <div class="form-check">
+        <input class="form-check-input" type="radio" name="uIngreso" id="uIngresoLocal" value="@FormaIngreso.CodigoLocal" checked="@(ingreso == FormaIngreso.CodigoLocal)">
+        <label class="form-check-label" for="uIngresoLocal">Cuenta del local <span class="small text-body-secondary">(la usan los empleados; entra con el código del local)</span></label>
+      </div>
+    }
+    <div class="form-check">
+      <input class="form-check-input" type="radio" name="uIngreso" id="uIngresoNinguno" value="@FormaIngreso.Ninguno" checked="@(ingreso == FormaIngreso.Ninguno)">
+      <label class="form-check-label" for="uIngresoNinguno">No entra <span class="small text-body-secondary">(solo queda registrado: sale en «¿Quién vendió?»)</span></label>
+    </div>
+  </fieldset>
+  <div class="col-12 col-sm-6">
+    <label class="form-label" for="uNombres"><span data-ingresos="@Personas">Nombres *</span><span data-ingresos="@Local">Nombre del local *</span></label>
+    <input id="uNombres" class="form-control" maxlength="80" required value="@u?.Nombres" data-error="Escribe el nombre.">
+  </div>
+  <div class="col-12 col-sm-6" data-ingresos="@Personas"><label class="form-label" for="uApellidos">Apellidos *</label><input id="uApellidos" class="form-control" maxlength="80" required value="@u?.Apellidos" data-error="Escribe los apellidos."></div>
+  <div class="col-12 col-sm-6">
+    <label class="form-label" for="uCedula"><span data-ingresos="@Personas">Cédula *</span><span data-ingresos="@Local">Código del local *</span></label>
+    <input id="uCedula" class="form-control" inputmode="numeric" maxlength="20" required value="@u?.Cedula" data-error="Escribe la cédula o el código.">
+    <div class="form-text" data-ingresos="@Local">Solo números (ej. 4821). Con él y la contraseña entran los empleados.</div>
+  </div>
   <div class="col-12 col-sm-6"><label class="form-label" for="uTelefono">Teléfono</label><input id="uTelefono" class="form-control" type="tel" maxlength="20" value="@u?.Telefono"></div>
   <div class="col-12"><label class="form-label" for="uCorreo">Correo (para recuperar la contraseña y recibir avisos)</label><input id="uCorreo" class="form-control" type="email" maxlength="120" value="@u?.CorreoElectronico" data-error="El correo no es válido."></div>
-  <div class="col-12 col-sm-6">
+  <div class="col-12 col-sm-6" data-ingresos="@Personas">
     <label class="form-label" for="uCargo">Cargo *</label>
     <select id="uCargo" class="form-select" required data-error="Elige el cargo.">
       <option value="">Seleccione…</option>
@@ -20,7 +55,7 @@
       }
     </select>
   </div>
-  <div class="col-12 col-sm-6">
+  <div class="col-12 col-sm-6" data-ingresos="@QuienesEntran">
     <label class="form-label" for="uRol">Rol *</label>
     <select id="uRol" class="form-select" required data-error="Elige el rol.">
       <option value="">Seleccione…</option>
@@ -29,24 +64,55 @@
         <option value="@r.Id" selected="@(r.Id == u?.RolId)" data-supervisa="@(FormularioUsuarioVista.Supervisa(r) ? "1" : "0")">@r.Nombre</option>
       }
     </select>
+    <div class="form-text" data-ingresos="@Local">Lo que puede hacer se define en Accesos por perfil. No puede ser Administrador.</div>
   </div>
-  <div class="col-12" id="grupoArea">
-    <label class="form-label" for="uArea">Área de trabajo *</label>
-    <select id="uArea" class="form-select" required data-error="Elige el área de trabajo.">
-      <option value="">Seleccione…</option>
-      @foreach (var a in Model.Areas)
-      {
-        <option value="@a.Id" selected="@(a.Id == u?.AreaTrabajoId)">@a.Nombre</option>
-      }
-    </select>
-    <div class="form-text">Dónde aparece en el plano de Asistencia cuando está en turno. Administradores no llevan área: supervisan.</div>
-  </div>
-  @* Permisos que dependen de la persona (no del perfil). Quien supervisa los tiene siempre. *@
-  <div class="col-12" id="grupoPermisos">
-    <div class="form-check">
-      <input class="form-check-input" type="checkbox" id="uPuedeComprar" checked="@(u?.PuedeComprar == true)">
-      <label class="form-check-label" for="uPuedeComprar">Puede registrar compras</label>
+  @if (Model.Campos.PideArea)
+  {
+    <div class="col-12" id="grupoArea" data-ingresos="@Personas">
+      <label class="form-label" for="uArea">Área de trabajo *</label>
+      <select id="uArea" class="form-select" required data-error="Elige el área de trabajo.">
+        <option value="">Seleccione…</option>
+        @foreach (var a in Model.Areas)
+        {
+          <option value="@a.Id" selected="@(a.Id == u?.AreaTrabajoId)">@a.Nombre</option>
+        }
+      </select>
+      <div class="form-text">Dónde aparece en el plano de Asistencia cuando está en turno. Administradores no llevan área: supervisan.</div>
     </div>
-    <div class="form-text">Para lo que compra sin pedido (ej.: un tomate que faltó) y cuánto pagó, en Registro. Recibir pedidos no lo necesita.</div>
-  </div>
+  }
+  @if (Model.Campos.PermiteCompras || Model.Campos.TienePuntoVenta)
+  {
+    @* Permisos que dependen de la persona (no del perfil). Quien supervisa los tiene siempre. *@
+    <div class="col-12" id="grupoPermisos" data-ingresos="@QuienesEntran">
+      @if (Model.Campos.PermiteCompras)
+      {
+        <div data-ingresos="@ConCedula">
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" id="uPuedeComprar" checked="@(u?.PuedeComprar == true)">
+            <label class="form-check-label" for="uPuedeComprar">Puede registrar compras</label>
+          </div>
+          <div class="form-text mb-2">Para lo que compra sin pedido (ej.: un tomate que faltó) y cuánto pagó, en Registro. Recibir pedidos no lo necesita.</div>
+        </div>
+      }
+      @if (Model.Campos.TienePuntoVenta)
+      {
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" id="uPuedeVerInventario" checked="@(u?.PuedeVerInventario == true)">
+          <label class="form-check-label" for="uPuedeVerInventario">Puede ver el inventario</label>
+        </div>
+        <div class="form-text">La pestaña Inventario del Punto de venta: costos, existencias, categorías y etiquetas en lote. Vender, dar entrada y consultar una prenda no lo necesitan.</div>
+      }
+    </div>
+  }
+  @if (Model.Campos.PideDobleFactor)
+  {
+    @* Quien supervisa lo usa siempre: la casilla es solo para los empleados y la cuenta del local. *@
+    <div class="col-12" id="grupoDobleFactor" data-ingresos="@QuienesEntran">
+      <div class="form-check">
+        <input class="form-check-input" type="checkbox" id="uDobleFactor" checked="@(u?.UsaDobleFactor == true)">
+        <label class="form-check-label" for="uDobleFactor">Usa doble factor</label>
+      </div>
+      <div class="form-text">Al entrar, además de la contraseña, pide el código de 6 dígitos de una app autenticadora. Administradores lo usan siempre.</div>
+    </div>
+  }
 </div>

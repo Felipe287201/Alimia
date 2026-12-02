@@ -46,6 +46,15 @@ public class VentaServicio : IVentaServicio
         return ventas.Where(v => v.UsuarioVendedorId == usuarioId);
     }
 
+    /// <summary>Quienes pueden quedar como vendedor: las personas activas de la empresa (no el Desarrollador, que es global).</summary>
+    // La cuenta de un local no es una persona: no vende a su nombre (los empleados escogen quién vendió).
+    private IQueryable<Usuario> Vendedores() =>
+        _contexto.Usuarios.Where(u => u.Activo && u.EmpresaId != null && u.Ingreso != FormaIngreso.CodigoLocal);
+
+    public async Task<IReadOnlyList<OpcionVendedorDto>> ListarVendedoresAsync(CancellationToken cancelacion) =>
+        await Vendedores().AsNoTracking().OrderBy(u => u.Nombres).ThenBy(u => u.Apellidos)
+            .Select(u => new OpcionVendedorDto(u.Id, u.Nombres + " " + u.Apellidos)).ToListAsync(cancelacion);
+
     // ---------------------------------------------------------------- Nueva venta
     public async Task<IReadOnlyList<ClienteVentaDto>> ListarClientesAsync(CancellationToken cancelacion) =>
         await _contexto.Clientes.AsNoTracking().Where(c => c.Activo).OrderBy(c => c.Nombre)
@@ -111,6 +120,8 @@ public class VentaServicio : IVentaServicio
             throw new ReglaNegocioException("Un insumo está repetido en la venta.");
         if (datos.DesdeRuta && datos.Insumos.Count > 0)
             throw new ReglaNegocioException("Los insumos se venden desde la planta, no desde la ruta.");
+        if (datos.VendedorId is { } elegido && !await Vendedores().AnyAsync(u => u.Id == elegido))
+            throw new ReglaNegocioException("Esa persona ya no está activa. Recarga la página y elige quién vendió.");
 
         var cliente = await ClienteConListaAsync(datos.ClienteId, CancellationToken.None);
         var ids = datos.Lineas.Select(l => l.ReferenciaId).ToList();
@@ -151,7 +162,7 @@ public class VentaServicio : IVentaServicio
             FormaPago = datos.FormaPago,
             Observacion = string.IsNullOrWhiteSpace(datos.Observacion) ? null : datos.Observacion.Trim(),
             FechaVenta = ahora,
-            UsuarioVendedorId = UsuarioId,
+            UsuarioVendedorId = datos.VendedorId ?? UsuarioId,
             PlanillaRutaId = planilla?.Id
         };
         foreach (var linea in datos.Lineas)
@@ -194,37 +205,81 @@ public class VentaServicio : IVentaServicio
             salida.Venta = venta;
             _contexto.MovimientosInventario.Add(salida);
         }
-        venta.Total = venta.Lineas.Sum(l => l.Cantidad * l.PrecioUnitario) + venta.Insumos.Sum(l => l.Cantidad * l.PrecioUnitario);
+        var valorPrendas = ValorLlevado(venta);
+        if (datos.Descuento > valorPrendas)
+            throw new ReglaNegocioException($"El descuento ({Formatos.Pesos(datos.Descuento)}) no puede pasar de lo que se lleva ({Formatos.Pesos(valorPrendas)}).");
+        venta.Descuento = datos.Descuento;
+        venta.Total = valorPrendas - datos.Descuento;
         _contexto.Ventas.Add(venta);
         return (venta, cliente?.Nombre);
     }
 
+    /// <summary>Lo que vale lo que se llevó, a precio de lista (antes del descuento y de lo devuelto).</summary>
+    private static decimal ValorLlevado(Venta venta) =>
+        venta.Lineas.Sum(l => l.Cantidad * l.PrecioUnitario) + venta.Insumos.Sum(l => l.Cantidad * l.PrecioUnitario);
+
+    /// <summary>
+    /// Lo que de verdad pagó por cada peso de precio: con descuento, cada prenda lleva su parte (así se devuelve lo
+    /// que pagó, no el precio de lista).
+    /// </summary>
+    private static decimal FactorPagado(Venta venta) =>
+        venta.Descuento <= 0 ? 1 : 1 - venta.Descuento / ValorLlevado(venta);
+
     // ---------------------------------------------------------------- Devoluciones (Punto de venta)
     public async Task<VentaParaDevolverDto> ParaDevolverAsync(int ventaId, CancellationToken cancelacion)
     {
-        var venta = await DevolvibleAsync(ventaId, _contexto.Ventas.AsNoTracking()
+        var venta = await DevolvibleAsync(ventaId, _contexto.Ventas.AsNoTracking().Include(v => v.Lineas)
             .Include(v => v.Insumos).ThenInclude(l => l.Producto), cancelacion);
+        var factor = FactorPagado(venta);
         return new VentaParaDevolverDto(venta.Id, venta.FechaVenta, venta.FormaPago, venta.Insumos.OrderBy(l => l.Producto!.Nombre)
-            .Select(l => new LineaParaDevolverDto(l.ProductoId, l.Producto!.Codigo, l.Producto.Nombre, l.Cantidad, l.CantidadDevuelta, l.PrecioUnitario))
+            .Select(l => new LineaParaDevolverDto(l.ProductoId, l.Producto!.Codigo, l.Producto.Nombre, l.Cantidad, l.CantidadDevuelta,
+                PrecioPagado(l.PrecioUnitario, factor)))
             .ToList());
     }
+
+    /// <summary>Lo que pagó por una unidad, en pesos enteros.</summary>
+    private static decimal PrecioPagado(decimal precio, decimal factor) => Math.Round(precio * factor, MidpointRounding.AwayFromZero);
 
     public async Task<DevolucionRegistradaDto> DevolverAsync(DevolverVentaDto datos)
     {
         var (venta, valor) = await PrepararDevolucionAsync(datos);
+        await BajarVendidoAsync(venta, valor);
         await _caja.DevolverPlataAsync(venta, valor);
         await _contexto.SaveChangesAsync();
         return new DevolucionRegistradaDto(valor, venta.FormaPago);
     }
 
+    /// <summary>
+    /// Lo devuelto deja de contar como vendido. Si el tiquete es de un cambio, solo guarda la diferencia que pagó el
+    /// cliente: lo que falte sale de la venta original del cambio.
+    /// </summary>
+    private async Task BajarVendidoAsync(Venta venta, decimal valor)
+    {
+        var deEsta = Math.Min(valor, venta.Total);
+        venta.Total -= deEsta;
+        if (valor > deEsta && venta.CambioDeVentaId is { } origenId)
+        {
+            var origen = await _contexto.Ventas.FirstAsync(v => v.Id == origenId);
+            origen.Total -= Math.Min(valor - deEsta, origen.Total);
+        }
+    }
+
+    /// <summary>
+    /// Un cambio no es una venta nueva: la venta original no baja y la nueva solo cuenta la diferencia que paga el cliente
+    /// ($0 si es del mismo precio). Así las ventas de cada día no se mueven. Lo que se lleva no puede valer menos que lo
+    /// devuelto: para eso está «Devolver la plata».
+    /// </summary>
     public async Task<VentaRegistradaDto> CambiarAsync(DevolverVentaDto devolucion, RegistrarVentaDto nueva)
     {
         // Primero vuelve lo devuelto: así también se puede llevar otra igual (otra talla de la misma, la misma prenda…).
         var (devuelta, valor) = await PrepararDevolucionAsync(devolucion);
         var (venta, cliente) = await NuevaVentaAsync(nueva);
+        if (venta.Total < valor)
+            throw new ReglaNegocioException($"En un cambio lo que se lleva debe valer al menos lo devuelto ({Formatos.Pesos(valor)}). " +
+                                            "Agrega prendas o usa «Devolver la plata».");
         venta.CambioDeVentaId = devuelta.Id;
         venta.SaldoCambio = valor;
-        await _caja.DevolverEnCambioAsync(devuelta, valor, nueva.FormaPago, nueva.CuentaId);
+        venta.Total -= valor;
         await _caja.RegistrarVentaAsync(venta, nueva.CuentaId);
         // Un solo SaveChanges: la devolución y la venta nueva se guardan juntas o nada.
         await _contexto.SaveChangesAsync();
@@ -232,16 +287,18 @@ public class VentaServicio : IVentaServicio
     }
 
     /// <summary>
-    /// Lo devuelto vuelve al inventario al costo con que salió, deja de contar como vendido y la venta baja su total.
-    /// Sin guardar: la plata la mueve quien llama. Devuelve la venta y lo que valía lo devuelto.
+    /// Lo devuelto vuelve al inventario al costo con que salió y deja de contar como vendido. Sin guardar: el total de la
+    /// venta y la plata los mueve quien llama. Devuelve la venta y lo que valía lo devuelto (lo que pagó, con su parte
+    /// del descuento).
     /// </summary>
     private async Task<(Venta Venta, decimal Valor)> PrepararDevolucionAsync(DevolverVentaDto datos)
     {
         var lineas = datos.Lineas.GroupBy(l => l.ProductoId)
             .Select(g => new { ProductoId = g.Key, Cantidad = g.Sum(l => l.Cantidad) }).ToList();
         if (lineas.Count == 0) throw new ReglaNegocioException("Escribe cuántas devuelve de al menos una prenda.");
-        var venta = await DevolvibleAsync(datos.VentaId, _contexto.Ventas.Include(v => v.Insumos).ThenInclude(l => l.Producto),
-            CancellationToken.None);
+        var venta = await DevolvibleAsync(datos.VentaId, _contexto.Ventas.Include(v => v.Lineas)
+            .Include(v => v.Insumos).ThenInclude(l => l.Producto), CancellationToken.None);
+        var factor = FactorPagado(venta);
         var vendidas = venta.Insumos.ToDictionary(l => l.ProductoId);
         if (lineas.Any(l => !vendidas.ContainsKey(l.ProductoId)))
             throw new ReglaNegocioException("Una de las prendas no está en ese tiquete. Búscalo otra vez.");
@@ -256,14 +313,13 @@ public class VentaServicio : IVentaServicio
         {
             var linea = vendidas[l.ProductoId];
             linea.CantidadDevuelta += l.Cantidad;
-            valor += l.Cantidad * linea.PrecioUnitario;
+            valor += l.Cantidad * PrecioPagado(linea.PrecioUnitario, factor);
             var entrada = ReglasInventario.RegistrarLlegada(linea.Producto!, l.Cantidad, null, MotivoMovimiento.Devolucion,
                 l.Cantidad * linea.CostoUnitario);
             entrada.UsuarioRegistroId = UsuarioId;
             entrada.VentaId = venta.Id;
             _contexto.MovimientosInventario.Add(entrada);
         }
-        venta.Total -= valor;
         return (venta, valor);
     }
 
@@ -314,13 +370,22 @@ public class VentaServicio : IVentaServicio
         return new VentasDiaDto(fecha, new PaginaResultado<VentaDto>(ventas, cantidad, actual, VentasPorPagina), total);
     }
 
-    public async Task<VentaDetalleDto> ObtenerAsync(int id, CancellationToken cancelacion)
+    public Task<VentaDetalleDto> ObtenerAsync(int id, CancellationToken cancelacion) => DetalleAsync(Visibles(), id, cancelacion);
+
+    /// <summary>
+    /// En el Punto de venta el equipo es de todos y cada venta queda a nombre de quien vendió (no de la sesión): su
+    /// tiquete lo puede ver e imprimir cualquiera que atienda.
+    /// </summary>
+    public Task<VentaDetalleDto> ObtenerTiqueteAsync(int id, CancellationToken cancelacion) =>
+        DetalleAsync(_contexto.Ventas.AsNoTracking(), id, cancelacion);
+
+    private async Task<VentaDetalleDto> DetalleAsync(IQueryable<Venta> ventas, int id, CancellationToken cancelacion)
     {
-        var venta = await Visibles().Where(v => v.Id == id)
+        var venta = await ventas.Where(v => v.Id == id)
                         .Select(v => new
                         {
                             v.Id, v.FechaVenta, v.FormaPago, v.Total, v.Observacion, v.Anulada, v.FechaAnulacion, v.MotivoAnulacion,
-                            v.UsuarioAnulacionId, v.CambioDeVentaId, v.SaldoCambio,
+                            v.UsuarioAnulacionId, v.CambioDeVentaId, v.SaldoCambio, v.Descuento,
                             RutaDel = v.PlanillaRuta == null ? (DateOnly?)null : v.PlanillaRuta.Fecha,
                             Cliente = v.Cliente == null ? null : v.Cliente.Nombre,
                             Vendedor = v.Vendedor!.Nombres + " " + v.Vendedor.Apellidos,
@@ -341,7 +406,8 @@ public class VentaServicio : IVentaServicio
 
         return new VentaDetalleDto(venta.Id, venta.FechaVenta, venta.Cliente ?? SinCliente, venta.Vendedor,
             venta.FormaPago, venta.Total, venta.Observacion, [.. venta.Lineas, .. venta.Insumos], venta.Anulada,
-            venta.FechaAnulacion, anuladaPor, venta.MotivoAnulacion, venta.RutaDel, venta.CambioDeVentaId, venta.SaldoCambio);
+            venta.FechaAnulacion, anuladaPor, venta.MotivoAnulacion, venta.RutaDel, venta.CambioDeVentaId, venta.SaldoCambio,
+            venta.Descuento);
     }
 
     /// <summary>

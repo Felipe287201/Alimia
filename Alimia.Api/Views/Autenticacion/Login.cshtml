@@ -15,8 +15,8 @@
     <h1 class="h5 mb-1">Bienvenido</h1>
     <p class="text-body-secondary small mb-3">Ingresa para gestionar tu inventario.</p>
     <div class="alert d-none" data-mensaje role="alert"></div>
-    <partial name="_CampoAcceso" model='new CampoAcceso("cedula", "Cédula", "usuario", "Ej. 1015479081", "username",
-      ModoTeclado: "numeric", Maximo: CampoAcceso.MaximoCedula, Enfocar: true, Error: "Escribe la cédula.")' />
+    <partial name="_CampoAcceso" model='new CampoAcceso("cedula", "Cédula o código del local", "usuario", "Ej. 1015479081", "username",
+      ModoTeclado: "numeric", Maximo: CampoAcceso.MaximoCedula, Enfocar: true, Error: "Escribe la cédula o el código del local.")' />
     <partial name="_CampoAcceso" model='new CampoAcceso("clave", "Contraseña", "candado", "Contraseña", "current-password", Tipo: "password", Error: "Escribe la contraseña.")' />
     <button type="submit" class="btn btn-sm btn-primary w-100">Ingresar</button>
     <a class="d-block text-center small link-secondary mt-3" href="/autenticacion/recuperar">¿Olvidaste tu contraseña?</a>

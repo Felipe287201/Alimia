@@ -13,19 +13,30 @@ public class InicioController : PaginaInternaController
     public const string RutaPrimerosPasos = "/inicio/primeros-pasos";
 
     private readonly IInicioServicio _inicioServicio;
+    private readonly AccesosModulos _accesos;
 
-    public InicioController(IInicioServicio inicioServicio)
+    public InicioController(IInicioServicio inicioServicio, AccesosModulos accesos)
     {
         _inicioServicio = inicioServicio;
+        _accesos = accesos;
     }
 
     [HttpGet("/")]
     public IActionResult Raiz() => Redirect(Paginas.Inicio);
 
-    /// <summary>El Desarrollador que aún no entra a una empresa no tiene opciones: va a escoger una.</summary>
+    /// <summary>
+    /// El Desarrollador que aún no entra a una empresa no tiene opciones: va a escoger una. Quien no es administrador no
+    /// tiene Inicio: va a su primera opción del menú (si no tiene ninguna, ve la portada).
+    /// </summary>
     [HttpGet(Paginas.Inicio)]
-    public IActionResult Index() =>
-        User.EmpresaId() is null && User.NivelAcceso() >= NivelesAcceso.Desarrollador ? Redirect(Paginas.Empresas) : View();
+    public async Task<IActionResult> Index()
+    {
+        if (User.EmpresaId() is null && User.NivelAcceso() >= NivelesAcceso.Desarrollador) return Redirect(Paginas.Empresas);
+        if (User.NivelAcceso() >= NivelesAcceso.Total) return View();
+        var modulos = await _accesos.ModulosDeAsync(User);
+        var primera = ModulosSistema.Todos.FirstOrDefault(m => modulos.Contains(m.Clave));
+        return primera is null ? View() : Redirect($"/{primera.Clave}");
+    }
 
     /// <summary>La guía del administrador, que ayuda.js abre con «¿Quieres que te guíe paso a paso?».</summary>
     [HttpGet(RutaPrimerosPasos)]

@@ -29,6 +29,7 @@ public class AlimiaDbContext : DbContext
     public DbSet<Rol> Roles => Set<Rol>();
     public DbSet<Cargo> Cargos => Set<Cargo>();
     public DbSet<Categoria> Categorias => Set<Categoria>();
+    public DbSet<ColorPrenda> ColoresPrenda => Set<ColorPrenda>();
     public DbSet<UnidadMedida> UnidadesMedida => Set<UnidadMedida>();
     public DbSet<Usuario> Usuarios => Set<Usuario>();
     public DbSet<Proveedor> Proveedores => Set<Proveedor>();
@@ -101,6 +102,7 @@ public class AlimiaDbContext : DbContext
         });
 
         modelBuilder.Entity<Categoria>().ToTable("Categorias");
+        modelBuilder.Entity<ColorPrenda>().ToTable("ColoresPrenda");
         modelBuilder.Entity<UnidadMedida>().ToTable("UnidadesMedida");
 
         modelBuilder.Entity<Usuario>(entidad =>
@@ -108,6 +110,7 @@ public class AlimiaDbContext : DbContext
             // El disparador mantiene CedulasIngreso (EF no puede usar OUTPUT en una tabla con disparadores).
             entidad.ToTable("Usuarios", tabla => tabla.HasTrigger("TR_Usuarios_CedulasIngreso"));
             entidad.Property(u => u.FechaCreacion).HasDefaultValueSql("SYSDATETIME()");
+            entidad.Property(u => u.Ingreso).HasConversion<string>().HasMaxLength(12);
             entidad.HasOne(u => u.Cargo).WithMany(c => c.Usuarios).HasForeignKey(u => u.CargoId);
             entidad.HasOne(u => u.Rol).WithMany(r => r.Usuarios).HasForeignKey(u => u.RolId);
             entidad.HasOne(u => u.AreaTrabajo).WithMany().HasForeignKey(u => u.AreaTrabajoId);
@@ -131,6 +134,8 @@ public class AlimiaDbContext : DbContext
         modelBuilder.Entity<Producto>(entidad =>
         {
             entidad.ToTable("Productos");
+            entidad.Property(p => p.Talla).HasMaxLength(Tallas.Maxima);
+            entidad.Property(p => p.Color).HasMaxLength(Colores.Maximo);
             entidad.Property(p => p.PrecioCompra).HasPrecision(12, 2);
             entidad.Property(p => p.PrecioVenta).HasPrecision(12, 2);
             entidad.Property(p => p.StockActual).HasPrecision(12, 2);
@@ -262,6 +267,7 @@ public class AlimiaDbContext : DbContext
             entidad.Property(v => v.FormaPago).HasConversion<string>().HasMaxLength(15);
             entidad.Property(v => v.Total).HasPrecision(14, 2);
             entidad.Property(v => v.SaldoCambio).HasPrecision(14, 2);
+            entidad.Property(v => v.Descuento).HasPrecision(14, 2);
             entidad.Property(v => v.FechaVenta).HasDefaultValueSql("SYSDATETIME()");
             entidad.HasOne<Venta>().WithMany().HasForeignKey(v => v.CambioDeVentaId);
             entidad.HasOne(v => v.Cliente).WithMany().HasForeignKey(v => v.ClienteId);
