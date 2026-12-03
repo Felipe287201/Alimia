@@ -113,6 +113,7 @@ public class PuntoVentaServicio : IPuntoVentaServicio
         var producto = await _contexto.Productos.FirstAsync(p => p.Id == prenda.Id);
         producto.CodigoBarras = codigo;
         producto.Talla = Tallas.Limpiar(datos.Talla);
+        producto.Seccion = datos.Seccion;
         producto.Color = color;
         await _contexto.SaveChangesAsync();
         return new PrendaCreadaDto(prenda.Id, datos.Cantidad);
@@ -227,23 +228,65 @@ public class PuntoVentaServicio : IPuntoVentaServicio
             .ToListAsync(cancelacion);
 
         var totalMes = await ventas.Where(v => v.FechaVenta >= inicioMes).SumAsync(v => v.Total, cancelacion);
-        return new ResumenPuntoDto(dias, masVendidas, porDia.GetValueOrDefault(hoy), totalMes,
-            await VentasVendedoresAsync(DateOnly.FromDateTime(hoy), cancelacion));
+        return new ResumenPuntoDto(dias, masVendidas, porDia.GetValueOrDefault(hoy), totalMes);
     }
 
-    /// <summary>Para pagarle a cada persona por día: lo que vendió ese día, de mayor a menor (quien no vendió no sale).</summary>
-    public async Task<VentasVendedoresDto> VentasVendedoresAsync(DateOnly dia, CancellationToken cancelacion)
+    /// <summary>
+    /// Meta de vendedores: las prendas que vendió cada vendedor entre las dos fechas (incluidas), por la sección que tenían
+    /// al cobrarlas, frente a las metas de cada sección, de mayor a menor comisión (quien no vendió no sale). Solo los de
+    /// perfil Consulta o Administrador, y nunca una cuenta de local (la que usan los empleados para registrar las ventas).
+    /// Las metas se revisan día por día. Ya descuenta lo devuelto.
+    /// </summary>
+    public async Task<MetasVendedoresDto> MetasVendedoresAsync(DateOnly desde, DateOnly hasta, CancellationToken cancelacion)
     {
-        var desde = dia.ToDateTime(TimeOnly.MinValue);
-        var hasta = desde.AddDays(1);
-        var vendedores = await _contexto.Ventas.AsNoTracking()
-            .Where(v => !v.Anulada && v.FechaVenta >= desde && v.FechaVenta < hasta)
-            .GroupBy(v => new { v.UsuarioVendedorId, v.Vendedor!.Nombres, v.Vendedor.Apellidos })
-            .Select(g => new { g.Key.Nombres, g.Key.Apellidos, Total = g.Sum(v => v.Total) })
-            .Where(g => g.Total > 0)
-            .OrderByDescending(g => g.Total)
+        if (hasta < desde) throw new ReglaNegocioException("La fecha «Hasta» no puede ser antes de «Desde».");
+        if (hasta.Year != desde.Year)
+            throw new ReglaNegocioException("Consulta un año a la vez: «Desde» y «Hasta» deben ser del mismo año.");
+        var inicio = desde.ToDateTime(TimeOnly.MinValue);
+        var fin = hasta.ToDateTime(TimeOnly.MinValue).AddDays(1);
+        var metas = await ListarMetasAsync(cancelacion);
+        var porDia = await _contexto.VentasProductos.AsNoTracking()
+            .Where(l => !l.Venta!.Anulada && l.Venta.FechaVenta >= inicio && l.Venta.FechaVenta < fin && l.Seccion != null
+                && l.Venta.Vendedor!.Ingreso != FormaIngreso.CodigoLocal
+                && (l.Venta.Vendedor.Rol!.NivelAcceso == NivelesAcceso.Consulta || l.Venta.Vendedor.Rol.NivelAcceso == NivelesAcceso.Total))
+            .GroupBy(l => new { l.Venta!.UsuarioVendedorId, l.Venta.Vendedor!.Nombres, l.Venta.Vendedor.Apellidos, l.Seccion, l.Venta.FechaVenta.Date })
+            .Select(g => new
+            {
+                g.Key.UsuarioVendedorId, g.Key.Nombres, g.Key.Apellidos, Seccion = g.Key.Seccion!.Value,
+                Prendas = g.Sum(l => l.Cantidad - l.CantidadDevuelta)
+            })
             .ToListAsync(cancelacion);
-        return new VentasVendedoresDto(dia, vendedores.Select(v => new VendedorDiaDto($"{v.Nombres} {v.Apellidos}".Trim(), v.Total)).ToList());
+        var vendedores = porDia
+            .GroupBy(s => new { s.UsuarioVendedorId, s.Nombres, s.Apellidos })
+            .Where(g => g.Sum(s => s.Prendas) > 0)
+            .Select(g => new VendedorMetaDto($"{g.Key.Nombres} {g.Key.Apellidos}".Trim(), Enum.GetValues<SeccionPrenda>()
+                .Select(seccion => AvanceMetaDto.Calcular(seccion, metas.Where(m => m.Seccion == seccion).ToList(),
+                    g.Where(s => s.Seccion == seccion).Select(s => s.Prendas).ToList()))
+                .ToList()))
+            .OrderByDescending(v => v.Comision).ThenBy(v => v.Nombre)
+            .ToList();
+        return new MetasVendedoresDto(desde, hasta, metas, vendedores);
+    }
+
+    /// <summary>Las metas de todas las secciones: por sección (en el orden de <see cref="SeccionPrenda"/>) y de menos a más prendas.</summary>
+    public async Task<IReadOnlyList<MetaVentaDto>> ListarMetasAsync(CancellationToken cancelacion) =>
+        (await _contexto.MetasVenta.AsNoTracking().ToListAsync(cancelacion))
+            .OrderBy(m => m.Seccion).ThenBy(m => m.Prendas)
+            .Select(m => new MetaVentaDto { Seccion = m.Seccion, Prendas = m.Prendas, Valor = m.Valor })
+            .ToList();
+
+    /// <summary>
+    /// Deja las metas tal como vienen del formulario (las que no vienen se quitan). En una sección no puede haber dos
+    /// metas con las mismas prendas.
+    /// </summary>
+    public async Task GuardarMetasAsync(IReadOnlyList<MetaVentaDto> metas)
+    {
+        if (metas.GroupBy(m => (m.Seccion, m.Prendas)).FirstOrDefault(g => g.Count() > 1) is { } repetida)
+            throw new ReglaNegocioException(
+                $"En {SeccionesPrenda.Nombre(repetida.Key.Seccion!.Value)} hay dos metas de {repetida.Key.Prendas} prendas: deja solo una.");
+        _contexto.MetasVenta.RemoveRange(await _contexto.MetasVenta.ToListAsync());
+        _contexto.MetasVenta.AddRange(metas.Select(m => new MetaVenta { Seccion = m.Seccion!.Value, Prendas = m.Prendas, Valor = m.Valor }));
+        await _contexto.SaveChangesAsync();
     }
 
     public Task<IReadOnlyList<CajaOpcionDto>> ListarCuentasAsync(CancellationToken cancelacion) => _caja.ListarCuentasAsync(cancelacion);

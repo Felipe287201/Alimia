@@ -214,6 +214,9 @@ button.tarjeta-usuario { cursor: pointer; }
   /* Celdas que solo rellenan columnas (ej. en la fila de totales): como tarjeta no dejan renglones en blanco. */
   .tabla-apilable td.celda-vacia { display: none; }
 }
+/* Primera columna de un grupo (ej. una sección en Meta de vendedores): una línea la separa del grupo anterior; como
+   tarjeta, la línea va arriba. */
+.inicio-grupo { border-left: 1px solid var(--bs-border-color); }
 @container tabla (max-width: 56rem) {
   .tabla-ancha thead { display: none; }
   .tabla-ancha, .tabla-ancha tbody, .tabla-ancha tr, .tabla-ancha td { display: block; width: 100%; }
@@ -226,6 +229,7 @@ button.tarjeta-usuario { cursor: pointer; }
   .tabla-ancha td[data-label]::before { content: attr(data-label); font-weight: 600; color: var(--bs-secondary-color); text-align: left; flex-shrink: 0; }
   .tabla-ancha td.celda-acciones { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: flex-end; padding-top: .5rem; border-top: 1px solid var(--bs-border-color); margin-top: .25rem; }
   .tabla-ancha .tabla-vacia td { text-align: center; }
+  .tabla-ancha td.inicio-grupo { border-left: 0; border-top: 1px solid var(--bs-border-color); margin-top: .25rem; }
 }
 /* Estados del inventario: el color solo marca el significado, nunca rellena toda la tarjeta. */
 .estado-agotado { --estado: var(--estado-agotado); }
@@ -282,8 +286,7 @@ button.tarjeta-usuario { cursor: pointer; }
 .circulo-escoger { width: 2rem; height: 2rem; cursor: pointer; }
 .btn-check:checked + .circulo-escoger, .btn-check:checked + .form-control-color,
 .btn-check:focus-visible + .circulo-escoger { outline: 3px solid var(--bs-primary); outline-offset: 2px; }
-.buscador-insumo { position: relative; }
-.grafica-zona {
+.buscador-insumo { position: relative; }.grafica-zona {
   position: relative; height: 150px; display: flex; gap: 1rem; margin-top: 1.5rem;
   border-bottom: 1px solid var(--bs-border-color);
 }

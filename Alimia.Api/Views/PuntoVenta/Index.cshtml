@@ -166,6 +166,74 @@
   <section data-seccion="resumen" hidden><partial name="_Resumen" model="Model.Resumen" /></section>
 }
 
+@* Meta de vendedores (solo el administrador): las metas de cada sección (se configuran una vez; son por día). *@
+@if (Model.Metas is not null)
+{
+  <div data-seccion="metas" hidden>
+    <section class="card shadow-sm">
+      <div class="card-body">
+        <h2 class="h6 fw-semibold card-title">Metas</h2>
+        <p class="small text-body-secondary">Cuántas prendas de cada sección debe vender cada vendedor en un día y cuánto gana al llegar. Puedes poner varias (10, 20, 30…): se suman las que alcance.</p>
+        @* Cada sección con sus filas de metas; punto-venta.js agrega y quita filas (filasRepetibles). *@
+        <form id="formMetas" data-validar="metasMensaje" novalidate>
+          <div class="row g-4">
+            @foreach (var seccion in PuntoVentaVista.Secciones)
+            {
+              var metas = Model.Metas.MetasDe(seccion);
+              <fieldset class="col-12 col-lg-6" data-metas-seccion="@seccion">
+                <legend class="form-label small fw-semibold mb-2">@SeccionesPrenda.Nombre(seccion)</legend>
+                <div class="d-flex flex-column gap-2" id="filasMetas-@seccion">
+                  @for (var i = 0; i < metas.Count; i++)
+                  {
+                    <partial name="_FilaMeta" model="new FilaMetaVista(seccion, i, metas[i])" />
+                  }
+                </div>
+                <p class="small text-body-secondary mb-0" id="sinMetas-@seccion" hidden="@(metas.Count > 0)">Sin metas: esta sección no da comisión.</p>
+                @* Más de 3 metas: se ven de a 3 (punto-venta.js oculta las otras y mueve este paginador). *@
+                <nav class="mt-2" id="paginasMetas-@seccion" aria-label="Páginas de las metas de @SeccionesPrenda.Nombre(seccion)" hidden>
+                  <ul class="pagination pagination-sm mb-0">
+                    <li class="page-item"><button type="button" class="page-link" data-paso="-1" aria-label="Anterior"><icono nombre="anterior" /></button></li>
+                    <li class="page-item disabled"><span class="page-link" data-pagina-texto></span></li>
+                    <li class="page-item"><button type="button" class="page-link" data-paso="1" aria-label="Siguiente"><icono nombre="siguiente" /></button></li>
+                  </ul>
+                </nav>
+                <button type="button" class="btn btn-sm btn-outline-primary mt-2" id="agregarMeta-@seccion"><icono nombre="mas" /> Agregar meta</button>
+                <template id="plantillaMeta-@seccion"><partial name="_FilaMeta" model="new FilaMetaVista(seccion, 0, null)" /></template>
+              </fieldset>
+            }
+          </div>
+          <div class="d-flex justify-content-end mt-3">
+            <button class="btn btn-sm btn-primary" type="submit" id="guardarMetas">Guardar metas</button>
+          </div>
+        </form>
+        <div id="metasMensaje" class="alert d-none mt-3" role="alert"></div>
+      </div>
+    </section>
+  </div>
+}
+
+@* Ventas por vendedor (lo ven todos): lo que vendió cada uno entre las fechas escogidas, frente a las metas. *@
+@{
+  var hoy = FormularioInvarianteFactory.ParaCampo(Model.VentasVendedor.Desde);
+}
+<div data-seccion="ventas-vendedor" hidden>
+  <section class="card shadow-sm">
+    <div class="card-body">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+        <h2 class="h6 fw-semibold card-title mb-0 me-auto">Lo que vendió cada vendedor</h2>
+        @* Un día (Desde y Hasta iguales, como llega: hoy) o un rango, para pagar la comisión. *@
+        <div class="d-flex flex-wrap align-items-center gap-2" id="filtroMetas">
+          <label class="small text-body-secondary" for="desdeVendedores">Desde</label>
+          <input id="desdeVendedores" class="form-control form-control-sm w-auto" type="date" max="@hoy" value="@hoy">
+          <label class="small text-body-secondary" for="hastaVendedores">Hasta</label>
+          <input id="hastaVendedores" class="form-control form-control-sm w-auto" type="date" min="@hoy" max="@hoy" value="@hoy">
+        </div>
+      </div>
+      <div id="ventasVendedores"><partial name="_MetasVendedores" model="Model.VentasVendedor" /></div>
+    </div>
+  </section>
+</div>
+
 <ventana id="modalPrenda" titulo="Prenda nueva" titulo-id="tituloPrenda" formulario="formPrenda" desplazable="true">
   <div class="modal-body">
     <div class="row g-3">
@@ -196,6 +264,15 @@
           }
         </datalist>
         <div class="form-text">Si no existe, se crea.</div></div>
+      <div class="col-12"><span class="form-label d-block">Sección *</span>
+        <div class="btn-group w-100" role="group" aria-label="Sección">
+          @foreach (var seccion in PuntoVentaVista.Secciones)
+          {
+            <input type="radio" class="btn-check" name="pSeccion" id="pSeccion-@seccion" value="@seccion" checked="@(seccion == SeccionPrenda.Ventas)">
+            <label class="btn btn-outline-primary" for="pSeccion-@seccion">@SeccionesPrenda.Nombre(seccion)</label>
+          }
+        </div>
+        <div class="form-text">Cada sección tiene su meta de venta para las comisiones.</div></div>
       <div class="col-6"><label class="form-label" for="pPrecio">Precio de venta *</label>
         <input id="pPrecio" class="form-control" type="text" inputmode="numeric" data-pesos data-minimo="1" autocomplete="off" required
                data-error="Escribe el precio de venta."></div>

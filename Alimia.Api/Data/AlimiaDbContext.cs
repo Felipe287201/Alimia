@@ -30,6 +30,7 @@ public class AlimiaDbContext : DbContext
     public DbSet<Cargo> Cargos => Set<Cargo>();
     public DbSet<Categoria> Categorias => Set<Categoria>();
     public DbSet<ColorPrenda> ColoresPrenda => Set<ColorPrenda>();
+    public DbSet<MetaVenta> MetasVenta => Set<MetaVenta>();
     public DbSet<UnidadMedida> UnidadesMedida => Set<UnidadMedida>();
     public DbSet<Usuario> Usuarios => Set<Usuario>();
     public DbSet<Proveedor> Proveedores => Set<Proveedor>();
@@ -103,6 +104,14 @@ public class AlimiaDbContext : DbContext
 
         modelBuilder.Entity<Categoria>().ToTable("Categorias");
         modelBuilder.Entity<ColorPrenda>().ToTable("ColoresPrenda");
+        modelBuilder.Entity<MetaVenta>(entidad =>
+        {
+            entidad.ToTable("MetasVenta");
+            entidad.Property(m => m.Seccion).HasConversion<string>().HasMaxLength(12);
+            // Al guardar se borran las de antes y se crean las nuevas: con el único, EF borra primero.
+            entidad.HasIndex(m => new { m.EmpresaId, m.Seccion, m.Prendas }).IsUnique();
+            entidad.Property(m => m.Valor).HasPrecision(12, 2);
+        });
         modelBuilder.Entity<UnidadMedida>().ToTable("UnidadesMedida");
 
         modelBuilder.Entity<Usuario>(entidad =>
@@ -136,6 +145,7 @@ public class AlimiaDbContext : DbContext
             entidad.ToTable("Productos");
             entidad.Property(p => p.Talla).HasMaxLength(Tallas.Maxima);
             entidad.Property(p => p.Color).HasMaxLength(Colores.Maximo);
+            entidad.Property(p => p.Seccion).HasConversion<string>().HasMaxLength(12);
             entidad.Property(p => p.PrecioCompra).HasPrecision(12, 2);
             entidad.Property(p => p.PrecioVenta).HasPrecision(12, 2);
             entidad.Property(p => p.StockActual).HasPrecision(12, 2);
@@ -295,6 +305,7 @@ public class AlimiaDbContext : DbContext
             entidad.Property(l => l.CantidadDevuelta).HasPrecision(12, 2);
             entidad.Property(l => l.PrecioUnitario).HasPrecision(12, 2);
             entidad.Property(l => l.CostoUnitario).HasPrecision(14, 4);
+            entidad.Property(l => l.Seccion).HasConversion<string>().HasMaxLength(12);
             entidad.HasOne(l => l.Venta).WithMany(v => v.Insumos).HasForeignKey(l => l.VentaId);
             entidad.HasOne(l => l.Producto).WithMany().HasForeignKey(l => l.ProductoId);
         });

@@ -78,6 +78,15 @@ public class PuntoVentaApiController : ControllerBase
         return NoContent();
     }
 
+    /// <summary>Meta de vendedores: la meta de cada sección (prendas y cuánto se gana). Solo el administrador.</summary>
+    [HttpPut("metas")]
+    [Authorize(Policy = Politicas.Administrador)]
+    public async Task<IActionResult> GuardarMetas(List<MetaVentaDto> metas)
+    {
+        await _puntoVentaServicio.GuardarMetasAsync(metas);
+        return NoContent();
+    }
+
     /// <summary>Entrada › Colores: quien da entrada a las prendas crea y ajusta los colores que escoge.</summary>
     [HttpPost("colores")]
     public async Task<IActionResult> CrearColor(ColorGuardarDto datos)

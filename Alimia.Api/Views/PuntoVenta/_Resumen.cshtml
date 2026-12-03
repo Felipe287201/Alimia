@@ -1,11 +1,9 @@
 @model ResumenPuntoDto
 @using System.Globalization
-@* Cuánto se vendió hoy y en el mes, las ventas de los últimos días (barras), lo que más se vende y lo que vendió cada
-   persona el día escogido (se les paga por día). *@
+@* Cuánto se vendió hoy y en el mes, las ventas de los últimos días (barras) y lo que más se vende. *@
 @{
     var maximo = Math.Max(Model.Dias.Max(d => d.Total), 1);
     string Alto(decimal valor) => (valor / maximo * 100).ToString("0.##", CultureInfo.InvariantCulture);
-    var hoy = FormularioInvarianteFactory.ParaCampo(DateOnly.FromDateTime(DateTime.Today));
 }
 <div class="row g-3">
   <div class="col-6"><div class="card shadow-sm h-100"><div class="card-body"><div class="small text-body-secondary">Vendido hoy</div><div class="fs-4 fw-bold">@Formatos.Pesos(Model.TotalHoy)</div></div></div></div>
@@ -41,15 +39,6 @@
         <p class="small text-body-secondary mb-0">Aún no hay ventas este mes.</p>
       }
       <partial name="_Barras" model="PuntoVentaVista.Barras(Model.MasVendidas)" />
-    </div></section>
-  </div>
-  <div class="col-12">
-    <section class="card shadow-sm"><div class="card-body">
-      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-        <h2 class="h6 fw-semibold card-title mb-0">Ventas por vendedor</h2>
-        <input id="diaVendedores" class="form-control form-control-sm w-auto" type="date" max="@hoy" value="@hoy" aria-label="Día">
-      </div>
-      <div id="ventasVendedores"><partial name="_Vendedores" model="Model.Vendedores" /></div>
     </div></section>
   </div>
 </div>

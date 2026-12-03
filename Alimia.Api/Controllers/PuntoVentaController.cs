@@ -8,7 +8,8 @@ using Microsoft.AspNetCore.Mvc;
 namespace Alimia.Api.Controllers;
 
 /// <summary>
-/// Punto de venta: Vender, Entrada, Consultar, Inventario y Resumen (las gráficas: solo el administrador). Lo que lee la pistola se pinta aquí (vistas parciales que pide
+/// Punto de venta: Vender, Entrada, Consultar, Inventario, Resumen y Meta de vendedores (estas dos: solo el administrador)
+/// y Ventas por vendedor. Lo que lee la pistola se pinta aquí (vistas parciales que pide
 /// punto-venta.js); las etiquetas y el tiquete son páginas para la impresora POS, que se imprimen solas al abrir.
 /// El Inventario (tabla, descarga, categorías y etiquetas en lote) pide además el permiso de la persona.
 /// </summary>
@@ -36,7 +37,11 @@ public class PuntoVentaController : PaginaInternaController
     public async Task<IActionResult> Index(CancellationToken cancelacion)
     {
         var veInventario = (await _autorizacion.AuthorizeAsync(User, Politicas.InventarioPuntoVenta)).Succeeded;
-        return View(new PuntoVentaVista(EsAdministrador ? await _puntoVentaServicio.ResumenAsync(cancelacion) : null, await _puntoVentaServicio.ListarCuentasAsync(cancelacion),
+        var hoy = DateOnly.FromDateTime(DateTime.Today);
+        return View(new PuntoVentaVista(EsAdministrador ? await _puntoVentaServicio.ResumenAsync(cancelacion) : null,
+            EsAdministrador ? new MetaVendedoresVista(await _puntoVentaServicio.ListarMetasAsync(cancelacion)) : null,
+            await _puntoVentaServicio.MetasVendedoresAsync(hoy, hoy, cancelacion),
+            await _puntoVentaServicio.ListarCuentasAsync(cancelacion),
             await _puntoVentaServicio.ListarVendedoresAsync(cancelacion),
             await _inventarioServicio.ListarCategoriasAsync(cancelacion), await _inventarioServicio.ListarTallasAsync(cancelacion),
             await _inventarioServicio.ListarColoresAsync(cancelacion),
@@ -52,11 +57,10 @@ public class PuntoVentaController : PaginaInternaController
     public async Task<IActionResult> Inventario([FromQuery] InventarioFiltro filtro, CancellationToken cancelacion) =>
         PartialView("_Inventario", await InventarioAsync(filtro, cancelacion));
 
-    /// <summary>Resumen: lo que vendió cada persona el día escogido.</summary>
-    [HttpGet("vendedores")]
-    [Authorize(Policy = Politicas.Administrador)]
-    public async Task<IActionResult> Vendedores(DateOnly dia, CancellationToken cancelacion) =>
-        PartialView("_Vendedores", await _puntoVentaServicio.VentasVendedoresAsync(dia, cancelacion));
+    /// <summary>Ventas por vendedor (lo ven todos los del Punto de venta): lo que vendió cada uno entre dos fechas del mismo año, por sección, frente a las metas.</summary>
+    [HttpGet("metas")]
+    public async Task<IActionResult> Metas(DateOnly desde, DateOnly hasta, CancellationToken cancelacion) =>
+        PartialView("_MetasVendedores", await _puntoVentaServicio.MetasVendedoresAsync(desde, hasta, cancelacion));
 
     [HttpGet("categorias")]
     [Authorize(Policy = Politicas.InventarioPuntoVenta)]

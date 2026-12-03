@@ -56,6 +56,9 @@ public class PrendaNuevaDto
     [Required(ErrorMessage = "Escribe o elige la categoría."), StringLength(60, ErrorMessage = "La categoría admite hasta 60 caracteres.")]
     public string Categoria { get; set; } = string.Empty;
 
+    [Required(ErrorMessage = "Escoge la sección."), EnumDataType(typeof(SeccionPrenda), ErrorMessage = "Escoge la sección.")]
+    public SeccionPrenda? Seccion { get; set; }
+
     [Range(typeof(decimal), "1", "9999999999", ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true,
         ErrorMessage = "Escribe el precio de venta.")]
     public decimal PrecioVenta { get; set; }
@@ -214,14 +217,66 @@ public record TiqueteDto(string Empresa, string? Nit, VentaDetalleDto Venta, dec
     public decimal? Cambio => Recibido is { } recibido && recibido >= Venta.Total ? recibido - Venta.Total : null;
 }
 
-/// <summary>Ventas de cada uno de los últimos días, lo que más se vendió en el mes y lo que vendió cada persona hoy.</summary>
-public record ResumenPuntoDto(IReadOnlyList<VentaDiaDto> Dias, IReadOnlyList<MasVendidaDto> MasVendidas, decimal TotalHoy, decimal TotalMes,
-    VentasVendedoresDto Vendedores);
+/// <summary>Ventas de cada uno de los últimos días y lo que más se vendió en el mes.</summary>
+public record ResumenPuntoDto(IReadOnlyList<VentaDiaDto> Dias, IReadOnlyList<MasVendidaDto> MasVendidas, decimal TotalHoy, decimal TotalMes);
 
-/// <summary>Lo que vendió cada persona en un día (sin anuladas, sin lo devuelto; un cambio cuenta solo su diferencia).</summary>
-public record VentasVendedoresDto(DateOnly Dia, IReadOnlyList<VendedorDiaDto> Vendedores);
+/// <summary>
+/// Meta de vendedores: las metas que cumplió cada persona entre dos fechas (un día o un rango), por sección, y la
+/// comisión que suman. Las metas son por día. Sin anuladas ni lo devuelto.
+/// </summary>
+/// <param name="Desde">Primer día, incluido.</param>
+/// <param name="Hasta">Último día, incluido.</param>
+/// <param name="Metas">Las metas configuradas de todas las secciones (las columnas de la tabla), de menos a más prendas.</param>
+public record MetasVendedoresDto(DateOnly Desde, DateOnly Hasta, IReadOnlyList<MetaVentaDto> Metas, IReadOnlyList<VendedorMetaDto> Vendedores)
+{
+    public bool UnDia => Desde == Hasta;
 
-public record VendedorDiaDto(string Nombre, decimal Total);
+    public IReadOnlyList<MetaVentaDto> MetasDe(SeccionPrenda seccion) => Metas.Where(m => m.Seccion == seccion).ToList();
+}
+
+/// <param name="Secciones">Todas las secciones, en el orden de <see cref="SeccionPrenda"/> (en cero si no vendió de esa).</param>
+public record VendedorMetaDto(string Nombre, IReadOnlyList<AvanceMetaDto> Secciones)
+{
+    /// <summary>La comisión de todas las metas cumplidas (no el valor de las prendas).</summary>
+    public decimal Comision => Secciones.Sum(s => s.Comision);
+}
+
+/// <summary>
+/// Las prendas que vendió de una sección frente a sus metas, que son por día: en un día cumple cada meta a la que llega
+/// y gana la comisión de cada una (con 10 → $500 y 20 → $1.000, un día de 25 prendas gana $1.500). Con varios días se
+/// revisa día por día: 15 prendas un día y 10 otro no llegan a la de 20.
+/// </summary>
+/// <param name="Metas">Cada meta de la sección, en el orden configurado, con en cuántos días la cumplió.</param>
+public record AvanceMetaDto(SeccionPrenda Seccion, IReadOnlyList<MetaCumplidaDto> Metas)
+{
+    public decimal Comision => Metas.Sum(m => m.Comision);
+
+    /// <param name="prendasPorDia">Las prendas que vendió de la sección cada día.</param>
+    public static AvanceMetaDto Calcular(SeccionPrenda seccion, IReadOnlyList<MetaVentaDto> metas, IReadOnlyList<decimal> prendasPorDia) =>
+        new(seccion, metas.Select(m => new MetaCumplidaDto(m.Prendas, m.Valor, prendasPorDia.Count(p => p >= m.Prendas))).ToList());
+}
+
+/// <param name="Valor">Lo que gana cada día que la cumple.</param>
+/// <param name="DiasCumplidos">Los días en que vendió al menos las prendas de la meta (en un solo día: 1 o 0).</param>
+public record MetaCumplidaDto(int Prendas, decimal Valor, int DiasCumplidos)
+{
+    public bool Cumplida => DiasCumplidos > 0;
+    public decimal Comision => DiasCumplidos * Valor;
+}
+
+/// <summary>Una meta de una sección: cuántas prendas debe vender cada vendedor en un día y cuánto gana al llegar.</summary>
+public class MetaVentaDto
+{
+    [Required(ErrorMessage = "Falta la sección."), EnumDataType(typeof(SeccionPrenda), ErrorMessage = "Falta la sección.")]
+    public SeccionPrenda? Seccion { get; set; }
+
+    [Range(1, 99999, ErrorMessage = "Escribe cuántas prendas (de 1 a 99999).")]
+    public int Prendas { get; set; }
+
+    [Range(typeof(decimal), "0", "9999999999", ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true,
+        ErrorMessage = "Escribe cuánto gana.")]
+    public decimal Valor { get; set; }
+}
 
 public record VentaDiaDto(DateOnly Dia, decimal Total);
 

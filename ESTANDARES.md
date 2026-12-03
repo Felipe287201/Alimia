@@ -324,6 +324,9 @@ Regla: **nadie gestiona a un usuario de su mismo nivel o superior**, ni resuelve
   `cargando-pagina` en `<html>` y `app.css` pinta una barra naranja delgada arriba hasta que llega la otra página.
   Es automático: no hay que agregar nada en las vistas.
 - **Errores de formulario**: siguen como alerta dentro del formulario o modal (`mostrarMensaje`).
+- **Errores de un filtro** (fechas o campos que solo consultan, no guardan): aviso flotante `notificar(texto, "error")`,
+  que se cierra solo; la tabla queda como estaba. Mejor aún, que el campo no deje escoger lo inválido (ej. `min` en
+  «Hasta» igual a «Desde»).
 - **Preguntas**: `await preguntar({ titulo, texto, confirmar, peligro })`. Nunca `confirm()` del navegador.
   `peligro: true` para eliminar o desactivar (ícono de papelera y botón rojo). El foco empieza en «Cancelar».
 

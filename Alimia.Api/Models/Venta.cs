@@ -53,6 +53,8 @@ public class VentaProducto : IDeEmpresa
     public decimal CantidadVigente => Cantidad - CantidadDevuelta;
     public decimal PrecioUnitario { get; set; }
     public decimal CostoUnitario { get; set; }
+    /// <summary>La sección que tenía la prenda al cobrarla (Meta de vendedores); vacía en los insumos.</summary>
+    public SeccionPrenda? Seccion { get; set; }
 
     public Venta? Venta { get; set; }
     public Producto? Producto { get; set; }

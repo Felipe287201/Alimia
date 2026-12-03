@@ -278,7 +278,7 @@ el("formPrenda").addEventListener("submit", async e => {
   e.preventDefault();
   const datos = {
     nombre: el("pNombre").value.trim(), color: el("pColor").value.trim(), talla: el("pTalla").value.trim(),
-    categoria: el("pCategoria").value.trim(),
+    categoria: el("pCategoria").value.trim(), seccion: document.querySelector("[name=pSeccion]:checked").value,
     precioVenta: valorPesos(el("pPrecio")), costo: valorPesos(el("pCosto")), cantidad: Number(el("pCantidad").value)
   };
   await enviando(el("prendaBoton"), async () => {
@@ -359,11 +359,105 @@ el("prendaConsulta").addEventListener("click", e => {
   location.href = etiquetas(enlace.dataset.id, Number(el("cantidadEtiquetas").value) || 1);
 });
 
-// ---------------------------------------------------------------- Resumen: ventas por vendedor del día escogido
-// (solo lo tiene el administrador)
-el("diaVendedores")?.addEventListener("change", () => {
-  const dia = el("diaVendedores").value;
-  if (dia) intentar(async () => { el("ventasVendedores").innerHTML = await html(`/puntoventa/vendedores?${new URLSearchParams({ dia })}`); });
+// ---------------------------------------------------------------- Meta de vendedores (solo lo tiene el administrador)
+// Lo que vendió cada vendedor frente a las metas, entre «Desde» y «Hasta» (incluidas; iguales: un día), siempre dentro
+// de un mismo año. El calendario de «Hasta» solo deja días entre «Desde» y el fin de su año (sin pasar de hoy); si se
+// escribe a mano algo por fuera, el aviso es flotante y la tabla no cambia.
+async function cargarAvanceMetas() {
+  const fechas = { desde: el("desdeVendedores").value, hasta: el("hastaVendedores").value };
+  if (!fechas.desde || !fechas.hasta) return;
+  if (fechas.hasta < fechas.desde) {
+    notificar("La fecha «Hasta» no puede ser antes de «Desde».", "error");
+    return;
+  }
+  if (anioDe(fechas.desde) !== anioDe(fechas.hasta)) {
+    notificar("Consulta un año a la vez: «Desde» y «Hasta» deben ser del mismo año.", "error");
+    return;
+  }
+  el("ventasVendedores").innerHTML = await html(`/puntoventa/metas?${new URLSearchParams(fechas)}`);
+}
+
+// El año de una fecha del campo (aaaa-mm-dd).
+const anioDe = fecha => fecha.slice(0, 4);
+
+el("filtroMetas")?.addEventListener("change", () => {
+  const desde = el("desdeVendedores"), hasta = el("hastaVendedores");
+  const finDelAnio = `${anioDe(desde.value)}-12-31`;
+  hasta.min = desde.value;
+  hasta.max = finDelAnio < desde.max ? finDelAnio : desde.max;
+  cargarAvanceMetas().catch(error => notificar(error.message, "error"));
+});
+
+// Las metas de cada sección (varias filas: prendas y cuánto gana al llegar). Al guardar, la tabla se vuelve a calcular.
+// Se ven de a METAS_POR_PAGINA: las demás filas siguen en el formulario (ocultas) y se guardan todas.
+const METAS_POR_PAGINA = 3;
+
+// Pagina las filas del contenedor con su paginador (Anterior · «1 de 2» · Siguiente). Devuelve alCambiar (tras agregar
+// va a la última página, donde quedó la nueva; tras quitar se queda en la actual) y mostrarFila (abre la página de una fila).
+function paginarFilas(contenedor, paginador) {
+  const anterior = paginador.querySelector("[data-paso='-1']"), siguiente = paginador.querySelector("[data-paso='1']");
+  let pagina = 1, filasAntes = contenedor.children.length;
+  const mostrar = nueva => {
+    const filas = [...contenedor.children];
+    const total = Math.max(Math.ceil(filas.length / METAS_POR_PAGINA), 1);
+    pagina = Math.min(Math.max(nueva, 1), total);
+    filas.forEach((fila, i) => { fila.hidden = Math.floor(i / METAS_POR_PAGINA) + 1 !== pagina; });
+    paginador.hidden = total === 1;
+    paginador.querySelector("[data-pagina-texto]").textContent = `${pagina} de ${total}`;
+    anterior.disabled = pagina === 1;
+    siguiente.disabled = pagina === total;
+    anterior.parentElement.classList.toggle("disabled", anterior.disabled);
+    siguiente.parentElement.classList.toggle("disabled", siguiente.disabled);
+  };
+  paginador.addEventListener("click", e => {
+    const boton = e.target.closest("[data-paso]");
+    if (boton) mostrar(pagina + Number(boton.dataset.paso));
+  });
+  mostrar(1);
+  return {
+    alCambiar: () => {
+      const filas = contenedor.children.length;
+      mostrar(filas > filasAntes ? Infinity : pagina);
+      filasAntes = filas;
+    },
+    mostrarFila: fila => mostrar(Math.floor([...contenedor.children].indexOf(fila) / METAS_POR_PAGINA) + 1)
+  };
+}
+
+const paginasMetas = [...document.querySelectorAll("[data-metas-seccion]")].map(grupo => {
+  const seccion = grupo.dataset.metasSeccion;
+  const contenedor = el(`filasMetas-${seccion}`);
+  const paginas = paginarFilas(contenedor, el(`paginasMetas-${seccion}`));
+  filasRepetibles({ contenedor, plantilla: el(`plantillaMeta-${seccion}`), agregar: el(`agregarMeta-${seccion}`),
+    vacio: el(`sinMetas-${seccion}`), alCambiar: paginas.alCambiar });
+  return { contenedor, ...paginas };
+});
+
+// La validación de comun.js salta lo oculto: un campo mal en otra página abre esa página y se marca aquí.
+if (el("formMetas")) agregarRegla(el("formMetas"), () => {
+  for (const { contenedor, mostrarFila } of paginasMetas) {
+    const campo = [...contenedor.querySelectorAll("input")].find(c => !c.checkValidity() || (c.required && c.value.trim() === ""));
+    if (!campo) continue;
+    mostrarFila(campo.closest(".fila-meta"));
+    campo.focus();
+    return campo.dataset.error;
+  }
+  return null;
+});
+
+el("formMetas")?.addEventListener("submit", e => {
+  e.preventDefault();
+  const metas = [...el("formMetas").querySelectorAll("[data-metas-seccion]")].flatMap(grupo =>
+    [...grupo.querySelectorAll(".fila-meta")].map(fila => ({
+      seccion: grupo.dataset.metasSeccion,
+      prendas: Number(fila.querySelector("[data-campo=prendas]").value),
+      valor: valorPesos(fila.querySelector("[data-campo=valor]"))
+    })));
+  enviando(el("guardarMetas"), async () => {
+    await api("/api/puntoventa/metas", { method: "PUT", body: JSON.stringify(metas) });
+    await cargarAvanceMetas();
+    notificar("Quedaron guardadas.", "ok", "Metas");
+  }, { mensaje: "metasMensaje" });
 });
 
 // Inventario y categorías: solo si la persona puede verlos (si no, la vista no trae la pestaña).

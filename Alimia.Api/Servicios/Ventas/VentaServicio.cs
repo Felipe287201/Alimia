@@ -198,7 +198,8 @@ public class VentaServicio : IVentaServicio
                 ProductoId = insumo.Id,
                 Cantidad = linea.Cantidad,
                 PrecioUnitario = insumo.PrecioVenta!.Value,
-                CostoUnitario = insumo.PrecioCompra
+                CostoUnitario = insumo.PrecioCompra,
+                Seccion = insumo.Seccion
             });
             var salida = ReglasInventario.RegistrarRetiro(insumo, linea.Cantidad, MotivoMovimiento.Venta);
             salida.UsuarioRegistroId = UsuarioId;

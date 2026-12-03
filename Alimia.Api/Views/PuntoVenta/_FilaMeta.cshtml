@@ -1,0 +1,21 @@
+@model FilaMetaVista
+@* Una meta de la sección: cuántas prendas en un día y cuánto gana al llegar. Vacía (Meta null): la plantilla para agregar. *@
+@{
+    var id = $"meta{Model.Seccion}{Model.Indice}";
+    var m = Model.Meta;
+}
+<div class="row g-2 align-items-end fila-meta">
+  <div class="col-5">
+    <label class="form-label small mb-1" for="@(id)-prendas">Prendas *</label>
+    <input id="@(id)-prendas" class="form-control form-control-sm" type="number" inputmode="numeric" min="1" max="99999" step="1" data-campo="prendas"
+           required value="@m?.Prendas" data-error="Escribe cuántas prendas (de 1 a 99999).">
+  </div>
+  <div class="col-5">
+    <label class="form-label small mb-1" for="@(id)-valor">Gana *</label>
+    <input id="@(id)-valor" class="form-control form-control-sm" type="text" inputmode="numeric" data-pesos autocomplete="off" data-campo="valor"
+           required value="@(m is null ? null : Formatos.Numero(m.Valor))" data-error="Escribe cuánto gana.">
+  </div>
+  <div class="col-2 text-end">
+    <button type="button" class="btn btn-sm btn-outline-secondary quitar-fila" title="Quitar meta" aria-label="Quitar meta"><icono nombre="papelera" /></button>
+  </div>
+</div>

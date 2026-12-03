@@ -1,0 +1,89 @@
+@model MetasVendedoresDto
+@* Lo que vendió cada persona entre las dos fechas (un día o un rango), frente a las metas de cada sección (Venta local y
+   Venta promoción): una columna por meta con su chulo si la cumple (con varios días, en cuántos). Al final, la comisión
+   que suman las metas cumplidas (no el valor de las prendas). *@
+@{
+    var variosDias = !Model.UnDia;
+    var periodo = variosDias ? $"del {Formatos.Dia(Model.Desde)} al {Formatos.Dia(Model.Hasta)}" : $"el {Formatos.Dia(Model.Desde)}";
+    // Una sección sin metas deja una columna que lo dice.
+    int ColumnasMetas(SeccionPrenda seccion) => Math.Max(Model.MetasDe(seccion).Count, 1);
+    // La primera columna de cada sección lleva la línea que la separa de la anterior.
+    string Inicio(int indice) => indice == 0 ? "inicio-grupo" : "";
+}
+@if (Model.Vendedores.Count == 0)
+{
+  <p class="small text-body-secondary mb-0">Nadie vendió @periodo.</p>
+}
+else
+{
+  <div class="table-responsive">
+    <table class="table align-middle mb-0 tabla-datos tabla-apilable tabla-ancha">
+      <thead>
+        <tr>
+          <th rowspan="2">Vendedor</th>
+          @foreach (var seccion in PuntoVentaVista.Secciones)
+          {
+            <th colspan="@ColumnasMetas(seccion)" class="text-center inicio-grupo">@SeccionesPrenda.Nombre(seccion)</th>
+          }
+          <th rowspan="2" class="celda-numero inicio-grupo">Total comisión</th>
+        </tr>
+        <tr>
+          @foreach (var seccion in PuntoVentaVista.Secciones)
+          {
+            var metas = Model.MetasDe(seccion);
+            @if (metas.Count == 0)
+            {
+              <th class="text-center inicio-grupo">Meta</th>
+            }
+            @for (var i = 0; i < metas.Count; i++)
+            {
+              var meta = metas[i];
+              <th class="text-center text-nowrap @Inicio(i)">@meta.Prendas prendas<span class="d-block small fw-normal text-body-secondary">@Formatos.Pesos(meta.Valor)</span></th>
+            }
+          }
+        </tr>
+      </thead>
+      <tbody>
+        @foreach (var vendedor in Model.Vendedores)
+        {
+          <tr>
+            <td data-label="Vendedor" class="fw-semibold">@vendedor.Nombre</td>
+            @foreach (var avance in vendedor.Secciones)
+            {
+              var nombre = SeccionesPrenda.Nombre(avance.Seccion);
+              @if (avance.Metas.Count == 0)
+              {
+                <td data-label="@nombre · meta" class="text-center text-body-secondary inicio-grupo">Sin meta</td>
+              }
+              @for (var i = 0; i < avance.Metas.Count; i++)
+              {
+                var meta = avance.Metas[i];
+                <td data-label="@nombre · meta de @meta.Prendas" class="text-center @Inicio(i)">
+                  @if (meta.Cumplida)
+                  {
+                    <span class="text-success fw-semibold text-nowrap"><icono nombre="hecho" />@(variosDias ? $" {meta.DiasCumplidos} {(meta.DiasCumplidos == 1 ? "día" : "días")}" : "")</span>
+                    <span class="visually-hidden">Cumplida</span>
+                  }
+                  else
+                  {
+                    <span class="text-body-secondary" aria-hidden="true">—</span>
+                    <span class="visually-hidden">Todavía no</span>
+                  }
+                </td>
+              }
+            }
+            <td data-label="Total comisión" class="celda-numero inicio-grupo fw-semibold">@Formatos.Pesos(vendedor.Comision)</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <p class="small text-body-secondary mt-2 mb-0">
+    Las metas son por día: cada una a la que llega le da su comisión y se suman.
+    @if (variosDias)
+    {
+      @:Sumado @periodo: cada chulo dice en cuántos días cumplió esa meta.
+    }
+    Las prendas devueltas no cuentan.
+  </p>
+}
