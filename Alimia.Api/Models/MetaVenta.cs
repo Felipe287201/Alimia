@@ -1,8 +1,8 @@
 namespace Alimia.Api.Models;
 
 /// <summary>
-/// Una meta de una sección (Punto de venta › Meta de vendedores): cuántas prendas debe vender cada vendedor en un día y
-/// cuánto gana al llegar. Cada sección puede tener varias (10, 20, 30…) y se suman las que alcanza. Las configura el
+/// Una meta de una sección (Punto de venta › Meta de vendedores): desde cuántas prendas en un día y cuánto gana por
+/// cada prenda desde ahí hasta la siguiente meta. Cada sección puede tener varias (1, 20, 30…). Las configura el
 /// administrador una vez; una sección sin metas no da comisión.
 /// </summary>
 public class MetaVenta : IDeEmpresa

@@ -242,29 +242,42 @@ public record VendedorMetaDto(string Nombre, IReadOnlyList<AvanceMetaDto> Seccio
 }
 
 /// <summary>
-/// Las prendas que vendió de una sección frente a sus metas, que son por día: en un día cumple cada meta a la que llega
-/// y gana la comisión de cada una (con 10 → $500 y 20 → $1.000, un día de 25 prendas gana $1.500). Con varios días se
-/// revisa día por día: 15 prendas un día y 10 otro no llegan a la de 20.
+/// Las prendas que vendió de una sección frente a sus metas, que son tramos por día: cada prenda se paga al valor de la
+/// meta en la que cae, desde las prendas de esa meta hasta antes de la siguiente (con 1 → $500 y 20 → $2.000, un día de
+/// 25 prendas gana 19 × $500 + 6 × $2.000 = $21.500). Con varios días se revisa día por día: 15 prendas un día y 10
+/// otro no llegan a la de 20.
 /// </summary>
-/// <param name="Metas">Cada meta de la sección, en el orden configurado, con en cuántos días la cumplió.</param>
+/// <param name="Metas">Cada meta de la sección, de menos a más prendas, con las prendas que se pagaron a su valor.</param>
 public record AvanceMetaDto(SeccionPrenda Seccion, IReadOnlyList<MetaCumplidaDto> Metas)
 {
     public decimal Comision => Metas.Sum(m => m.Comision);
 
+    /// <param name="metas">Las de la sección, de menos a más prendas.</param>
     /// <param name="prendasPorDia">Las prendas que vendió de la sección cada día.</param>
     public static AvanceMetaDto Calcular(SeccionPrenda seccion, IReadOnlyList<MetaVentaDto> metas, IReadOnlyList<decimal> prendasPorDia) =>
-        new(seccion, metas.Select(m => new MetaCumplidaDto(m.Prendas, m.Valor, prendasPorDia.Count(p => p >= m.Prendas))).ToList());
+        new(seccion, metas.Select((meta, i) =>
+        {
+            int? siguiente = i + 1 < metas.Count ? metas[i + 1].Prendas : null;
+            return new MetaCumplidaDto(meta.Prendas, meta.Valor, prendasPorDia.Sum(p => PrendasDelTramo(p, meta.Prendas, siguiente)));
+        }).ToList());
+
+    /// <summary>De las prendas de un día, las que caen desde la prenda <paramref name="desde"/> hasta antes de la siguiente meta.</summary>
+    private static decimal PrendasDelTramo(decimal prendasDia, int desde, int? siguiente)
+    {
+        var hasta = siguiente is { } s ? Math.Min(prendasDia, s - 1) : prendasDia;
+        return Math.Max(hasta - desde + 1, 0);
+    }
 }
 
-/// <param name="Valor">Lo que gana cada día que la cumple.</param>
-/// <param name="DiasCumplidos">Los días en que vendió al menos las prendas de la meta (en un solo día: 1 o 0).</param>
-public record MetaCumplidaDto(int Prendas, decimal Valor, int DiasCumplidos)
+/// <param name="Valor">Lo que gana por cada prenda de su tramo.</param>
+/// <param name="PrendasPagadas">Las prendas que se le pagaron a este valor (sumando todos los días).</param>
+public record MetaCumplidaDto(int Prendas, decimal Valor, decimal PrendasPagadas)
 {
-    public bool Cumplida => DiasCumplidos > 0;
-    public decimal Comision => DiasCumplidos * Valor;
+    public bool Cumplida => PrendasPagadas > 0;
+    public decimal Comision => PrendasPagadas * Valor;
 }
 
-/// <summary>Una meta de una sección: cuántas prendas debe vender cada vendedor en un día y cuánto gana al llegar.</summary>
+/// <summary>Una meta de una sección: desde cuántas prendas en un día y cuánto gana por cada prenda de su tramo.</summary>
 public class MetaVentaDto
 {
     [Required(ErrorMessage = "Falta la sección."), EnumDataType(typeof(SeccionPrenda), ErrorMessage = "Falta la sección.")]

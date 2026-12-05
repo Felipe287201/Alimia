@@ -1,7 +1,7 @@
 @model MetasVendedoresDto
 @* Lo que vendió cada persona entre las dos fechas (un día o un rango), frente a las metas de cada sección (Venta local y
-   Venta promoción): una columna por meta con su chulo si la cumple (con varios días, en cuántos). Al final, la comisión
-   que suman las metas cumplidas (no el valor de las prendas). *@
+   Venta promoción): una columna por meta (tramo) con las prendas que se pagaron a su valor y lo que suman. Al final, la
+   comisión de todos los tramos (no el valor de las prendas). *@
 @{
     var variosDias = !Model.UnDia;
     var periodo = variosDias ? $"del {Formatos.Dia(Model.Desde)} al {Formatos.Dia(Model.Hasta)}" : $"el {Formatos.Dia(Model.Desde)}";
@@ -38,7 +38,7 @@ else
             @for (var i = 0; i < metas.Count; i++)
             {
               var meta = metas[i];
-              <th class="text-center text-nowrap @Inicio(i)">@meta.Prendas prendas<span class="d-block small fw-normal text-body-secondary">@Formatos.Pesos(meta.Valor)</span></th>
+              <th class="text-center text-nowrap @Inicio(i)">Desde @Formatos.Plural(meta.Prendas, "prenda")<span class="d-block small fw-normal text-body-secondary">@Formatos.Pesos(meta.Valor) c/u</span></th>
             }
           }
         </tr>
@@ -58,11 +58,11 @@ else
               @for (var i = 0; i < avance.Metas.Count; i++)
               {
                 var meta = avance.Metas[i];
-                <td data-label="@nombre · meta de @meta.Prendas" class="text-center @Inicio(i)">
+                <td data-label="@nombre · desde @meta.Prendas" class="text-center @Inicio(i)">
                   @if (meta.Cumplida)
                   {
-                    <span class="text-success fw-semibold text-nowrap"><icono nombre="hecho" />@(variosDias ? $" {meta.DiasCumplidos} {(meta.DiasCumplidos == 1 ? "día" : "días")}" : "")</span>
-                    <span class="visually-hidden">Cumplida</span>
+                    <span class="text-success fw-semibold text-nowrap">@Formatos.Numero(meta.PrendasPagadas) × @Formatos.Pesos(meta.Valor)</span>
+                    <span class="d-block small text-body-secondary text-nowrap">@Formatos.Pesos(meta.Comision)</span>
                   }
                   else
                   {
@@ -79,10 +79,10 @@ else
     </table>
   </div>
   <p class="small text-body-secondary mt-2 mb-0">
-    Las metas son por día: cada una a la que llega le da su comisión y se suman.
+    Las metas son tramos por día: cada prenda se paga al valor de la meta en la que cae, hasta llegar a la siguiente.
     @if (variosDias)
     {
-      @:Sumado @periodo: cada chulo dice en cuántos días cumplió esa meta.
+      @:Sumado @periodo, revisando cada día por separado.
     }
     Las prendas devueltas no cuentan.
   </p>

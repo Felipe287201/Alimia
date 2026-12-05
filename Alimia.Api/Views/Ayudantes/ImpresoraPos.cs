@@ -7,7 +7,7 @@ namespace Alimia.Api.Views.Ayudantes;
 public static class ImpresoraPos
 {
     public const int AnchoMm = 58;
-    public const int AltoEtiquetaMm = 30;
+    public const int AltoEtiquetaMm = 40;
 
     /// <summary>Hoja carta de una impresora normal, para imprimir las etiquetas juntas y recortarlas.</summary>
     public const int AnchoCartaMm = 216;
