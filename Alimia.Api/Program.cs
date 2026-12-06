@@ -17,13 +17,16 @@ using Microsoft.Extensions.WebEncoders;
 var esComando = ComandosConsola.EsComando(args);
 var builder = WebApplication.CreateBuilder(esComando ? Array.Empty<string>() : args);
 
+// SQL Server 2016, la versión del hosting: EF no usa funciones más nuevas.
+const int NivelCompatibilidadSql = 130;
+var cadenaConexion = builder.Configuration.GetConnectionString("Alimia");
+
 // Cada petición trabaja con una empresa: la base la filtra (AlimiaDbContext) y SQL Server la vigila (EmpresaEnConexion).
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ContextoEmpresa>();
 builder.Services.AddScoped<EmpresaEnConexion>();
 builder.Services.AddDbContext<AlimiaDbContext>((servicios, opciones) => opciones
-    // 130 = SQL Server 2016, la versión del hosting: EF no usa funciones más nuevas.
-    .UseSqlServer(builder.Configuration.GetConnectionString("Alimia"), sql => sql.UseCompatibilityLevel(130))
+    .UseSqlServer(cadenaConexion, sql => sql.UseCompatibilityLevel(NivelCompatibilidadSql))
     .AddInterceptors(servicios.GetRequiredService<EmpresaEnConexion>())
     // Las relaciones obligatorias apuntan siempre a filas de la misma empresa: el filtro no deja huecos.
     .ConfigureWarnings(avisos => avisos.Ignore(CoreEventId.PossibleIncorrectRequiredNavigationWithQueryFilterInteractionWarning)));
@@ -52,7 +55,14 @@ builder.Services.AddScoped<IPuntoVentaServicio, PuntoVentaServicio>();
 builder.Services.AddScoped<IInventarioPrendasServicio, InventarioPrendasServicio>();
 
 // Seguridad del inicio de sesión
-builder.Services.AddDataProtection().SetApplicationName("Alimia");
+var proteccionDatos = builder.Services.AddDataProtection().SetApplicationName("Alimia");
+// Fuera del PC de desarrollo las llaves van en la base (en el hosting no sobreviven a un reinicio de IIS).
+if (!builder.Environment.IsDevelopment())
+{
+    builder.Services.AddDbContext<ContextoLlavesProteccion>(opciones =>
+        opciones.UseSqlServer(cadenaConexion, sql => sql.UseCompatibilityLevel(NivelCompatibilidadSql)));
+    proteccionDatos.PersistKeysToDbContext<ContextoLlavesProteccion>();
+}
 builder.Services.AddMemoryCache();
 builder.Services.AddHttpClient(ClavesFiltradas.NombreCliente, cliente =>
 {
