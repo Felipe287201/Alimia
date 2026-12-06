@@ -30,7 +30,9 @@ BEGIN
     END
     EXEC sp_set_session_context N'EmpresaId', NULL;
 
-    DECLARE @Repetidas NVARCHAR(MAX) = (SELECT STRING_AGG(Cedula, ', ') FROM (SELECT Cedula FROM #Todas GROUP BY Cedula HAVING COUNT(*) > 1) r);
+    -- FOR XML PATH en vez de STRING_AGG: el hosting tiene SQL Server 2016.
+    DECLARE @Repetidas NVARCHAR(MAX) = STUFF((SELECT N', ' + Cedula FROM #Todas GROUP BY Cedula HAVING COUNT(*) > 1
+                                              FOR XML PATH(''), TYPE).value('.', 'NVARCHAR(MAX)'), 1, 2, N'');
     IF @Repetidas IS NOT NULL
     BEGIN
         DECLARE @Mensaje NVARCHAR(2048) = N'Estas cédulas están en más de una empresa; cambia una antes de seguir: ' + @Repetidas;

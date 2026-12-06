@@ -31,9 +31,10 @@ IF OBJECT_ID('dbo.RolesModulos') IS NOT NULL AND OBJECT_ID('dbo.CK_RolesModulos_
 GO
 
 -- Primera vez: la usan los que venden (anotan sus gastos). Luego se cambia en Accesos por perfil.
-IF OBJECT_ID('dbo.RolesModulos') IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.RolesModulos WHERE Modulo = 'caja')
-    INSERT INTO dbo.RolesModulos (RolId, Modulo)
-    SELECT RolId, 'caja' FROM dbo.RolesModulos WHERE Modulo = 'ventas';
+IF OBJECT_ID('dbo.RolesModulos') IS NOT NULL
+    IF NOT EXISTS (SELECT 1 FROM dbo.RolesModulos WHERE Modulo = 'caja')
+        INSERT INTO dbo.RolesModulos (RolId, Modulo)
+        SELECT RolId, 'caja' FROM dbo.RolesModulos WHERE Modulo = 'ventas';
 GO
 
 /* ---------------------------------------------------------------- Cajas */

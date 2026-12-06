@@ -22,7 +22,8 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ContextoEmpresa>();
 builder.Services.AddScoped<EmpresaEnConexion>();
 builder.Services.AddDbContext<AlimiaDbContext>((servicios, opciones) => opciones
-    .UseSqlServer(builder.Configuration.GetConnectionString("Alimia"))
+    // 130 = SQL Server 2016, la versión del hosting: EF no usa funciones más nuevas.
+    .UseSqlServer(builder.Configuration.GetConnectionString("Alimia"), sql => sql.UseCompatibilityLevel(130))
     .AddInterceptors(servicios.GetRequiredService<EmpresaEnConexion>())
     // Las relaciones obligatorias apuntan siempre a filas de la misma empresa: el filtro no deja huecos.
     .ConfigureWarnings(avisos => avisos.Ignore(CoreEventId.PossibleIncorrectRequiredNavigationWithQueryFilterInteractionWarning)));

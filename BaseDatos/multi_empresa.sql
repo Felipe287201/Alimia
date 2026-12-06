@@ -196,12 +196,15 @@ RETURN SELECT 1 AS Permitido
 GO
 
 DECLARE @sql NVARCHAR(MAX) = N'CREATE SECURITY POLICY dbo.PoliticaEmpresas' + CHAR(10);
-SELECT @sql += STRING_AGG(CAST(
-      N'    ADD FILTER PREDICATE dbo.fn_AccesoEmpresa(EmpresaId) ON dbo.' + QUOTENAME(Tabla) + N',' + CHAR(10)
-    + N'    ADD BLOCK PREDICATE dbo.fn_AccesoEmpresa(EmpresaId) ON dbo.' + QUOTENAME(Tabla) + N' AFTER INSERT,' + CHAR(10)
-    + N'    ADD BLOCK PREDICATE dbo.fn_AccesoEmpresa(EmpresaId) ON dbo.' + QUOTENAME(Tabla) + N' AFTER UPDATE'
-    AS NVARCHAR(MAX)), N',' + CHAR(10)) WITHIN GROUP (ORDER BY Tabla)
-FROM #TablasEmpresa;
+-- FOR XML PATH en vez de STRING_AGG: el hosting tiene SQL Server 2016.
+SET @sql += STUFF((
+    SELECT N',' + CHAR(10)
+         + N'    ADD FILTER PREDICATE dbo.fn_AccesoEmpresa(EmpresaId) ON dbo.' + QUOTENAME(Tabla) + N',' + CHAR(10)
+         + N'    ADD BLOCK PREDICATE dbo.fn_AccesoEmpresa(EmpresaId) ON dbo.' + QUOTENAME(Tabla) + N' AFTER INSERT,' + CHAR(10)
+         + N'    ADD BLOCK PREDICATE dbo.fn_AccesoEmpresa(EmpresaId) ON dbo.' + QUOTENAME(Tabla) + N' AFTER UPDATE'
+    FROM #TablasEmpresa
+    ORDER BY Tabla
+    FOR XML PATH(''), TYPE).value('.', 'NVARCHAR(MAX)'), 1, 2, N'');
 SET @sql += CHAR(10) + N'WITH (STATE = ON);';
 EXEC sp_executesql @sql;
 GO

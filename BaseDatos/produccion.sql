@@ -24,9 +24,10 @@ GO
 
 -- Primera vez: la producción la registran los empleados (como Registro). Si ningún perfil la tiene aún, se les da a
 -- los que están por debajo de Administrador; luego se cambia en Administración › Usuarios › Accesos por perfil.
-IF OBJECT_ID('dbo.RolesModulos') IS NOT NULL AND NOT EXISTS (SELECT 1 FROM dbo.RolesModulos WHERE Modulo = 'produccion')
-    INSERT INTO dbo.RolesModulos (RolId, Modulo)
-    SELECT r.Id, 'produccion' FROM dbo.Roles r WHERE r.NivelAcceso < 50;
+IF OBJECT_ID('dbo.RolesModulos') IS NOT NULL
+    IF NOT EXISTS (SELECT 1 FROM dbo.RolesModulos WHERE Modulo = 'produccion')
+        INSERT INTO dbo.RolesModulos (RolId, Modulo)
+        SELECT r.Id, 'produccion' FROM dbo.Roles r WHERE r.NivelAcceso < 50;
 GO
 
 /* ---------------------------------------------------------------- Producto terminado en cada referencia */
