@@ -1,14 +1,21 @@
 @model PrendaDto
-@* Una prenda de la venta. punto-venta.js la agrega a la tabla (o suma 1 si ya estaba) y calcula el valor y el total. *@
-<tr data-id="@Model.Id" data-precio="@Model.PrecioVenta!.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)"
-    data-existencias="@Model.StockActual.ToString(System.Globalization.CultureInfo.InvariantCulture)">
+@* Una prenda de la venta. punto-venta.js la agrega a la tabla (o suma 1 si ya estaba) y calcula el valor y el total.
+   El precio llega con el del inventario y se puede subir (cobrar más); no bajar: para eso está el descuento. *@
+@{
+    var precio = Model.PrecioVenta!.Value;
+}
+<tr data-id="@Model.Id" data-precio="@FormularioInvarianteFactory.ParaCampo(precio)" data-nombre="@Model.Nombre"
+    data-existencias="@FormularioInvarianteFactory.ParaCampo(Model.StockActual)">
   <td><div class="fw-semibold lh-sm">@Model.Nombre</div><div class="codigo-producto text-body-secondary">@Model.Codigo</div></td>
   <td data-label="Cantidad" class="celda-numero">
     <input class="form-control form-control-sm text-end cantidad-linea ms-auto" type="number" inputmode="numeric" min="1" step="1" value="1"
-           max="@Model.StockActual.ToString(System.Globalization.CultureInfo.InvariantCulture)" aria-label="Cantidad de @Model.Nombre">
+           max="@FormularioInvarianteFactory.ParaCampo(Model.StockActual)" aria-label="Cantidad de @Model.Nombre">
   </td>
-  <td data-label="Precio" class="celda-numero">@Formatos.Pesos(Model.PrecioVenta.Value)</td>
-  <td data-label="Valor" class="celda-numero fw-semibold valor-linea">@Formatos.Pesos(Model.PrecioVenta.Value)</td>
+  <td data-label="Precio" class="celda-numero">
+    <input class="form-control form-control-sm text-end precio-linea ms-auto" type="text" inputmode="numeric" data-pesos autocomplete="off"
+           value="@Formatos.Numero(precio)" aria-label="Precio de @Model.Nombre">
+  </td>
+  <td data-label="Valor" class="celda-numero fw-semibold valor-linea">@Formatos.Pesos(precio)</td>
   <td class="text-end celda-acciones">
     <button class="btn btn-sm btn-outline-secondary quitar-linea" type="button" title="Quitar" aria-label="Quitar @Model.Nombre"><icono nombre="papelera" /><span class="solo-apilada ms-1">Quitar</span></button>
   </td>

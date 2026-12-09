@@ -49,16 +49,18 @@ Object.entries(destinos).forEach(([modo, id]) => el(id).addEventListener("click"
 // ---------------------------------------------------------------- Vender
 const lineas = () => [...el("lineasVenta").querySelectorAll("tr[data-id]")];
 const cantidadDe = fila => Number(fila.querySelector(".cantidad-linea").value) || 0;
-const totalVenta = () => lineas().reduce((suma, fila) => suma + cantidadDe(fila) * Number(fila.dataset.precio), 0);
+// Lo que se cobra por cada una: el del inventario (data-precio) o más, si se sube al vender.
+const precioDe = fila => valorPesos(fila.querySelector(".precio-linea")) ?? 0;
+const totalVenta = () => lineas().reduce((suma, fila) => suma + cantidadDe(fila) * precioDe(fila), 0);
 
-// Cambio pendiente (de Entrada › Devolución de un cliente): { ventaId, lineas, valor }. Se descuenta del total y se guarda al cobrar.
+// Cambio pendiente (de Entrada › Devoluciones): { ventaId, lineas, valor }. Se descuenta del total y se guarda al cobrar.
 let cambio = null;
 // Lo que paga el cliente. En un cambio, negativo: aún no se lleva lo que vale lo devuelto (no se puede cobrar).
 const aCobrar = () => totalVenta() - (cambio?.valor ?? 0);
 const textoACobrar = () => aCobrar() < 0 ? "Falta para igualar el cambio" : cambio ? "A cobrar" : "Total";
 
 function recalcular() {
-  lineas().forEach(fila => { fila.querySelector(".valor-linea").textContent = pesos(cantidadDe(fila) * Number(fila.dataset.precio)); });
+  lineas().forEach(fila => { fila.querySelector(".valor-linea").textContent = pesos(cantidadDe(fila) * precioDe(fila)); });
   const hay = lineas().length > 0;
   el("cambioVenta").hidden = !cambio;
   if (cambio) {
@@ -92,7 +94,7 @@ function agregarLinea(parcial) {
   recalcular();
 }
 
-el("lineasVenta").addEventListener("input", e => { if (e.target.matches(".cantidad-linea")) recalcular(); });
+el("lineasVenta").addEventListener("input", e => { if (e.target.matches(".cantidad-linea, .precio-linea")) recalcular(); });
 el("lineasVenta").addEventListener("click", e => {
   const quitar = e.target.closest(".quitar-linea");
   if (!quitar) return;
@@ -150,6 +152,11 @@ el("grupoRecibido").addEventListener("click", e => {
   mostrarVueltas();
 });
 agregarRegla(el("formCobrar"), () => aPagar() < 0 ? `El descuento no puede pasar de ${pesos(aCobrar())}.` : null);
+// El precio se puede subir, no bajar: para rebajar está el descuento.
+agregarRegla(el("formCobrar"), () => {
+  const rebajada = lineas().find(fila => precioDe(fila) < Number(fila.dataset.precio));
+  return rebajada && `El precio de «${rebajada.dataset.nombre}» no puede bajar de ${pesos(Number(rebajada.dataset.precio))}. Para rebajar, usa el descuento.`;
+});
 
 el("cobrar").addEventListener("click", () => abrirVentana("modalCobrar", mostrarPago));
 
@@ -165,7 +172,7 @@ el("formCobrar").addEventListener("submit", async e => {
     formaPago: formaPago(),
     vendedorId: Number(el("vendedorVenta").value),
     cuentaId: aCuenta && el("grupoCuenta") ? Number(el("cuentaVenta").value) : null,
-    lineas: lineas().map(fila => ({ productoId: Number(fila.dataset.id), cantidad: cantidadDe(fila) })),
+    lineas: lineas().map(fila => ({ productoId: Number(fila.dataset.id), cantidad: cantidadDe(fila), precio: precioDe(fila) })),
     cambio: cambio && { ventaId: cambio.ventaId, lineas: cambio.lineas },
     descuento: descuento()
   };
@@ -176,7 +183,7 @@ el("formCobrar").addEventListener("submit", async e => {
   }, { mensaje: "cobrarMensaje" });
 });
 
-// ---------------------------------------------------------------- Entrada › Devolución de un cliente
+// ---------------------------------------------------------------- Entrada › Devoluciones (ventana)
 // Se busca el tiquete por su número y se escribe cuántas devuelve de cada prenda. «Devolver la plata» lo registra ya;
 // «Hacer un cambio» lo pasa a Vender, donde se descuenta de lo que se lleva y se guarda al cobrar.
 const devueltas = () => [...el("ventaDevolucion").querySelectorAll(".cantidad-devolucion")]
@@ -189,15 +196,23 @@ function limpiarDevolucion() {
   el("tiqueteDevolver").value = "";
 }
 
-el("lectorDevolver").addEventListener("submit", e => {
+// Cierra la ventana y, cuando termina de cerrarse, hace lo que sigue (ej. pasar a Vender).
+function cerrarDevoluciones(despues) {
+  if (despues) el("modalDevoluciones").addEventListener("hidden.bs.modal", despues, { once: true });
+  dialogo("modalDevoluciones").hide();
+}
+
+el("abrirDevoluciones").addEventListener("click", () => abrirVentana("modalDevoluciones", limpiarDevolucion));
+
+el("buscarDevolucion").addEventListener("submit", e => {
   e.preventDefault();
   const numero = el("tiqueteDevolver").value.trim();
   if (!numero) return;
   intentar(async () => {
     el("ventaDevolucion").innerHTML = await html(`/puntoventa/devolucion?${new URLSearchParams({ ventaId: numero })}`);
-    mostrarMensaje("mensaje", "");
+    mostrarMensaje("devolucionMensaje", "");
     el("ventaDevolucion").querySelector(".cantidad-devolucion:not(:disabled)")?.focus();
-  });
+  }, "devolucionMensaje");
 });
 
 el("ventaDevolucion").addEventListener("input", e => {
@@ -208,16 +223,15 @@ el("ventaDevolucion").addEventListener("submit", async e => {
   e.preventDefault();
   const lista = devueltas();
   if (lista.length === 0) {
-    mostrarMensaje("mensaje", "Escribe cuántas devuelve de al menos una prenda.");
+    mostrarMensaje("devolucionMensaje", "Escribe cuántas devuelve de al menos una prenda.");
     return;
   }
   const devolucion = { ventaId: Number(e.target.dataset.venta), lineas: lista.map(({ productoId, cantidad }) => ({ productoId, cantidad })) };
   const valor = valorDevuelto(lista);
   if (e.submitter.value === "cambio") {
     cambio = { ...devolucion, valor };
-    limpiarDevolucion();
     recalcular();
-    el("pestanas").querySelector('[data-pestana="vender"]').click();
+    cerrarDevoluciones(() => el("pestanas").querySelector('[data-pestana="vender"]').click());
     return;
   }
   if (!await preguntar({ titulo: `¿Devolverle ${pesos(valor)} al cliente?`,
@@ -225,9 +239,8 @@ el("ventaDevolucion").addEventListener("submit", async e => {
   await enviando(e.submitter, async () => {
     const r = await api("/api/puntoventa/devoluciones", { method: "POST", body: JSON.stringify(devolucion) });
     notificar(r.mensaje, "ok", "Devolución registrada");
-    limpiarDevolucion();
-    el("tiqueteDevolver").focus();
-  });
+    cerrarDevoluciones();
+  }, { mensaje: "devolucionMensaje" });
 });
 
 // ---------------------------------------------------------------- Prenda nueva, sumar unidades y etiquetas

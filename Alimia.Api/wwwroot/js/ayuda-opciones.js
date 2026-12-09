@@ -290,6 +290,7 @@
       paso("Vender", [
         ["Lector", "Escanea cada prenda con la pistola (o escribe su nombre y pulsa Enter). Si la escaneas otra vez, suma una más."],
         ["Cantidad · 🗑️", "Cambia cuántas lleva o quita la prenda de la venta."],
+        ["Precio", "Llega con el del inventario. Si por esta venta cobras más por la prenda, súbelo aquí: el tiquete, la caja y las ventas quedan con ese precio y el inventario no cambia. No se puede bajar: para rebajar, usa el descuento al cobrar."],
         ["Cobrar", "Elige cómo pagó. En efectivo, escribe con cuánto paga y verás el cambio. Al cobrar se descuenta del inventario, entra a Caja y se imprime el tiquete."],
         ["Vaciar", "Quita todas las prendas (y el cambio, si hay uno) para empezar de nuevo."],
         ["Quitar cambio", "Aparece en un cambio: lo deja sin descontar si el cliente se arrepiente."],
@@ -302,7 +303,7 @@
         ["Etiquetas: una por cada prenda · una sola para todas · no imprimir", "Todas las de una prenda llevan el mismo código. Con «Una sola para todas» no etiquetas cada prenda: al vender escaneas esa etiqueta y pones la cantidad."],
         ["Colores · Agregar", "Primero toca el círculo del tono (o el último cuadro para escoger otro); sin tono no se crea. Luego escribe el nombre (ej. Azul) y Agregar. Es la lista que sale al crear o editar una prenda, y su tono es el círculo que ves en Consultar."],
         ["Colores · ✔ · 🗑", "Cambia el tono o el nombre y toca ✔: si cambias el nombre, cambia también en sus prendas. 🗑 elimina un color solo si ninguna prenda lo usa."],
-        ["Devolución de un cliente · N.º del tiquete", "Escribe el número que sale arriba en el tiquete del cliente y verás lo que se llevó."],
+        ["Devoluciones · N.º del tiquete", "Abre la ventana de devoluciones: escribe el número que sale arriba en el tiquete del cliente y verás lo que se llevó."],
         ["¿Cuántas devuelve?", "Escribe cuántas devuelve de cada prenda; abajo ves cuánto vale (lo que pagó, con su parte del descuento)."],
         ["Devolver la plata", "Las prendas vuelven al inventario, dejan de contar como vendidas y la plata sale de la caja por donde pagó."],
         ["Hacer un cambio", "Te lleva a Vender: escanea lo que se lleva (debe valer al menos lo devuelto) y lo devuelto se descuenta. Paga solo la diferencia, que es lo único que suma a las ventas: la venta original no cambia. Se guarda al cobrar."]

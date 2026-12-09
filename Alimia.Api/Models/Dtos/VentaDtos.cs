@@ -60,6 +60,11 @@ public class LineaInsumoVentaDto
     [Range(typeof(decimal), "0.01", "9999999", ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true,
         ErrorMessage = "La cantidad debe ser mayor que cero.")]
     public decimal Cantidad { get; set; }
+
+    /// <summary>A cuánto se cobra cada una (Punto de venta, si se cobra más); vacío: su precio de venta. Nunca menos (para eso está el descuento).</summary>
+    [Range(typeof(decimal), "1", "9999999999", ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true,
+        ErrorMessage = "El precio debe ser mayor que cero.")]
+    public decimal? Precio { get; set; }
 }
 
 public class LineaVentaDto

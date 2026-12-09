@@ -154,6 +154,11 @@ public class VentaServicio : IVentaServicio
             .ToList();
         if (insumosFaltantes.Count > 0)
             throw new ReglaNegocioException($"De insumos no alcanza: {string.Join("; ", insumosFaltantes)}.");
+        var rebajados = datos.Insumos.Where(l => l.Precio < insumos[l.ProductoId].PrecioVenta)
+            .Select(l => $"{insumos[l.ProductoId].Nombre} (mínimo {Formatos.Pesos(insumos[l.ProductoId].PrecioVenta!.Value)})")
+            .ToList();
+        if (rebajados.Count > 0)
+            throw new ReglaNegocioException($"El precio no puede bajar del de venta: {string.Join("; ", rebajados)}. Para rebajar, usa el descuento.");
 
         var ahora = DateTime.Now;
         var venta = new Venta
@@ -197,7 +202,7 @@ public class VentaServicio : IVentaServicio
             {
                 ProductoId = insumo.Id,
                 Cantidad = linea.Cantidad,
-                PrecioUnitario = insumo.PrecioVenta!.Value,
+                PrecioUnitario = linea.Precio ?? insumo.PrecioVenta!.Value,
                 CostoUnitario = insumo.PrecioCompra,
                 Seccion = insumo.Seccion
             });
@@ -215,7 +220,7 @@ public class VentaServicio : IVentaServicio
         return (venta, cliente?.Nombre);
     }
 
-    /// <summary>Lo que vale lo que se llevó, a precio de lista (antes del descuento y de lo devuelto).</summary>
+    /// <summary>Lo que vale lo que se llevó, al precio de cada línea (antes del descuento y de lo devuelto).</summary>
     private static decimal ValorLlevado(Venta venta) =>
         venta.Lineas.Sum(l => l.Cantidad * l.PrecioUnitario) + venta.Insumos.Sum(l => l.Cantidad * l.PrecioUnitario);
 

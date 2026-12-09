@@ -63,14 +63,15 @@ public class PuntoVentaServicio : IPuntoVentaServicio
             p.StockActual, p.UnidadMedida!.Abreviatura));
 
     /// <summary>
-    /// Venta sin cliente a precio de venta. Ventas valida existencias y precios, y la pasa a Caja. Con Cambio, lo que el
+    /// Venta sin cliente a precio de venta (o a más, si se cobra más por una prenda). Ventas valida existencias y precios, y la pasa a Caja. Con Cambio, lo que el
     /// cliente devuelve de otro tiquete se descuenta de lo que paga.
     /// </summary>
     public async Task<VentaPuntoDto> VenderAsync(VenderDto datos)
     {
-        // La misma prenda escaneada dos veces llega como dos líneas: se juntan.
+        // La misma prenda escaneada dos veces llega como dos líneas: se juntan, al precio más alto que se le puso.
         var lineas = datos.Lineas.GroupBy(l => l.ProductoId)
-            .Select(g => new LineaInsumoVentaDto { ProductoId = g.Key, Cantidad = g.Sum(l => l.Cantidad) }).ToList();
+            .Select(g => new LineaInsumoVentaDto { ProductoId = g.Key, Cantidad = g.Sum(l => l.Cantidad), Precio = g.Max(l => l.Precio) })
+            .ToList();
         var nueva = new RegistrarVentaDto
         {
             FormaPago = datos.FormaPago == FormaPago.Credito

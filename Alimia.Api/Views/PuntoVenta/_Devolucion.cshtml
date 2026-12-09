@@ -1,7 +1,7 @@
 @model VentaParaDevolverDto
 @* Un tiquete para devolver: cuántas devuelve de cada prenda y qué recibe el cliente (su plata o un cambio).
    punto-venta.js suma lo que vale lo devuelto. *@
-<form class="border rounded-3 p-3" id="formDevolucion" data-venta="@Model.Id" novalidate data-validar="mensaje">
+<form class="border rounded-3 p-3" id="formDevolucion" data-venta="@Model.Id" novalidate data-validar="devolucionMensaje">
   <div class="mb-3">
     <div class="fs-5 fw-semibold lh-sm">Tiquete N.º @Model.Id</div>
     <div class="small text-body-secondary">@Formatos.Fecha(Model.FechaVenta) · @ReglasVentas.Nombre(Model.FormaPago)</div>
