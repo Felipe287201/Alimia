@@ -49,18 +49,20 @@ Object.entries(destinos).forEach(([modo, id]) => el(id).addEventListener("click"
 // ---------------------------------------------------------------- Vender
 const lineas = () => [...el("lineasVenta").querySelectorAll("tr[data-id]")];
 const cantidadDe = fila => Number(fila.querySelector(".cantidad-linea").value) || 0;
-// Lo que se cobra por cada una: el del inventario (data-precio) o más, si se sube al vender.
-const precioDe = fila => valorPesos(fila.querySelector(".precio-linea")) ?? 0;
-const totalVenta = () => lineas().reduce((suma, fila) => suma + cantidadDe(fila) * precioDe(fila), 0);
+// El precio del inventario (data-precio) o, en la ventana Cobrar, el que se le pone a la prenda solo para esta venta.
+const precioInventario = fila => Number(fila.dataset.precio);
+const precioCobroDe = fila => el("preciosCobrar").querySelector(`[data-id="${fila.dataset.id}"]`);
+const precioCobrado = fila => valorPesos(precioCobroDe(fila).querySelector(".precio-linea")) ?? 0;
+const totalVenta = (precio = precioInventario) => lineas().reduce((suma, fila) => suma + cantidadDe(fila) * precio(fila), 0);
 
 // Cambio pendiente (de Entrada › Devoluciones): { ventaId, lineas, valor }. Se descuenta del total y se guarda al cobrar.
 let cambio = null;
 // Lo que paga el cliente. En un cambio, negativo: aún no se lleva lo que vale lo devuelto (no se puede cobrar).
-const aCobrar = () => totalVenta() - (cambio?.valor ?? 0);
+const aCobrar = (precio = precioInventario) => totalVenta(precio) - (cambio?.valor ?? 0);
 const textoACobrar = () => aCobrar() < 0 ? "Falta para igualar el cambio" : cambio ? "A cobrar" : "Total";
 
 function recalcular() {
-  lineas().forEach(fila => { fila.querySelector(".valor-linea").textContent = pesos(cantidadDe(fila) * precioDe(fila)); });
+  lineas().forEach(fila => { fila.querySelector(".valor-linea").textContent = pesos(cantidadDe(fila) * precioInventario(fila)); });
   const hay = lineas().length > 0;
   el("cambioVenta").hidden = !cambio;
   if (cambio) {
@@ -89,16 +91,19 @@ function agregarLinea(parcial) {
     cantidad.value = cantidadDe(existente) + 1;
   } else {
     el("lineasVenta").prepend(nueva);
+    el("preciosCobrar").append(nueva.querySelector("template").content.cloneNode(true));
   }
   mostrarMensaje("mensaje", "");
   recalcular();
 }
 
-el("lineasVenta").addEventListener("input", e => { if (e.target.matches(".cantidad-linea, .precio-linea")) recalcular(); });
+el("lineasVenta").addEventListener("input", e => { if (e.target.matches(".cantidad-linea")) recalcular(); });
 el("lineasVenta").addEventListener("click", e => {
   const quitar = e.target.closest(".quitar-linea");
   if (!quitar) return;
-  quitar.closest("tr").remove();
+  const fila = quitar.closest("tr");
+  precioCobroDe(fila).remove();
+  fila.remove();
   recalcular();
   lectorAbierto()?.focus();
 });
@@ -107,6 +112,7 @@ el("vaciarVenta").addEventListener("click", async () => {
   const texto = cambio ? "Se quitan todas las prendas escaneadas y el cambio." : "Se quitan todas las prendas escaneadas.";
   if (!await preguntar({ titulo: "¿Vaciar la venta?", texto, confirmar: "Vaciar", peligro: true })) return;
   el("lineasVenta").innerHTML = "";
+  el("preciosCobrar").innerHTML = "";
   cambio = null;
   recalcular();
   lectorAbierto()?.focus();
@@ -123,7 +129,7 @@ const formaPago = () => document.querySelector("input[name=formaPago]:checked").
 
 // En la ventana de cobrar: el descuento (si se le rebaja) sale de lo que paga.
 const descuento = () => valorPesos(el("descuento")) ?? 0;
-const aPagar = () => aCobrar() - descuento();
+const aPagar = () => aCobrar(precioCobrado) - descuento();
 
 function mostrarPago() {
   const aCuenta = PAGOS_A_CUENTA.includes(formaPago());
@@ -143,6 +149,7 @@ function mostrarVueltas() {
 
 document.querySelectorAll("input[name=formaPago]").forEach(opcion => opcion.addEventListener("change", mostrarPago));
 el("descuento").addEventListener("input", mostrarPago);
+el("preciosCobrar").addEventListener("input", mostrarPago);
 el("recibido").addEventListener("input", mostrarVueltas);
 // Billetes comunes: se tocan en vez de escribir con cuánto paga.
 el("grupoRecibido").addEventListener("click", e => {
@@ -151,14 +158,13 @@ el("grupoRecibido").addEventListener("click", e => {
   ponerPesos(el("recibido"), billete.dataset.valor);
   mostrarVueltas();
 });
-agregarRegla(el("formCobrar"), () => aPagar() < 0 ? `El descuento no puede pasar de ${pesos(aCobrar())}.` : null);
-// El precio se puede subir, no bajar: para rebajar está el descuento.
-agregarRegla(el("formCobrar"), () => {
-  const rebajada = lineas().find(fila => precioDe(fila) < Number(fila.dataset.precio));
-  return rebajada && `El precio de «${rebajada.dataset.nombre}» no puede bajar de ${pesos(Number(rebajada.dataset.precio))}. Para rebajar, usa el descuento.`;
-});
+agregarRegla(el("formCobrar"), () => aPagar() < 0 ? `El descuento no puede pasar de ${pesos(aCobrar(precioCobrado))}.` : null);
 
-el("cobrar").addEventListener("click", () => abrirVentana("modalCobrar", mostrarPago));
+// Al abrir, los precios vuelven al del inventario (el formulario se limpia): se revisa otra vez su mínimo.
+el("cobrar").addEventListener("click", () => abrirVentana("modalCobrar", () => {
+  el("preciosCobrar").querySelectorAll(".precio-linea").forEach(revisarMinimo);
+  mostrarPago();
+}));
 
 el("formCobrar").addEventListener("submit", async e => {
   e.preventDefault();
@@ -172,7 +178,7 @@ el("formCobrar").addEventListener("submit", async e => {
     formaPago: formaPago(),
     vendedorId: Number(el("vendedorVenta").value),
     cuentaId: aCuenta && el("grupoCuenta") ? Number(el("cuentaVenta").value) : null,
-    lineas: lineas().map(fila => ({ productoId: Number(fila.dataset.id), cantidad: cantidadDe(fila), precio: precioDe(fila) })),
+    lineas: lineas().map(fila => ({ productoId: Number(fila.dataset.id), cantidad: cantidadDe(fila), precio: precioCobrado(fila) })),
     cambio: cambio && { ventaId: cambio.ventaId, lineas: cambio.lineas },
     descuento: descuento()
   };

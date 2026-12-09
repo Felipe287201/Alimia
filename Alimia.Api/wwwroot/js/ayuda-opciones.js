@@ -290,11 +290,11 @@
       paso("Vender", [
         ["Lector", "Escanea cada prenda con la pistola (o escribe su nombre y pulsa Enter). Si la escaneas otra vez, suma una más."],
         ["Cantidad · 🗑️", "Cambia cuántas lleva o quita la prenda de la venta."],
-        ["Precio", "Llega con el del inventario. Si por esta venta cobras más por la prenda, súbelo aquí: el tiquete, la caja y las ventas quedan con ese precio y el inventario no cambia. No se puede bajar: para rebajar, usa el descuento al cobrar."],
         ["Cobrar", "Elige cómo pagó. En efectivo, escribe con cuánto paga y verás el cambio. Al cobrar se descuenta del inventario, entra a Caja y se imprime el tiquete."],
         ["Vaciar", "Quita todas las prendas (y el cambio, si hay uno) para empezar de nuevo."],
         ["Quitar cambio", "Aparece en un cambio: lo deja sin descontar si el cliente se arrepiente."],
         ["¿Quién vendió? (al cobrar)", "El equipo es de todos: escoge en cada venta a la persona que atendió. La venta, el tiquete («Atendió») y la gráfica de Ventas por vendedor quedan a su nombre, no al de quien abrió la sesión."],
+        ["Precio de cada prenda (al cobrar)", "Llega con el del inventario. Si por esta venta cobras más por una prenda, súbelo aquí: el tiquete, la caja y las ventas quedan con ese precio y el inventario no cambia. No se puede bajar: para rebajar, usa el descuento."],
         ["Descuento (al cobrar)", "Si le rebajas, escribe cuánto en pesos. Sale de lo que paga, el tiquete lo muestra y las ventas cuentan lo que de verdad pagó. Si después devuelve una prenda, se le devuelve lo que pagó por ella, con su parte del descuento."],
         ["Billetes $20.000 · $50.000 · $100.000", "Al cobrar en efectivo, toca el billete con que paga en vez de escribirlo y Alimia calcula el cambio."]
       ], "El tiquete no es factura electrónica."),

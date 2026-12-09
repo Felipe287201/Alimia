@@ -1,20 +1,31 @@
 @model PrendaDto
 @* Una prenda de la venta. punto-venta.js la agrega a la tabla (o suma 1 si ya estaba) y calcula el valor y el total.
-   El precio llega con el del inventario y se puede subir (cobrar más); no bajar: para eso está el descuento. *@
+   La <template> es su fila en la ventana Cobrar: el precio llega con el del inventario y ahí se puede subir solo para
+   esta venta (cobrar más); no bajar: para eso está el descuento. *@
 @{
     var precio = Model.PrecioVenta!.Value;
 }
-<tr data-id="@Model.Id" data-precio="@FormularioInvarianteFactory.ParaCampo(precio)" data-nombre="@Model.Nombre"
+<tr data-id="@Model.Id" data-precio="@FormularioInvarianteFactory.ParaCampo(precio)"
     data-existencias="@FormularioInvarianteFactory.ParaCampo(Model.StockActual)">
-  <td><div class="fw-semibold lh-sm">@Model.Nombre</div><div class="codigo-producto text-body-secondary">@Model.Codigo</div></td>
+  <td>
+    <div class="fw-semibold lh-sm">@Model.Nombre</div><div class="codigo-producto text-body-secondary">@Model.Codigo</div>
+    <template>
+      <div class="d-flex align-items-center gap-2 mb-2" data-id="@Model.Id">
+        <label class="small lh-sm me-auto" for="precioCobro-@Model.Id">@Model.Nombre</label>
+        <div class="input-group input-group-sm flex-shrink-0" style="width:9rem">
+          <span class="input-group-text">$</span>
+          <input id="precioCobro-@Model.Id" class="form-control text-end precio-linea" type="text" inputmode="numeric" data-pesos autocomplete="off"
+                 required value="@Formatos.Numero(precio)" data-minimo="@FormularioInvarianteFactory.ParaCampo(precio)"
+                 data-error="El precio de «@Model.Nombre» no puede bajar de @Formatos.Pesos(precio). Para rebajar, usa el descuento.">
+        </div>
+      </div>
+    </template>
+  </td>
   <td data-label="Cantidad" class="celda-numero">
     <input class="form-control form-control-sm text-end cantidad-linea ms-auto" type="number" inputmode="numeric" min="1" step="1" value="1"
            max="@FormularioInvarianteFactory.ParaCampo(Model.StockActual)" aria-label="Cantidad de @Model.Nombre">
   </td>
-  <td data-label="Precio" class="celda-numero">
-    <input class="form-control form-control-sm text-end precio-linea ms-auto" type="text" inputmode="numeric" data-pesos autocomplete="off"
-           value="@Formatos.Numero(precio)" aria-label="Precio de @Model.Nombre">
-  </td>
+  <td data-label="Precio" class="celda-numero">@Formatos.Pesos(precio)</td>
   <td data-label="Valor" class="celda-numero fw-semibold valor-linea">@Formatos.Pesos(precio)</td>
   <td class="text-end celda-acciones">
     <button class="btn btn-sm btn-outline-secondary quitar-linea" type="button" title="Quitar" aria-label="Quitar @Model.Nombre"><icono nombre="papelera" /><span class="solo-apilada ms-1">Quitar</span></button>
