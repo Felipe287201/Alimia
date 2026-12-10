@@ -308,6 +308,17 @@
         ["Devolver la plata", "Las prendas vuelven al inventario, dejan de contar como vendidas y la plata sale de la caja por donde pagó."],
         ["Hacer un cambio", "Te lleva a Vender: escanea lo que se lleva (debe valer al menos lo devuelto) y lo devuelto se descuenta. Paga solo la diferencia, que es lo único que suma a las ventas: la venta original no cambia. Se guarda al cobrar."]
       ], "Usa rollo térmico adhesivo continuo para las etiquetas."),
+      paso("Caja", [
+        ["Base · Guardar base", "Escribe el efectivo con que abres la caja y pulsa «Guardar base». Si te equivocaste, escribe el valor correcto y guárdala otra vez. Después de cerrar, la caja nueva empieza sin base."],
+        ["Caja de hoy", "La ven todos y lo vendido se llena solo con las ventas. Cuenta desde el comienzo del día o, si ya se cerró hoy, desde el último cierre. Muestra la base, lo vendido en efectivo, por transferencia y con tarjeta (sin lo devuelto) y el total que deben tener entre todo."],
+        ["Cerrar caja", "Al terminar el día, o cuando alguien entrega la caja antes de irse: guarda la base y lo vendido hasta ese momento con tu nombre, imprime el resumen y la caja vuelve a empezar."]
+      ]),
+      paso("Ventas del día", [
+        ["Tabla", "La ven todos. Cada prenda vendida en el día: a qué hora, en qué tiquete, quién la vendió, cuántas y por cuánto. No salen las ventas anuladas ni lo que el cliente devolvió. Abajo, cuántas prendas se vendieron en total."],
+        ["Turnos", "Las prendas salen agrupadas por turno: lo que va de un cierre de caja al siguiente. Cada turno tiene una fila gris con quién cerró, el número del cierre, de qué hora a qué hora, cuántas prendas y por cuánto. Lo vendido después del último cierre sale en «Sin cerrar»."],
+        ["Día", "Llega en hoy. Escoge otro día para ver lo que pasó ese día. Se ve un día a la vez."],
+        ["Imprimir", "Imprime en el rollo de la impresora POS las prendas del día escogido."]
+      ]),
       paso("Inventario", [
         ["Quién la ve", "Los administradores y quien tenga «Puede ver el inventario» en su usuario (Administración › Usuarios)."],
         ["Buscar · Categoría · Talla · Color · Solo las que se acaban", "Filtra la tabla. Los totales de abajo son de lo que se ve: escoge un color para saber cuántas tienes de él."],

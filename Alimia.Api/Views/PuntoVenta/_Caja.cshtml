@@ -1,0 +1,30 @@
+@model CajaAbiertaDto
+@* La caja de hoy: la base (el efectivo con que se abre; es lo único que se escribe), lo vendido por forma de pago (sin
+   lo devuelto) y el total que deben tener. punto-venta.js la vuelve a pedir al abrir la pestaña y al guardar la base. *@
+@{
+    var c = Model.Cuentas;
+    var desde = Model.Desde == DateTime.Today ? "Desde el comienzo del día" : $"Desde el cierre de las {Formatos.Hora(Model.Desde)}";
+}
+<form class="row g-2 align-items-end mb-3" id="formBaseCaja" novalidate>
+  <div class="col">
+    <label class="form-label small fw-semibold mb-1" for="baseCaja">Base (efectivo con que se abre)</label>
+    <div class="input-group">
+      <span class="input-group-text">$</span>
+      <input id="baseCaja" class="form-control" type="text" inputmode="numeric" data-pesos autocomplete="off" required
+             value="@(c.Base > 0 ? Formatos.Numero(c.Base) : "")" data-error="Escribe la base.">
+    </div>
+  </div>
+  <div class="col-auto">
+    <button class="btn btn-outline-primary" type="submit" id="guardarBaseCaja">Guardar base</button>
+  </div>
+</form>
+<p class="small text-body-secondary">@desde · @Formatos.Plural(c.CantidadVentas, "venta")</p>
+<div class="bg-body-tertiary border rounded p-3">
+  <dl class="row mb-0">
+    <dt class="col-7 fw-normal">Base</dt><dd class="col-5 text-end celda-numero mb-1">@Formatos.Pesos(c.Base)</dd>
+    <dt class="col-7 fw-normal">Efectivo</dt><dd class="col-5 text-end celda-numero mb-1">@Formatos.Pesos(c.Efectivo)</dd>
+    <dt class="col-7 fw-normal">Transferencia</dt><dd class="col-5 text-end celda-numero mb-1">@Formatos.Pesos(c.Transferencias)</dd>
+    <dt class="col-7 fw-normal">Tarjeta</dt><dd class="col-5 text-end celda-numero mb-1">@Formatos.Pesos(c.Tarjetas)</dd>
+    <dt class="col-7 border-top pt-2">Total que deben tener</dt><dd class="col-5 text-end celda-numero border-top pt-2 mb-0 fs-5 fw-semibold">@Formatos.Pesos(c.Total)</dd>
+  </dl>
+</div>

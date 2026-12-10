@@ -1,0 +1,50 @@
+@model PrendasDiaVista
+@* Ventas del día: cada prenda vendida ese día y quién la vendió (sin anuladas ni lo devuelto), agrupadas por turno de
+   caja con una fila que dice quién cerró, cuántas prendas y por cuánto; de a una página (el turno se repite al empezar
+   una página). *@
+@{
+    var filas = Model.Filas;
+    const int columnas = 7;
+}
+@if (filas.TotalRegistros == 0)
+{
+  <p class="small text-body-secondary text-center py-4 mb-0">No hay prendas vendidas el @Formatos.Dia(Model.Dia.Dia).</p>
+}
+else
+{
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0 tabla-datos tabla-apilable">
+      <thead><tr><th>Prenda</th><th>Hora</th><th>Tiquete</th><th>Vendió</th><th class="celda-numero">Cantidad</th><th class="celda-numero">Precio</th><th class="celda-numero">Valor</th></tr></thead>
+      <tbody>
+        @{ TurnoCajaDto? anterior = null; var primera = true; }
+        @foreach (var p in filas.Elementos)
+        {
+          var turno = Model.TurnoDe(p);
+          if (primera || turno != anterior)
+          {
+            var (prendas, valor) = Model.TotalesDe(turno);
+            <tr><td colspan="@columnas" class="bg-body-tertiary fw-semibold">@PrendasDiaVista.Titulo(turno)
+              <span class="fw-normal small text-body-secondary">· @Model.Detalle(turno) · @Formatos.Numero(prendas) prendas · @Formatos.Pesos(valor)</span></td></tr>
+          }
+          anterior = turno;
+          primera = false;
+          <tr>
+            <td class="fw-semibold">@p.Prenda</td>
+            <td data-label="Hora" class="text-nowrap">@Formatos.Hora(p.Fecha)</td>
+            <td data-label="Tiquete">N.º @p.VentaId</td>
+            <td data-label="Vendió">@p.Vendedor</td>
+            <td data-label="Cantidad" class="celda-numero">@Formatos.Numero(p.Cantidad)</td>
+            <td data-label="Precio" class="celda-numero">@Formatos.Pesos(p.Precio)</td>
+            <td data-label="Valor" class="celda-numero">@Formatos.Pesos(p.Valor)</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2">
+    <span class="small fw-semibold">@Formatos.Numero(Model.Dia.TotalPrendas) prendas vendidas</span>
+    <nav aria-label="Páginas de las ventas del día" hidden="@(filas.TotalPaginas <= 1)">
+      <ul class="pagination pagination-sm mb-0"><partial name="_Paginacion" model="new Paginacion(filas.Pagina, filas.TotalPaginas)" /></ul>
+    </nav>
+  </div>
+}

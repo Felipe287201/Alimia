@@ -249,6 +249,54 @@ el("ventaDevolucion").addEventListener("submit", async e => {
   }, { mensaje: "devolucionMensaje" });
 });
 
+// ---------------------------------------------------------------- Caja
+// El servidor pinta la caja de hoy (_Caja): la base que se escribe y lo vendido, que sale solo de las ventas. Se vuelve
+// a pedir al abrir la pestaña (los cobros y devoluciones cambian sin recargar) y al guardar la base. Cerrar no pide
+// valores: guarda la base y lo vendido hasta ahora e imprime el resumen.
+const cargarCaja = async () => { el("cajaAbierta").innerHTML = await html("/puntoventa/caja"); };
+
+el("pestanas").addEventListener("click", e => {
+  if (e.target.closest('[data-pestana="caja"]')) intentar(cargarCaja);
+});
+
+el("cajaAbierta").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!validar(e.target, "cajaMensaje")) return;
+  await enviando(el("guardarBaseCaja"), async () => {
+    await api("/api/puntoventa/caja/base", { method: "PUT", body: JSON.stringify({ valor: valorPesos(el("baseCaja")) }) });
+    await cargarCaja();
+    notificar("La base quedó en la caja.", "ok", "Base guardada");
+  }, { mensaje: "cajaMensaje" });
+});
+
+el("cerrarCaja").addEventListener("click", async () => {
+  if (!await preguntar({ titulo: "¿Cerrar la caja?", confirmar: "Cerrar e imprimir",
+    texto: "Se imprime el resumen de lo vendido hasta ahora y la caja vuelve a empezar desde este momento." })) return;
+  await enviando(el("cerrarCaja"), async () => {
+    const cierre = await api("/api/puntoventa/caja/cierres", { method: "POST" });
+    // El tiquete del cierre se imprime solo al abrir; su botón vuelve a esta pestaña con la caja nueva.
+    location.href = `/puntoventa/cierre/${cierre.id}?volver=caja`;
+  });
+});
+
+// ---------------------------------------------------------------- Ventas del día
+// Un solo día a la vez (también al imprimir). La tabla se vuelve a pedir al cambiar el día y al abrir la pestaña (los
+// cobros y devoluciones cambian sin recargar); «Imprimir» lleva el día escogido.
+const rutaVentasDia = (pagina = 1) => `/puntoventa/ventas-dia?${new URLSearchParams({ dia: el("diaVentas").value, pagina })}`;
+const recargarVentasDia = paginarParcial(el("tablaVentasDia"), rutaVentasDia);
+
+async function cargarVentasDia() {
+  const dia = el("diaVentas").value;
+  if (!dia) return;
+  el("imprimirVentasDia").href = `/puntoventa/ventas-dia/imprimir?${new URLSearchParams({ dia, volver: "ventas-dia" })}`;
+  el("tablaVentasDia").innerHTML = await html(rutaVentasDia());
+}
+
+el("diaVentas").addEventListener("change", () => intentar(cargarVentasDia));
+el("pestanas").addEventListener("click", e => {
+  if (e.target.closest('[data-pestana="ventas-dia"]')) intentar(recargarVentasDia);
+});
+
 // ---------------------------------------------------------------- Prenda nueva, sumar unidades y etiquetas
 // Al terminar de imprimir se vuelve a la pestaña abierta (la de la dirección: #entrada, #consultar…).
 const pestanaAbierta = () => location.hash.slice(1);

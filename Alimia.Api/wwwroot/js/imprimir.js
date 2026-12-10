@@ -5,7 +5,8 @@
 // La hoja del rollo nunca es más corta que ancha: si lo fuera (una sola etiqueta: 58 × 34 mm), Chrome la toma como
 // horizontal y la impresora la saca de lado.
 const MILIMETROS_POR_PIXEL = 25.4 / 96;
-const MARGEN_FINAL_MM = 4;
+// Papel de más al final: la barra de corte está más arriba que el cabezal; con menos, al cortar se parte la última línea.
+const MARGEN_FINAL_MM = 15;
 
 function fijarHoja() {
   const { ancho, alto, margen } = document.body.dataset;

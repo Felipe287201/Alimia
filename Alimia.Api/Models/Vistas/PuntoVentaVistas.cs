@@ -20,23 +20,52 @@ public record MetaVendedoresVista(IReadOnlyList<MetaVentaDto> Metas)
 /// <summary>Una fila de las metas de una sección; vacía (Meta null): la plantilla para agregar.</summary>
 public record FilaMetaVista(SeccionPrenda Seccion, int Indice, MetaVentaDto? Meta);
 
+/// <summary>
+/// Ventas del día: una página de la tabla, con las prendas agrupadas por turno (lo que va de un cierre de caja al
+/// siguiente) y, al final, lo vendido después del último cierre. Los totales de cada turno y del día son de todo el día.
+/// </summary>
+public record PrendasDiaVista(PrendasDiaDto Dia, IReadOnlyList<TurnoCajaDto> Turnos, int Pagina)
+{
+    /// <summary>Un día fuerte trae muchas filas: se ven de a 25 (al imprimir salen todas).</summary>
+    public const int FilasPorPagina = 25;
+
+    public PaginaResultado<PrendaVendidaDto> Filas => PaginaResultado<PrendaVendidaDto>.DeLista(Dia.Prendas, Pagina, FilasPorPagina);
+
+    /// <summary>El turno en que se vendió la prenda; null si fue después del último cierre (o ese día no se cerró).</summary>
+    public TurnoCajaDto? TurnoDe(PrendaVendidaDto prenda) => Turnos.FirstOrDefault(t => prenda.Fecha >= t.Desde && prenda.Fecha < t.Hasta);
+
+    public static string Titulo(TurnoCajaDto? turno) => turno is null ? "Sin cerrar" : $"Turno de {turno.Cerro}";
+
+    public string Detalle(TurnoCajaDto? turno) => turno is not null
+        ? $"Cierre N.º {turno.Id} · {Formatos.Hora(turno.Desde)} a {Formatos.Hora(turno.Hasta)}"
+        : Turnos.Count == 0 ? "Ese día no se cerró la caja" : "Después del último cierre";
+
+    /// <summary>Cuántas prendas y por cuánto se vendieron en el turno (en todo el día, no solo en esta página).</summary>
+    public (decimal Prendas, decimal Valor) TotalesDe(TurnoCajaDto? turno)
+    {
+        var prendas = Dia.Prendas.Where(p => TurnoDe(p) == turno).ToList();
+        return (prendas.Sum(p => p.Cantidad), prendas.Sum(p => p.Valor));
+    }
+}
+
 /// <summary>Lo que se hace con la prenda que lee la pistola.</summary>
 public enum ModoPuntoVenta { Vender, Consultar }
 
 /// <summary>
 /// Página del Punto de venta: el resumen (gráficas) y las metas (null los dos si quien entra no es administrador), lo
-/// que vendió cada vendedor hoy (lo ven todos), las cuentas a donde llegan transferencias y tarjeta, las categorías,
+/// que vendió cada vendedor hoy (lo ven todos), la caja de hoy, las prendas vendidas hoy, las cuentas a donde llegan transferencias y tarjeta, las categorías,
 /// tallas y colores de la tienda (filtros de la tabla, sugerencias y lista para escoger al crear o editar una prenda, y
 /// Entrada › Colores) y la tabla de inventario (null si la persona no tiene permiso de verlo).
 /// </summary>
-public record PuntoVentaVista(ResumenPuntoDto? Resumen, MetaVendedoresVista? Metas, MetasVendedoresDto VentasVendedor,
+public record PuntoVentaVista(ResumenPuntoDto? Resumen, MetaVendedoresVista? Metas, MetasVendedoresDto VentasVendedor, CajaAbiertaDto Caja,
+    PrendasDiaVista PrendasDia,
     IReadOnlyList<CajaOpcionDto> Cuentas, IReadOnlyList<OpcionVendedorDto> Vendedores, IReadOnlyList<OpcionCategoriaDto> Categorias,
     IReadOnlyList<string> Tallas, IReadOnlyList<ColorTiendaDto> Colores, InventarioPrendasVista? Inventario)
 {
     /// <summary>Secciones de la página: el Inventario, el Resumen y la Meta de vendedores solo si vienen.</summary>
     public IReadOnlyList<Pestana> Pestanas =>
     [
-        new("vender", "Vender"), new("entrada", "Entrada"), new("consultar", "Consultar"),
+        new("vender", "Vender"), new("entrada", "Entrada"), new("consultar", "Consultar"), new("caja", "Caja"), new("ventas-dia", "Ventas del día"),
         .. Inventario is null ? Array.Empty<Pestana>() : [new Pestana("inventario", "Inventario")],
         .. Resumen is null ? Array.Empty<Pestana>() : [new Pestana("resumen", "Resumen")],
         .. Metas is null ? Array.Empty<Pestana>() : [new Pestana("metas", "Meta de vendedores")],
@@ -74,7 +103,7 @@ public record PuntoVentaVista(ResumenPuntoDto? Resumen, MetaVendedoresVista? Met
     public static IReadOnlyList<Barra> Barras(IEnumerable<MasVendidaDto> masVendidas) =>
         masVendidas.Select(m => new Barra(m.Nombre, m.Unidades, $"{Formatos.Numero(m.Unidades)} vendidas", Formatos.Numero(m.Unidades))).ToList();
     /// <summary>Pestañas a las que se vuelve después de imprimir.</summary>
-    private static readonly string[] PestanasRegreso = ["vender", "entrada", "consultar", "inventario"];
+    private static readonly string[] PestanasRegreso = ["vender", "entrada", "consultar", "caja", "ventas-dia", "inventario"];
 
     /// <summary>La pestaña de donde se mandó a imprimir; si no es una conocida, la indicada.</summary>
     public static string Regreso(string? pestana, string predeterminada) =>

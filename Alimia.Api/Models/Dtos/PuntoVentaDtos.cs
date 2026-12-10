@@ -295,3 +295,47 @@ public record VentaDiaDto(DateOnly Dia, decimal Total);
 
 /// <param name="Nombre">Con su color y talla, si tiene.</param>
 public record MasVendidaDto(string Nombre, decimal Unidades);
+
+/// <summary>
+/// La caja del Punto de venta en un periodo: la base con que empezó y lo vendido por forma de pago, sin lo devuelto. El
+/// total es lo que deben tener entre la base, el efectivo, las transferencias y la tarjeta.
+/// </summary>
+public record CuentasCajaDto(int CantidadVentas, decimal Base, decimal Efectivo, decimal Transferencias, decimal Tarjetas)
+{
+    public decimal Total => Base + Efectivo + Transferencias + Tarjetas;
+}
+
+/// <summary>La base de la caja abierta: el efectivo con que se abre.</summary>
+public class BaseCajaDto
+{
+    [Range(typeof(decimal), "0", "9999999999", ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true,
+        ErrorMessage = "La base no puede ser negativa.")]
+    public decimal Valor { get; set; }
+}
+
+/// <summary>La caja abierta: desde el último cierre de hoy (o el comienzo del día) y lo que lleva vendido.</summary>
+public record CajaAbiertaDto(DateTime Desde, CuentasCajaDto Cuentas);
+
+/// <summary>Un cierre guardado: lo que se vendió en su periodo.</summary>
+public record CierreCajaDto(int Id, DateTime Desde, DateTime FechaCierre, string Registro, CuentasCajaDto Cuentas);
+
+public record CierreRegistradoDto(int Id);
+
+/// <summary>Un turno de la caja: lo que va del cierre anterior (o el comienzo del día) a este cierre, y quién cerró.</summary>
+public record TurnoCajaDto(int Id, DateTime Desde, DateTime Hasta, string Cerro);
+
+/// <summary>Tiquete del cierre, para la impresora POS.</summary>
+public record TiqueteCierreDto(string Empresa, CierreCajaDto Cierre);
+
+/// <summary>Una prenda vendida en el día: en qué tiquete, a qué hora, quién la vendió y lo que quedó (sin lo devuelto).</summary>
+/// <param name="Prenda">Con su color y talla, si tiene.</param>
+public record PrendaVendidaDto(int VentaId, DateTime Fecha, string Prenda, decimal Cantidad, decimal Precio, string Vendedor)
+{
+    public decimal Valor => Cantidad * Precio;
+}
+
+/// <summary>Las prendas vendidas en un día (para imprimirlas en el rollo).</summary>
+public record PrendasDiaDto(string Empresa, DateOnly Dia, IReadOnlyList<PrendaVendidaDto> Prendas)
+{
+    public decimal TotalPrendas => Prendas.Sum(p => p.Cantidad);
+}

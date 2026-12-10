@@ -1,0 +1,38 @@
+@model PrendasDiaVista
+@{
+    Layout = "_LayoutImpresion";
+    var dia = Model.Dia;
+    ViewData["Title"] = $"Ventas del {Formatos.Dia(dia.Dia)}";
+    ViewData["Volver"] = PuntoVentaVista.Regreso(Context.Request.Query["volver"], "ventas-dia");
+    ViewData["TextoVolver"] = "Volver a Ventas del día";
+}
+@* Las prendas vendidas de un solo día, por turno de caja, en el ancho del rollo (un día por impresión, para que no
+   salga tan largo). *@
+<main class="tiquete-pos">
+  <div class="text-center">
+    <div class="tiquete-tienda">@dia.Empresa</div>
+    <div class="tiquete-linea-punteada"></div>
+    <div>Ventas del @Formatos.Dia(dia.Dia)</div>
+  </div>
+  @if (dia.Prendas.Count == 0)
+  {
+    <div class="tiquete-linea-punteada"></div>
+    <div class="text-center">No hay prendas vendidas.</div>
+  }
+  @foreach (var grupo in dia.Prendas.GroupBy(Model.TurnoDe))
+  {
+    var (prendas, valor) = Model.TotalesDe(grupo.Key);
+    <div class="tiquete-linea-punteada"></div>
+    <div class="tiquete-item">@PrendasDiaVista.Titulo(grupo.Key)</div>
+    <div>@Model.Detalle(grupo.Key)</div>
+    <div class="d-flex justify-content-between"><span>@Formatos.Numero(prendas) prendas</span><span>@Formatos.Pesos(valor)</span></div>
+    @foreach (var p in grupo)
+    {
+      <div class="tiquete-item">@p.Prenda</div>
+      <div>@Formatos.Hora(p.Fecha) · N.º @p.VentaId · @p.Vendedor</div>
+      <div class="d-flex justify-content-between"><span>@Formatos.Numero(p.Cantidad) × @Formatos.Pesos(p.Precio)</span><span>@Formatos.Pesos(p.Valor)</span></div>
+    }
+  }
+  <div class="tiquete-linea-punteada"></div>
+  <div class="d-flex justify-content-between tiquete-total"><span>PRENDAS</span><span>@Formatos.Numero(dia.TotalPrendas)</span></div>
+</main>

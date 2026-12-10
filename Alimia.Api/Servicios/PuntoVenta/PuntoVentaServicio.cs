@@ -233,6 +233,25 @@ public class PuntoVentaServicio : IPuntoVentaServicio
     }
 
     /// <summary>
+    /// Lo que quedó vendido: sin ventas anuladas ni lo que el cliente devolvió (una prenda devuelta del todo no sale). Solo
+    /// prendas del Punto de venta (las que tienen sección), no insumos de la planta.
+    /// </summary>
+    public async Task<PrendasDiaDto> PrendasDelDiaAsync(DateOnly dia, CancellationToken cancelacion)
+    {
+        var inicio = dia.ToDateTime(TimeOnly.MinValue);
+        var fin = inicio.AddDays(1);
+        var prendas = await _contexto.VentasProductos.AsNoTracking()
+            .Where(l => !l.Venta!.Anulada && l.Venta.FechaVenta >= inicio && l.Venta.FechaVenta < fin && l.Seccion != null
+                        && l.Cantidad > l.CantidadDevuelta)
+            .OrderByDescending(l => l.Venta!.FechaVenta).ThenBy(l => l.Producto!.Nombre)
+            .Select(l => new PrendaVendidaDto(l.VentaId, l.Venta!.FechaVenta, Tallas.ConNombre(l.Producto!.Nombre, l.Producto.Talla, l.Producto.Color),
+                l.Cantidad - l.CantidadDevuelta, l.PrecioUnitario, l.Venta.Vendedor!.Nombres + " " + l.Venta.Vendedor.Apellidos))
+            .ToListAsync(cancelacion);
+        var (empresa, _) = await NombreEmpresaAsync();
+        return new PrendasDiaDto(empresa, dia, prendas);
+    }
+
+    /// <summary>
     /// Meta de vendedores: las prendas que vendió cada vendedor entre las dos fechas (incluidas), por la sección que tenían
     /// al cobrarlas, frente a las metas de cada sección, de mayor a menor comisión (quien no vendió no sale). Solo los de
     /// perfil Consulta o Administrador, y nunca una cuenta de local (la que usan los empleados para registrar las ventas).
@@ -296,8 +315,7 @@ public class PuntoVentaServicio : IPuntoVentaServicio
 
     private async Task<(string Nombre, string? Nit)> NombreEmpresaAsync()
     {
-        var empresaId = _contexto.EmpresaActual;
-        var empresa = await _contexto.Empresas.AsNoTracking().Where(e => e.Id == empresaId)
+        var empresa = await Tienda.Actual(_contexto).AsNoTracking()
                           .Select(e => new { e.Nombre, e.Nit }).FirstOrDefaultAsync()
                       ?? throw new ReglaNegocioException("Primero entra a una empresa desde «Empresas».");
         return (empresa.Nombre, empresa.Nit);

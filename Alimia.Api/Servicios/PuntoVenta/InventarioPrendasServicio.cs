@@ -236,8 +236,7 @@ public class InventarioPrendasServicio : IInventarioPrendasServicio
     {
         await CodigosBarras.AsignarAsync(_contexto, productos);
         await _contexto.SaveChangesAsync();
-        var empresaId = _contexto.EmpresaActual;
-        var empresa = await _contexto.Empresas.AsNoTracking().Where(e => e.Id == empresaId).Select(e => e.Nombre).FirstAsync();
+        var empresa = await Tienda.Actual(_contexto).AsNoTracking().Select(e => e.Nombre).FirstAsync();
         return new EtiquetasDto(empresa, productos.Select(p => new EtiquetaPrendaDto(Tallas.ConNombre(p.Nombre, p.Talla, p.Color), p.CodigoBarras!, p.PrecioVenta, cantidad(p))).ToList());
     }
 }

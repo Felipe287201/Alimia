@@ -53,6 +53,7 @@ builder.Services.AddScoped<IRegistroServicio, RegistroServicio>();
 builder.Services.AddScoped<IAsistenciaServicio, AsistenciaServicio>();
 builder.Services.AddScoped<IPuntoVentaServicio, PuntoVentaServicio>();
 builder.Services.AddScoped<IInventarioPrendasServicio, InventarioPrendasServicio>();
+builder.Services.AddScoped<ICierreCajaServicio, CierreCajaServicio>();
 
 // Seguridad del inicio de sesión
 var proteccionDatos = builder.Services.AddDataProtection().SetApplicationName("Alimia");

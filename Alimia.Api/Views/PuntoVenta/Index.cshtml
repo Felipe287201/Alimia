@@ -93,6 +93,36 @@
   </div>
 </section>
 
+@* Caja (la ven todos): la base con que se abre, lo vendido hoy por forma de pago (sale solo de las ventas) y el total
+   que deben tener. Cerrar caja guarda e imprime ese resumen y la caja vuelve a empezar. *@
+<section class="card shadow-sm" data-seccion="caja" hidden>
+  <div class="card-body">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+      <h2 class="h6 fw-semibold card-title mb-0 me-auto text-nowrap">Caja de hoy</h2>
+      <button class="btn btn-sm btn-primary" type="button" id="cerrarCaja"><icono nombre="caja" /> Cerrar caja</button>
+    </div>
+    <div id="cajaMensaje" class="alert d-none" role="alert"></div>
+    <div id="cajaAbierta"><partial name="_Caja" model="Model.Caja" /></div>
+  </div>
+</section>
+
+@* Ventas del día (la ven todos): cada prenda vendida ese día y quién la vendió. Un solo día a la vez, así la impresión
+   no sale tan larga. *@
+@{
+  var diaVentas = FormularioInvarianteFactory.ParaCampo(Model.PrendasDia.Dia.Dia);
+}
+<section class="card shadow-sm" data-seccion="ventas-dia" hidden>
+  <div class="card-body">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+      <h2 class="h6 fw-semibold card-title mb-0 me-auto text-nowrap">Prendas vendidas</h2>
+      <label class="small text-body-secondary" for="diaVentas">Día</label>
+      <input id="diaVentas" class="form-control form-control-sm w-auto" type="date" max="@diaVentas" value="@diaVentas">
+      <a class="btn btn-sm btn-outline-primary" href="/puntoventa/ventas-dia/imprimir?dia=@diaVentas&volver=ventas-dia" id="imprimirVentasDia"><icono nombre="recibo" /> Imprimir</a>
+    </div>
+    <div id="tablaVentasDia"><partial name="_VentasDia" model="Model.PrendasDia" /></div>
+  </div>
+</section>
+
 @* Su hoja de cálculo: se llena sola con ventas y entradas. Solo para quien tiene permiso de ver el inventario. *@
 @if (Model.Inventario is not null)
 {

@@ -1,0 +1,27 @@
+@model TiqueteCierreDto
+@{
+    Layout = "_LayoutImpresion";
+    var c = Model.Cierre;
+    var cuentas = c.Cuentas;
+    ViewData["Title"] = $"Cierre de caja {c.Id}";
+    ViewData["Volver"] = PuntoVentaVista.Regreso(Context.Request.Query["volver"], "caja");
+    ViewData["TextoVolver"] = "Volver a la caja";
+}
+@* Tiquete del cierre de caja, en el ancho del rollo: la base y lo vendido en el periodo, por forma de pago. *@
+<main class="tiquete-pos">
+  <div class="text-center">
+    <div class="tiquete-tienda">@Model.Empresa</div>
+    <div class="tiquete-linea-punteada"></div>
+    <div>Cierre de caja N.º @c.Id</div>
+    <div>Desde @Formatos.Fecha(c.Desde)</div>
+    <div>Hasta @Formatos.Fecha(c.FechaCierre)</div>
+    <div>Cerró: @c.Registro</div>
+  </div>
+  <div class="tiquete-linea-punteada"></div>
+  <div class="d-flex justify-content-between"><span>Base</span><span>@Formatos.Pesos(cuentas.Base)</span></div>
+  <div class="tiquete-item">Lo vendido (@Formatos.Plural(cuentas.CantidadVentas, "venta"))</div>
+  <div class="d-flex justify-content-between"><span>Efectivo</span><span>@Formatos.Pesos(cuentas.Efectivo)</span></div>
+  <div class="d-flex justify-content-between"><span>Transferencia</span><span>@Formatos.Pesos(cuentas.Transferencias)</span></div>
+  <div class="d-flex justify-content-between"><span>Tarjeta</span><span>@Formatos.Pesos(cuentas.Tarjetas)</span></div>
+  <div class="d-flex justify-content-between tiquete-total"><span>TOTAL</span><span>@Formatos.Pesos(cuentas.Total)</span></div>
+</main>

@@ -8,9 +8,9 @@ using Microsoft.AspNetCore.Mvc;
 namespace Alimia.Api.Controllers;
 
 /// <summary>
-/// Punto de venta: Vender, Entrada, Consultar, Inventario, Resumen y Meta de vendedores (estas dos: solo el administrador)
-/// y Ventas por vendedor. Lo que lee la pistola se pinta aquí (vistas parciales que pide
-/// punto-venta.js); las etiquetas y el tiquete son páginas para la impresora POS, que se imprimen solas al abrir.
+/// Punto de venta: Vender, Entrada, Consultar, Caja, Inventario, Resumen y Meta de vendedores (estas dos: solo el
+/// administrador) y Ventas por vendedor. Lo que lee la pistola se pinta aquí (vistas parciales que pide
+/// punto-venta.js); las etiquetas, el tiquete y el cierre de caja son páginas para la impresora POS, que se imprimen solas al abrir.
 /// El Inventario (tabla, descarga, categorías y etiquetas en lote) pide además el permiso de la persona.
 /// </summary>
 [Route("puntoventa")]
@@ -22,13 +22,15 @@ public class PuntoVentaController : PaginaInternaController
     private readonly IPuntoVentaServicio _puntoVentaServicio;
     private readonly IInventarioPrendasServicio _inventarioServicio;
     private readonly IAuthorizationService _autorizacion;
+    private readonly ICierreCajaServicio _cierreCajaServicio;
 
     public PuntoVentaController(IPuntoVentaServicio puntoVentaServicio, IInventarioPrendasServicio inventarioServicio,
-        IAuthorizationService autorizacion)
+        IAuthorizationService autorizacion, ICierreCajaServicio cierreCajaServicio)
     {
         _puntoVentaServicio = puntoVentaServicio;
         _inventarioServicio = inventarioServicio;
         _autorizacion = autorizacion;
+        _cierreCajaServicio = cierreCajaServicio;
     }
 
     private bool EsAdministrador => User.NivelAcceso() >= NivelesAcceso.Total;
@@ -41,6 +43,8 @@ public class PuntoVentaController : PaginaInternaController
         return View(new PuntoVentaVista(EsAdministrador ? await _puntoVentaServicio.ResumenAsync(cancelacion) : null,
             EsAdministrador ? new MetaVendedoresVista(await _puntoVentaServicio.ListarMetasAsync(cancelacion)) : null,
             await _puntoVentaServicio.MetasVendedoresAsync(hoy, hoy, cancelacion),
+            await _cierreCajaServicio.CajaAbiertaAsync(cancelacion),
+            await VentasDelDiaAsync(hoy, 1, cancelacion),
             await _puntoVentaServicio.ListarCuentasAsync(cancelacion),
             await _puntoVentaServicio.ListarVendedoresAsync(cancelacion),
             await _inventarioServicio.ListarCategoriasAsync(cancelacion), await _inventarioServicio.ListarTallasAsync(cancelacion),
@@ -61,6 +65,20 @@ public class PuntoVentaController : PaginaInternaController
     [HttpGet("metas")]
     public async Task<IActionResult> Metas(DateOnly desde, DateOnly hasta, CancellationToken cancelacion) =>
         PartialView("_MetasVendedores", await _puntoVentaServicio.MetasVendedoresAsync(desde, hasta, cancelacion));
+
+    /// <summary>Las prendas vendidas ese día y los turnos (cierres de caja) en que se agrupan.</summary>
+    private async Task<PrendasDiaVista> VentasDelDiaAsync(DateOnly dia, int pagina, CancellationToken cancelacion) =>
+        new(await _puntoVentaServicio.PrendasDelDiaAsync(dia, cancelacion), await _cierreCajaServicio.TurnosDelDiaAsync(dia, cancelacion), pagina);
+
+    /// <summary>Ventas del día (lo ven todos): las prendas vendidas ese día por turno y quién las vendió, de a una página.</summary>
+    [HttpGet("ventas-dia")]
+    public async Task<IActionResult> VentasDia(DateOnly dia, CancellationToken cancelacion, int pagina = 1) =>
+        PartialView("_VentasDia", await VentasDelDiaAsync(dia, pagina, cancelacion));
+
+    /// <summary>Las prendas vendidas de un solo día, en el rollo de la impresora POS.</summary>
+    [HttpGet("ventas-dia/imprimir")]
+    public async Task<IActionResult> ImprimirVentasDia(DateOnly dia, CancellationToken cancelacion) =>
+        View("VentasDia", await VentasDelDiaAsync(dia, 1, cancelacion));
 
     [HttpGet("categorias")]
     [Authorize(Policy = Politicas.InventarioPuntoVenta)]
@@ -117,6 +135,15 @@ public class PuntoVentaController : PaginaInternaController
         View("Etiquetas", ids.Count > 0
             ? await _inventarioServicio.EtiquetasDeMarcadasAsync(ids, unaPorPrenda)
             : await _inventarioServicio.EtiquetasDeExistenciasAsync(unaPorPrenda));
+
+    /// <summary>Caja: lo de hoy otra vez (los cobros cambian sin recargar la página).</summary>
+    [HttpGet("caja")]
+    public async Task<IActionResult> Caja(CancellationToken cancelacion) =>
+        PartialView("_Caja", await _cierreCajaServicio.CajaAbiertaAsync(cancelacion));
+
+    [HttpGet("cierre/{id:int}")]
+    public async Task<IActionResult> Cierre(int id, CancellationToken cancelacion) =>
+        View(await _cierreCajaServicio.TiqueteAsync(id, cancelacion));
 
     /// <param name="recibido">Lo que entregó el cliente en efectivo, para imprimir el cambio (no se guarda).</param>
     [HttpGet("tiquete/{id:int}")]

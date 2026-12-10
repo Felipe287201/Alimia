@@ -55,6 +55,8 @@ public class AlimiaDbContext : DbContext
     public DbSet<CategoriaCaja> CategoriasCaja => Set<CategoriaCaja>();
     public DbSet<MovimientoCaja> MovimientosCaja => Set<MovimientoCaja>();
     public DbSet<CuadreCaja> CuadresCaja => Set<CuadreCaja>();
+    public DbSet<CierreCaja> CierresCaja => Set<CierreCaja>();
+    public DbSet<BaseCaja> BasesCaja => Set<BaseCaja>();
     public DbSet<ComisionVendedor> ComisionesVendedores => Set<ComisionVendedor>();
     public DbSet<LiquidacionComision> LiquidacionesComision => Set<LiquidacionComision>();
     public DbSet<UsuarioPasskey> UsuarioPasskeys => Set<UsuarioPasskey>();
@@ -416,6 +418,23 @@ public class AlimiaDbContext : DbContext
             entidad.Property(c => c.FechaCuadre).HasDefaultValueSql("SYSDATETIME()");
             entidad.HasOne(c => c.Caja).WithMany().HasForeignKey(c => c.CajaId);
             entidad.HasOne<Usuario>().WithMany().HasForeignKey(c => c.UsuarioRegistroId);
+        });
+
+        modelBuilder.Entity<CierreCaja>(entidad =>
+        {
+            entidad.ToTable("CierresCaja");
+            entidad.Property(c => c.Base).HasPrecision(14, 2);
+            entidad.Property(c => c.Efectivo).HasPrecision(14, 2);
+            entidad.Property(c => c.Transferencias).HasPrecision(14, 2);
+            entidad.Property(c => c.Tarjetas).HasPrecision(14, 2);
+            entidad.HasOne(c => c.Registro).WithMany().HasForeignKey(c => c.UsuarioRegistroId);
+        });
+
+        modelBuilder.Entity<BaseCaja>(entidad =>
+        {
+            entidad.ToTable("BasesCaja");
+            entidad.Property(b => b.Valor).HasPrecision(14, 2);
+            entidad.HasOne<Usuario>().WithMany().HasForeignKey(b => b.UsuarioRegistroId);
         });
 
         modelBuilder.Entity<UsuarioPasskey>(entidad =>

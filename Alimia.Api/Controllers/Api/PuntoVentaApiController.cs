@@ -7,19 +7,21 @@ namespace Alimia.Api.Controllers.Api;
 
 [ApiController]
 [Route("api/puntoventa")]
-// Lo que el Punto de venta cambia sin recargar: cobrar una venta, registrar una devolución, crear y editar prendas (o
-// sumarles lo que vuelve a llegar), colores y categorías. Editar y eliminar prendas y categorías se hace desde el Inventario: pide además el
-// permiso de la persona.
+// Lo que el Punto de venta cambia sin recargar: cobrar una venta, registrar una devolución, la base y el cierre de la
+// caja, crear y editar prendas (o sumarles lo que vuelve a llegar), colores y categorías. Editar y eliminar prendas y
+// categorías se hace desde el Inventario: pide además el permiso de la persona.
 [Authorize(Policy = Politicas.PuntoVenta)]
 public class PuntoVentaApiController : ControllerBase
 {
     private readonly IPuntoVentaServicio _puntoVentaServicio;
     private readonly IInventarioPrendasServicio _inventarioServicio;
     private readonly IProductoServicio _productoServicio;
+    private readonly ICierreCajaServicio _cierreCajaServicio;
 
     public PuntoVentaApiController(IPuntoVentaServicio puntoVentaServicio, IInventarioPrendasServicio inventarioServicio,
-        IProductoServicio productoServicio)
+        IProductoServicio productoServicio, ICierreCajaServicio cierreCajaServicio)
     {
+        _cierreCajaServicio = cierreCajaServicio;
         _puntoVentaServicio = puntoVentaServicio;
         _inventarioServicio = inventarioServicio;
         _productoServicio = productoServicio;
@@ -35,6 +37,18 @@ public class PuntoVentaApiController : ControllerBase
         var devolucion = await _puntoVentaServicio.DevolverAsync(datos);
         return Ok(new AvisoDto($"Devuélvele {Formatos.Pesos(devolucion.Valor)} ({ReglasVentas.Nombre(devolucion.FormaPago)})."));
     }
+
+    /// <summary>Caja: registra o corrige la base (el efectivo con que se abre la caja).</summary>
+    [HttpPut("caja/base")]
+    public async Task<IActionResult> RegistrarBase(BaseCajaDto datos)
+    {
+        await _cierreCajaServicio.RegistrarBaseAsync(datos.Valor);
+        return NoContent();
+    }
+
+    /// <summary>Caja: guarda la base y lo vendido hasta ahora (nadie escribe valores) y devuelve el cierre para imprimirlo.</summary>
+    [HttpPost("caja/cierres")]
+    public async Task<ActionResult<CierreRegistradoDto>> CerrarCaja() => Ok(new CierreRegistradoDto(await _cierreCajaServicio.CerrarAsync()));
 
     [HttpPost("prendas")]
     public async Task<ActionResult<PrendaCreadaDto>> CrearPrenda(PrendaNuevaDto datos) => Ok(await _puntoVentaServicio.CrearPrendaAsync(datos));
