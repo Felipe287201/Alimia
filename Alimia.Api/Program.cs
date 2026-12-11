@@ -121,6 +121,8 @@ var app = builder.Build();
 
 if (esComando) return await ComandosConsola.EjecutarAsync(app.Services, args);
 
+await TablasCajaTemporal.CrearAsync(cadenaConexion, app.Logger);
+
 // Las excepciones de la API y de las vistas parciales salen como JSON (ManejadorExcepcionesGlobal); las de las páginas,
 // y las páginas que no existen, en la página de error.
 app.UseExceptionHandler(Paginas.Error);
