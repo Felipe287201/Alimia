@@ -22,5 +22,7 @@ public interface IPuntoVentaServicio
     Task<IReadOnlyList<MetaVentaDto>> ListarMetasAsync(CancellationToken cancelacion);
     Task GuardarMetasAsync(IReadOnlyList<MetaVentaDto> metas);
     Task<IReadOnlyList<CajaOpcionDto>> ListarCuentasAsync(CancellationToken cancelacion);
+    /// <summary>Quita una venta registrada por error: las prendas vuelven al inventario y la plata sale de la caja.</summary>
+    Task EliminarVentaAsync(int id, string motivo);
     Task<IReadOnlyList<OpcionVendedorDto>> ListarVendedoresAsync(CancellationToken cancelacion);
 }

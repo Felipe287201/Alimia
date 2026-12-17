@@ -98,7 +98,7 @@ Modelo MVC (`Alimia.Api/`):
 - Los scripts traen `USE Alimia;`: para la base de prueba, cambiar esa línea al ejecutarlos (no al guardarlos).
 - Orden en una base nueva: `alimia_modelo.sql` → `seguridad_login.sql` → `imagenes_productos.sql` → `costos_inventario.sql` → `proveedores_precios.sql` → `referencias_recetas.sql` → `produccion.sql` → `clientes.sql` → `ventas.sql` → `planillas_ruta.sql` → `caja.sql` → `cuentas_cobrar_pagar.sql` → `comisiones.sql` → `planillas_cierre.sql` → `comisiones_tramos.sql` → `ventas_insumos.sql` → `resultados.sql` → `categorias_caja.sql` (las de la empresa) → `permiso_compras.sql`
   → `temporadas_login.sql` → `asistencia.sql` → `areas_trabajo.sql` (sedes, áreas y cargos iniciales; después se manejan en Administración › Sedes, áreas y cargos) → `accesos_perfiles.sql`
-  → `multi_empresa.sql` (varias empresas; los anteriores ya no se vuelven a ejecutar sobre una base con empresas) → `punto_venta.sql` → `empresas_modulos.sql` → `ingreso_cedula.sql` → `devoluciones_venta.sql` → `tallas_prendas.sql` → `descuentos_venta.sql` → `doble_factor_usuario.sql` → `inventario_punto_venta.sql` → `eliminar_empresa.sql` → `ingreso_local.sql` → `colores_prendas.sql` → `secciones_prendas.sql` → `llaves_proteccion.sql` → `cierres_caja.sql` → datos de ejemplo (`datos_ejemplo_proveedores.sql`,
+  → `multi_empresa.sql` (varias empresas; los anteriores ya no se vuelven a ejecutar sobre una base con empresas) → `punto_venta.sql` → `empresas_modulos.sql` → `ingreso_cedula.sql` → `devoluciones_venta.sql` → `tallas_prendas.sql` → `descuentos_venta.sql` → `doble_factor_usuario.sql` → `inventario_punto_venta.sql` → `eliminar_empresa.sql` → `ingreso_local.sql` → `colores_prendas.sql` → `secciones_prendas.sql` → `llaves_proteccion.sql` → `cierres_caja.sql` → `eliminar_ventas.sql` → `vistas_punto_venta.sql` → datos de ejemplo (`datos_ejemplo_proveedores.sql`,
   `datos_ejemplo_consumo.sql`; `datos_ejemplo_asistencia.sql` crea personas ficticias y `datos_ejemplo_referencias.sql`
   una fábrica de arepas y `datos_ejemplo_clientes.sql` sus listas de precios y clientes, `datos_ejemplo_ventas.sql` producción, ventas y una planilla de ruta, `datos_ejemplo_colores.sql` colores para las blusas del Punto de venta (descripción «EJ-»), `datos_ejemplo_metas.sql` metas y ventas de las últimas semanas para Meta de vendedores (observación «EJ-»), con código/NIT/nombre «EJ-»: borrarlos antes de entregar al cliente, cada script trae cómo).
   Todos menos `alimia_modelo.sql` se pueden volver a ejecutar sin riesgo.
@@ -125,8 +125,10 @@ nivel o superior ni resuelve sus solicitudes. Las opciones del menú (Inventario
 por perfil en Administración › Usuarios › Accesos por perfil (tabla `RolesModulos`); Administrador y Desarrollador
 ven todo. Cada opción se protege con su política (`Politicas.Inventario`, `Registro`, `Produccion`, `Ventas`, `Clientes`, `Caja`, `Resultados`, `Asistencia`, `PuntoVenta`) en su controlador
 MVC y en su API. **Cada empresa tiene solo las opciones que el Desarrollador le da** al crearla o editarla en
-Administración › Empresas (tabla `EmpresasModulos`): Sistema POS = `ModulosSistema.SistemaPos` (fijo); Sistema completo =
-las que se escojan. Nadie de la empresa ve las demás y su Administrador solo reparte esas. Opción
+Administración › Empresas (tabla `EmpresasModulos`): Sistema POS = `ModulosSistema.SistemaPos` (solo el Punto de venta); Sistema completo =
+las que se escojan. En los dos se marcan además las **vistas del Punto de venta**. **Vista nueva del Punto de venta** = una
+entrada en `VistasPuntoVenta.Todas` (la casilla de Empresas y la pestaña salen solas, apagada en las empresas que ya existen), su
+sección en la página dentro de `@if (Model.Ve(…))` y `[VistaPuntoVenta(…)]` en cada acción suya. Nadie de la empresa ve las demás y su Administrador solo reparte esas. Opción
 nueva = constante en `Models/ModulosSistema.cs` + `CK_RolesModulos_Modulo`; las empresas que ya existen no la tienen
 hasta que se la enciendan en Opciones (las nuevas nacen con todas). Las opciones que aún no existen (`ModulosSistema.Proximos`) solo las ve el Administrador como «Pronto». Solo el Desarrollador ve y cambia las Configuraciones generales y
 las Temporadas del login. Los niveles viven solo en `Models/NivelesAcceso.cs` (el JS no los conoce: la vista ya

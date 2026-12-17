@@ -3,8 +3,9 @@ using Microsoft.Data.SqlClient;
 namespace Alimia.Api.Data;
 
 /// <summary>
-/// TEMPORAL (dic-2026): crea CierresCaja y BasesCaja (BaseDatos/cierres_caja.sql) al arrancar, porque tras la
-/// restauración del hosting no hay cómo ejecutar el script desde fuera. Si ya existen no hace nada. Quitar esta clase y
+/// TEMPORAL (dic-2026): crea CierresCaja y BasesCaja (BaseDatos/cierres_caja.sql), Empresas.PermiteEliminarVentas
+/// (BaseDatos/eliminar_ventas.sql) y las vistas del Punto de venta de cada empresa (BaseDatos/vistas_punto_venta.sql) al arrancar, porque tras la restauración del hosting no hay cómo ejecutar los scripts
+/// desde fuera. Si ya existen no hace nada. Quitar esta clase y
 /// su llamada en Program.cs en cuanto las tablas estén en producción.
 /// </summary>
 public static class TablasCajaTemporal
@@ -47,6 +48,24 @@ BEGIN
     );
     CREATE INDEX IX_BasesCaja_Empresa_FechaRegistro ON dbo.BasesCaja (EmpresaId, FechaRegistro);
 END;
+
+IF COL_LENGTH('dbo.BasesCaja', 'UsuarioCajaId') IS NULL
+    ALTER TABLE dbo.BasesCaja ADD UsuarioCajaId INT NULL CONSTRAINT FK_BasesCaja_UsuariosCaja REFERENCES dbo.Usuarios (Id);
+
+IF COL_LENGTH('dbo.CierresCaja', 'UsuarioCajaId') IS NULL
+    ALTER TABLE dbo.CierresCaja ADD UsuarioCajaId INT NULL CONSTRAINT FK_CierresCaja_UsuariosCaja REFERENCES dbo.Usuarios (Id);
+
+IF COL_LENGTH('dbo.Empresas', 'PermiteEliminarVentas') IS NULL
+    ALTER TABLE dbo.Empresas ADD PermiteEliminarVentas BIT NOT NULL CONSTRAINT DF_Empresas_PermiteEliminarVentas DEFAULT 0;
+
+INSERT INTO dbo.EmpresasModulos (EmpresaId, Modulo)
+SELECT m.EmpresaId, v.Modulo
+FROM dbo.EmpresasModulos m
+CROSS JOIN (VALUES ('puntoventa/vender'), ('puntoventa/entrada'), ('puntoventa/consultar'), ('puntoventa/caja'),
+                   ('puntoventa/ventas-dia'), ('puntoventa/inventario'), ('puntoventa/resumen'), ('puntoventa/metas'),
+                   ('puntoventa/ventas-vendedor')) AS v (Modulo)
+WHERE m.Modulo = 'puntoventa'
+  AND NOT EXISTS (SELECT 1 FROM dbo.EmpresasModulos x WHERE x.EmpresaId = m.EmpresaId AND x.Modulo LIKE 'puntoventa/%');
 
 """;
 

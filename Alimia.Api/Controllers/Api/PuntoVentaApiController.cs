@@ -1,3 +1,4 @@
+using Alimia.Api.Models;
 using Alimia.Api.Seguridad;
 using Alimia.Api.Views.Ayudantes;
 using Microsoft.AspNetCore.Authorization;
@@ -9,7 +10,8 @@ namespace Alimia.Api.Controllers.Api;
 [Route("api/puntoventa")]
 // Lo que el Punto de venta cambia sin recargar: cobrar una venta, registrar una devolución, la base y el cierre de la
 // caja, crear y editar prendas (o sumarles lo que vuelve a llegar), colores y categorías. Editar y eliminar prendas y
-// categorías se hace desde el Inventario: pide además el permiso de la persona.
+// categorías se hace desde el Inventario: pide además el permiso de la persona. Cada acción exige que la empresa
+// tenga la vista desde la que se hace ([VistaPuntoVenta]).
 [Authorize(Policy = Politicas.PuntoVenta)]
 public class PuntoVentaApiController : ControllerBase
 {
@@ -30,52 +32,71 @@ public class PuntoVentaApiController : ControllerBase
     [HttpPost("ventas")]
     public async Task<ActionResult<VentaPuntoDto>> Vender(VenderDto datos) => Ok(await _puntoVentaServicio.VenderAsync(datos));
 
+    /// <summary>Ventas del día: quita una venta registrada por error. El administrador, si su empresa lo tiene activado.</summary>
+    [HttpPost("ventas/{id:int}/eliminar")]
+    [VistaPuntoVenta(VistasPuntoVenta.VentasDia)]
+    [Authorize(Policy = Politicas.EliminarVentas)]
+    public async Task<IActionResult> EliminarVenta(int id, AnularVentaDto datos)
+    {
+        await _puntoVentaServicio.EliminarVentaAsync(id, datos.Motivo);
+        return NoContent();
+    }
+
     /// <summary>El cliente devuelve prendas y se le devuelve su plata (el cambio va con la venta nueva, en «ventas»).</summary>
     [HttpPost("devoluciones")]
+    [VistaPuntoVenta(VistasPuntoVenta.Entrada)]
     public async Task<ActionResult<AvisoDto>> Devolver(DevolverVentaDto datos)
     {
         var devolucion = await _puntoVentaServicio.DevolverAsync(datos);
         return Ok(new AvisoDto($"Devuélvele {Formatos.Pesos(devolucion.Valor)} ({ReglasVentas.Nombre(devolucion.FormaPago)})."));
     }
 
-    /// <summary>Caja: registra o corrige la base (el efectivo con que se abre la caja).</summary>
+    /// <summary>Caja: registra o corrige la base (el efectivo con que se abre la caja) y quién la tiene.</summary>
     [HttpPut("caja/base")]
+    [VistaPuntoVenta(VistasPuntoVenta.Caja)]
     public async Task<IActionResult> RegistrarBase(BaseCajaDto datos)
     {
-        await _cierreCajaServicio.RegistrarBaseAsync(datos.Valor);
+        await _cierreCajaServicio.RegistrarBaseAsync(datos);
         return NoContent();
     }
 
     /// <summary>Caja: guarda la base y lo vendido hasta ahora (nadie escribe valores) y devuelve el cierre para imprimirlo.</summary>
     [HttpPost("caja/cierres")]
+    [VistaPuntoVenta(VistasPuntoVenta.Caja)]
     public async Task<ActionResult<CierreRegistradoDto>> CerrarCaja() => Ok(new CierreRegistradoDto(await _cierreCajaServicio.CerrarAsync()));
 
     [HttpPost("prendas")]
+    [VistaPuntoVenta(VistasPuntoVenta.Entrada)]
     public async Task<ActionResult<PrendaCreadaDto>> CrearPrenda(PrendaNuevaDto datos) => Ok(await _puntoVentaServicio.CrearPrendaAsync(datos));
 
     /// <summary>La prenda con ese nombre, talla y color, si ya existe (para sumarle lo que llegó en vez de crearla otra vez); si no, 204.</summary>
     [HttpGet("prendas/existente")]
+    [VistaPuntoVenta(VistasPuntoVenta.Entrada)]
     public async Task<ActionResult<PrendaExistenteDto>> BuscarExistente([FromQuery] string nombre, [FromQuery] string? talla,
         [FromQuery] string? color, CancellationToken cancelacion) =>
         await _puntoVentaServicio.BuscarExistenteAsync(nombre, talla, color, cancelacion) is { } prenda ? Ok(prenda) : NoContent();
 
     [HttpPost("prendas/{id:int}/unidades")]
+    [VistaPuntoVenta(VistasPuntoVenta.Entrada, VistasPuntoVenta.Inventario)]
     public async Task<ActionResult<ExistenciasPrendaDto>> SumarUnidades(int id, SumarUnidadesDto datos) =>
         Ok(await _puntoVentaServicio.SumarUnidadesAsync(id, datos));
 
     /// <summary>Resta las que sobran (se escribió de más al registrar). Se hace desde el Inventario.</summary>
     [HttpPost("prendas/{id:int}/unidades/quitar")]
+    [VistaPuntoVenta(VistasPuntoVenta.Inventario)]
     [Authorize(Policy = Politicas.InventarioPuntoVenta)]
     public async Task<ActionResult<ExistenciasPrendaDto>> QuitarUnidades(int id, QuitarUnidadesDto datos) =>
         Ok(await _puntoVentaServicio.QuitarUnidadesAsync(id, datos));
 
     /// <summary>Deja «Hay» en lo que de verdad hay; la diferencia queda como ajuste. Solo el administrador, en la tabla del Inventario.</summary>
     [HttpPut("prendas/{id:int}/existencias")]
+    [VistaPuntoVenta(VistasPuntoVenta.Inventario)]
     [Authorize(Policy = Politicas.Administrador)]
     public async Task<ActionResult<ExistenciasPrendaDto>> CorregirExistencias(int id, CorregirExistenciasDto datos) =>
         Ok(await _puntoVentaServicio.CorregirExistenciasAsync(id, datos));
 
     [HttpPut("prendas/{id:int}")]
+    [VistaPuntoVenta(VistasPuntoVenta.Inventario)]
     [Authorize(Policy = Politicas.InventarioPuntoVenta)]
     public async Task<IActionResult> EditarPrenda(int id, EditarPrendaDto datos)
     {
@@ -85,6 +106,7 @@ public class PuntoVentaApiController : ControllerBase
 
     /// <summary>Sale del inventario y no se puede vender; sus ventas y movimientos pasados se conservan.</summary>
     [HttpDelete("prendas/{id:int}")]
+    [VistaPuntoVenta(VistasPuntoVenta.Inventario)]
     [Authorize(Policy = Politicas.InventarioPuntoVenta)]
     public async Task<IActionResult> EliminarPrenda(int id)
     {
@@ -94,6 +116,7 @@ public class PuntoVentaApiController : ControllerBase
 
     /// <summary>Meta de vendedores: la meta de cada sección (prendas y cuánto se gana). Solo el administrador.</summary>
     [HttpPut("metas")]
+    [VistaPuntoVenta(VistasPuntoVenta.Metas)]
     [Authorize(Policy = Politicas.Administrador)]
     public async Task<IActionResult> GuardarMetas(List<MetaVentaDto> metas)
     {
@@ -103,6 +126,7 @@ public class PuntoVentaApiController : ControllerBase
 
     /// <summary>Entrada › Colores: quien da entrada a las prendas crea y ajusta los colores que escoge.</summary>
     [HttpPost("colores")]
+    [VistaPuntoVenta(VistasPuntoVenta.Entrada)]
     public async Task<IActionResult> CrearColor(ColorGuardarDto datos)
     {
         await _inventarioServicio.CrearColorAsync(datos);
@@ -110,6 +134,7 @@ public class PuntoVentaApiController : ControllerBase
     }
 
     [HttpPut("colores/{id:int}")]
+    [VistaPuntoVenta(VistasPuntoVenta.Entrada)]
     public async Task<IActionResult> EditarColor(int id, ColorGuardarDto datos)
     {
         await _inventarioServicio.EditarColorAsync(id, datos);
@@ -117,6 +142,7 @@ public class PuntoVentaApiController : ControllerBase
     }
 
     [HttpDelete("colores/{id:int}")]
+    [VistaPuntoVenta(VistasPuntoVenta.Entrada)]
     public async Task<IActionResult> EliminarColor(int id)
     {
         await _inventarioServicio.EliminarColorAsync(id);
@@ -124,6 +150,7 @@ public class PuntoVentaApiController : ControllerBase
     }
 
     [HttpPost("categorias")]
+    [VistaPuntoVenta(VistasPuntoVenta.Inventario)]
     [Authorize(Policy = Politicas.InventarioPuntoVenta)]
     public async Task<IActionResult> CrearCategoria(NombreCategoriaDto datos)
     {
@@ -132,6 +159,7 @@ public class PuntoVentaApiController : ControllerBase
     }
 
     [HttpPut("categorias/{id:int}")]
+    [VistaPuntoVenta(VistasPuntoVenta.Inventario)]
     [Authorize(Policy = Politicas.InventarioPuntoVenta)]
     public async Task<IActionResult> RenombrarCategoria(int id, NombreCategoriaDto datos)
     {
@@ -140,6 +168,7 @@ public class PuntoVentaApiController : ControllerBase
     }
 
     [HttpDelete("categorias/{id:int}")]
+    [VistaPuntoVenta(VistasPuntoVenta.Inventario)]
     [Authorize(Policy = Politicas.InventarioPuntoVenta)]
     public async Task<IActionResult> DesactivarCategoria(int id)
     {

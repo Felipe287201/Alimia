@@ -38,8 +38,11 @@
   </div>
 </section>
 
+@* Las demás vistas solo vienen si la empresa las tiene (VistasPuntoVenta) y la persona las puede ver. *@
 @* Todo lo que entra a la tienda: prendas nuevas, sus colores y, en la ventana Devoluciones, lo que devuelve un cliente. *@
 @* Sin d-flex en el contenedor: su display ganaría sobre [hidden] y la sección no se ocultaría. *@
+@if (Model.Ve(VistasPuntoVenta.Entrada))
+{
 <div data-seccion="entrada" hidden>
   <section class="card shadow-sm mb-3">
     <div class="card-body">
@@ -85,16 +88,22 @@
     </div>
   </section>
 </div>
+}
 
+@if (Model.Ve(VistasPuntoVenta.Consultar))
+{
 <section class="card shadow-sm" data-seccion="consultar" hidden>
   <div class="card-body">
     <partial name="_Lector" model='("Consultar", "Escanea la etiqueta para ver su precio y cuántas quedan")' />
     <div id="prendaConsulta"></div>
   </div>
 </section>
+}
 
-@* Caja (la ven todos): la base con que se abre, lo vendido hoy por forma de pago (sale solo de las ventas) y el total
-   que deben tener. Cerrar caja guarda e imprime ese resumen y la caja vuelve a empezar. *@
+@* Caja: quién la tiene, la base con que se abre, lo vendido hoy por forma de pago (sale solo de las ventas) y el total
+   vendido hoy (sin la base). Cerrar caja guarda e imprime ese resumen y la caja vuelve a empezar. *@
+@if (Model.Caja is not null)
+{
 <section class="card shadow-sm" data-seccion="caja" hidden>
   <div class="card-body">
     <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
@@ -105,12 +114,13 @@
     <div id="cajaAbierta"><partial name="_Caja" model="Model.Caja" /></div>
   </div>
 </section>
-
-@* Ventas del día (la ven todos): cada prenda vendida ese día y quién la vendió. Un solo día a la vez, así la impresión
-   no sale tan larga. *@
-@{
-  var diaVentas = FormularioInvarianteFactory.ParaCampo(Model.PrendasDia.Dia.Dia);
 }
+
+@* Ventas del día: cada prenda vendida ese día y quién la vendió. Un solo día a la vez, así la impresión
+   no sale tan larga. *@
+@if (Model.PrendasDia is not null)
+{
+var diaVentas = FormularioInvarianteFactory.ParaCampo(Model.PrendasDia.Dia.Dia);
 <section class="card shadow-sm" data-seccion="ventas-dia" hidden>
   <div class="card-body">
     <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
@@ -122,6 +132,7 @@
     <div id="tablaVentasDia"><partial name="_VentasDia" model="Model.PrendasDia" /></div>
   </div>
 </section>
+}
 
 @* Su hoja de cálculo: se llena sola con ventas y entradas. Solo para quien tiene permiso de ver el inventario. *@
 @if (Model.Inventario is not null)
@@ -228,10 +239,10 @@
   </div>
 }
 
-@* Ventas por vendedor (lo ven todos): lo que vendió cada uno entre las fechas escogidas, frente a las metas. *@
-@{
-  var hoy = FormularioInvarianteFactory.ParaCampo(Model.VentasVendedor.Desde);
-}
+@* Ventas por vendedor: lo que vendió cada uno entre las fechas escogidas, frente a las metas. *@
+@if (Model.VentasVendedor is not null)
+{
+var hoy = FormularioInvarianteFactory.ParaCampo(Model.VentasVendedor.Desde);
 <div data-seccion="ventas-vendedor" hidden>
   <section class="card shadow-sm">
     <div class="card-body">
@@ -249,7 +260,24 @@
     </div>
   </section>
 </div>
+}
 
+@* Sugerencias al escribir en «Prenda nueva» y «Editar prenda». *@
+<datalist id="tallasPrenda">
+  @foreach (var talla in Model.Tallas)
+  {
+    <option value="@talla"></option>
+  }
+</datalist>
+<datalist id="categoriasPrenda">
+  @foreach (var categoria in Model.Categorias)
+  {
+    <option value="@categoria.Nombre"></option>
+  }
+</datalist>
+
+@if (Model.Ve(VistasPuntoVenta.Entrada))
+{
 <ventana id="modalPrenda" titulo="Prenda nueva" titulo-id="tituloPrenda" formulario="formPrenda" desplazable="true">
   <div class="modal-body">
     <div class="row g-3">
@@ -262,23 +290,11 @@
           <partial name="_OpcionesColor" model="Model.Colores" />
         </select></div>
       <div class="col-6"><label class="form-label" for="pTalla">Talla</label>
-        <input id="pTalla" class="form-control" maxlength="@Tallas.Maxima" list="tallasPrenda" placeholder="Ej. M, 32 (opcional)" autocomplete="off">
-        <datalist id="tallasPrenda">
-          @foreach (var talla in Model.Tallas)
-          {
-            <option value="@talla"></option>
-          }
-        </datalist></div>
+        <input id="pTalla" class="form-control" maxlength="@Tallas.Maxima" list="tallasPrenda" placeholder="Ej. M, 32 (opcional)" autocomplete="off"></div>
       <div class="col-12 form-text mt-1">Cada color y talla es una prenda distinta, con su propia etiqueta.</div>
       <div class="col-12"><label class="form-label" for="pCategoria">Categoría *</label>
         <input id="pCategoria" class="form-control" maxlength="60" required list="categoriasPrenda" placeholder="Ej. Camisas" autocomplete="off"
                data-error="Escribe o elige la categoría.">
-        <datalist id="categoriasPrenda">
-          @foreach (var categoria in Model.Categorias)
-          {
-            <option value="@categoria.Nombre"></option>
-          }
-        </datalist>
         <div class="form-text">Si no existe, se crea.</div></div>
       <div class="col-12"><span class="form-label d-block">Sección *</span>
         <div class="btn-group w-100" role="group" aria-label="Sección">
@@ -306,6 +322,7 @@
     <button type="submit" class="btn btn-sm btn-primary" id="prendaBoton">Crear prenda</button>
   </div>
 </ventana>
+}
 
 @* Lo que se abre desde el Inventario. *@
 @if (Model.Inventario is not null)
@@ -384,6 +401,24 @@
   </div>
 </ventana>
 
+@if (Model.PrendasDia is { PuedeEliminar: true })
+{
+  <ventana id="modalEliminarVenta" titulo="Eliminar la venta" titulo-id="tituloEliminarVenta" formulario="formEliminarVenta">
+    <div class="modal-body">
+      <p class="small text-body-secondary">Se quita completa (<span id="eliminarVentaPrendas"></span>): vuelve al inventario y la plata sale de la caja. No se puede deshacer.</p>
+      <label class="form-label small fw-semibold mb-1" for="eliminarVentaMotivo">Observación: ¿por qué se elimina? *</label>
+      <textarea id="eliminarVentaMotivo" class="form-control" rows="2" maxlength="250" required placeholder="Ej. Se registró dos veces"
+                data-error="Escribe por qué se elimina." data-enfocar></textarea>
+      <div class="form-text">Queda en el historial con tu nombre.</div>
+      <div id="eliminarVentaMensaje" class="alert d-none mt-3 mb-0" role="alert"></div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+      <button type="submit" class="btn btn-sm btn-danger" id="eliminarVentaBoton">Eliminar</button>
+    </div>
+  </ventana>
+}
+
 <ventana id="modalEtiquetasLote" titulo="Imprimir etiquetas" titulo-id="tituloEtiquetasLote" formulario="formEtiquetasLote">
   <div class="modal-body">
     <fieldset>
@@ -445,6 +480,8 @@
 
 @* Entrada › Devoluciones: lo que devuelve un cliente con su tiquete (se le devuelve la plata o se pasa a Vender como
    cambio). Sin formulario propio: adentro van el lector del tiquete y el de la devolución (_Devolucion). *@
+@if (Model.Ve(VistasPuntoVenta.Entrada))
+{
 <ventana id="modalDevoluciones" titulo="Devolución de un cliente" titulo-id="tituloDevoluciones" desplazable="true" grande="true">
   <div class="modal-body">
     <form class="mb-3" id="buscarDevolucion" novalidate>
@@ -462,6 +499,7 @@
     <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
   </div>
 </ventana>
+}
 
 <ventana id="modalCobrar" titulo="Cobrar" titulo-id="tituloCobrar" formulario="formCobrar">
   <div class="modal-body">

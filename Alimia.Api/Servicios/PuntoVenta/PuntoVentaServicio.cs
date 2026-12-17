@@ -2,6 +2,7 @@
 using Alimia.Api.Excepciones;
 using Alimia.Api.Models;
 using Alimia.Api.Seguridad;
+using Alimia.Api.Views.Ayudantes;
 using Microsoft.EntityFrameworkCore;
 
 namespace Alimia.Api.Servicios.PuntoVenta;
@@ -240,15 +241,66 @@ public class PuntoVentaServicio : IPuntoVentaServicio
     {
         var inicio = dia.ToDateTime(TimeOnly.MinValue);
         var fin = inicio.AddDays(1);
-        var prendas = await _contexto.VentasProductos.AsNoTracking()
+        var lineas = await _contexto.VentasProductos.AsNoTracking()
             .Where(l => !l.Venta!.Anulada && l.Venta.FechaVenta >= inicio && l.Venta.FechaVenta < fin && l.Seccion != null
                         && l.Cantidad > l.CantidadDevuelta)
             .OrderByDescending(l => l.Venta!.FechaVenta).ThenBy(l => l.Producto!.Nombre)
-            .Select(l => new PrendaVendidaDto(l.VentaId, l.Venta!.FechaVenta, Tallas.ConNombre(l.Producto!.Nombre, l.Producto.Talla, l.Producto.Color),
-                l.Cantidad - l.CantidadDevuelta, l.PrecioUnitario, l.Venta.Vendedor!.Nombres + " " + l.Venta.Vendedor.Apellidos))
+            .Select(l => new LineaVendida(
+                new PrendaVendidaDto(l.VentaId, l.Venta!.FechaVenta, Tallas.ConNombre(l.Producto!.Nombre, l.Producto.Talla, l.Producto.Color),
+                    l.Cantidad - l.CantidadDevuelta, l.PrecioUnitario, l.Venta.Vendedor!.Nombres + " " + l.Venta.Vendedor.Apellidos, 0),
+                l.Venta.Descuento, l.Venta.Total,
+                l.Venta.Insumos.Sum(i => i.Cantidad * i.PrecioUnitario) + l.Venta.Lineas.Sum(r => r.Cantidad * r.PrecioUnitario),
+                l.Venta.CambioDeVentaId != null || _contexto.Ventas.Any(v => v.CambioDeVentaId == l.VentaId)))
             .ToListAsync(cancelacion);
+        var prendas = lineas.GroupBy(l => l.Prenda.VentaId).SelectMany(ConDescuento).ToList();
         var (empresa, _) = await NombreEmpresaAsync();
-        return new PrendasDiaDto(empresa, dia, prendas);
+        return new PrendasDiaDto(empresa, dia, prendas, await EliminadasAsync(inicio, fin, cancelacion));
+    }
+
+    /// <param name="Llevado">Lo que valía todo lo que se llevó, antes del descuento.</param>
+    /// <param name="DeCambio">Parte de un cambio: su total no es el de sus prendas (la plata está repartida entre los dos tiquetes).</param>
+    private sealed record LineaVendida(PrendaVendidaDto Prenda, decimal Descuento, decimal Total, decimal Llevado, bool DeCambio);
+
+    /// <summary>
+    /// Reparte el descuento de una venta entre sus prendas según lo que vale cada una. Lo que sobra al redondear va en la
+    /// última, para que sumen justo lo que se cobró.
+    /// </summary>
+    private static IEnumerable<PrendaVendidaDto> ConDescuento(IEnumerable<LineaVendida> venta)
+    {
+        var lineas = venta.ToList();
+        var datos = lineas[0];
+        if (datos.Descuento <= 0) return lineas.Select(l => l.Prenda);
+        var prendas = lineas.Select(l => l.Prenda with
+        {
+            Descuento = Math.Round(l.Prenda.Valor * datos.Descuento / datos.Llevado, MidpointRounding.AwayFromZero)
+        }).ToList();
+        var diferencia = prendas.Sum(p => p.Valor) - datos.Total;
+        // Solo el redondeo (a lo sumo un peso por unidad): una diferencia mayor es de otra cosa que lleva la venta.
+        if (!datos.DeCambio && Math.Abs(diferencia) <= prendas.Sum(p => p.Cantidad) + prendas.Count)
+            prendas[^1] = prendas[^1] with { Descuento = prendas[^1].Descuento + diferencia };
+        return prendas;
+    }
+
+    /// <summary>Las ventas de prendas de esas fechas que se eliminaron (cuando sea), con quién lo hizo.</summary>
+    private async Task<IReadOnlyList<VentaEliminadaDto>> EliminadasAsync(DateTime inicio, DateTime fin, CancellationToken cancelacion)
+    {
+        var ventas = await _contexto.Ventas.AsNoTracking()
+            .Where(v => v.Anulada && v.FechaVenta >= inicio && v.FechaVenta < fin && v.Insumos.Any(l => l.Seccion != null))
+            .OrderByDescending(v => v.FechaVenta)
+            .Select(v => new
+            {
+                v.Id, v.FechaVenta, v.Total, v.FormaPago, v.UsuarioAnulacionId, v.FechaAnulacion, v.MotivoAnulacion,
+                Vendedor = v.Vendedor!.Nombres + " " + v.Vendedor.Apellidos,
+                Lineas = v.Insumos.Where(l => l.Cantidad > l.CantidadDevuelta).OrderBy(l => l.Producto!.Nombre)
+                    .Select(l => new { l.Producto!.Nombre, l.Producto.Talla, l.Producto.Color, Cantidad = l.Cantidad - l.CantidadDevuelta }).ToList()
+            }).ToListAsync(cancelacion);
+        var ids = ventas.Select(v => v.UsuarioAnulacionId).Distinct().ToList();
+        var personas = await _contexto.Usuarios.AsNoTracking().Where(u => ids.Contains(u.Id))
+            .ToDictionaryAsync(u => u.Id, u => u.Nombres + " " + u.Apellidos, cancelacion);
+        return ventas.Select(v => new VentaEliminadaDto(v.Id, v.FechaVenta,
+            v.Lineas.Select(l => $"{Formatos.Numero(l.Cantidad)} × {Tallas.ConNombre(l.Nombre, l.Talla, l.Color)}").ToList(),
+            v.Lineas.Sum(l => l.Cantidad), v.Total, v.FormaPago, v.Vendedor,
+            personas.GetValueOrDefault(v.UsuarioAnulacionId ?? 0, "—"), v.FechaAnulacion ?? v.FechaVenta, v.MotivoAnulacion)).ToList();
     }
 
     /// <summary>
@@ -310,6 +362,9 @@ public class PuntoVentaServicio : IPuntoVentaServicio
     }
 
     public Task<IReadOnlyList<CajaOpcionDto>> ListarCuentasAsync(CancellationToken cancelacion) => _caja.ListarCuentasAsync(cancelacion);
+
+    // No se borra: queda anulada, con quién la quitó, cuándo y por qué. Así deja de contar en todas partes.
+    public Task EliminarVentaAsync(int id, string motivo) => _ventas.AnularAsync(id, motivo);
 
     public Task<IReadOnlyList<OpcionVendedorDto>> ListarVendedoresAsync(CancellationToken cancelacion) => _ventas.ListarVendedoresAsync(cancelacion);
 

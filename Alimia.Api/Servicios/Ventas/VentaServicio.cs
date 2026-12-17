@@ -3,6 +3,7 @@ using Alimia.Api.Excepciones;
 using Alimia.Api.Models;
 using Alimia.Api.Seguridad;
 using Alimia.Api.Views.Ayudantes;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace Alimia.Api.Servicios.Ventas;
@@ -20,6 +21,9 @@ public class VentaServicio : IVentaServicio
     private const string RecursoCliente = "El cliente";
     private const string SinCliente = "Sin cliente";
     private const int VentasPorPagina = 10;
+
+    /// <summary>Error de SQL Server cuando dos peticiones se bloquean entre sí: deshace una.</summary>
+    private const int BloqueoMutuo = 1205;
 
     private readonly AlimiaDbContext _contexto;
     private readonly IHttpContextAccessor _http;
@@ -251,7 +255,7 @@ public class VentaServicio : IVentaServicio
         var (venta, valor) = await PrepararDevolucionAsync(datos);
         await BajarVendidoAsync(venta, valor);
         await _caja.DevolverPlataAsync(venta, valor);
-        await _contexto.SaveChangesAsync();
+        await GuardarCambioAsync();
         return new DevolucionRegistradaDto(valor, venta.FormaPago);
     }
 
@@ -288,7 +292,7 @@ public class VentaServicio : IVentaServicio
         venta.Total -= valor;
         await _caja.RegistrarVentaAsync(venta, nueva.CuentaId);
         // Un solo SaveChanges: la devolución y la venta nueva se guardan juntas o nada.
-        await _contexto.SaveChangesAsync();
+        await GuardarCambioAsync();
         return new VentaRegistradaDto(venta.Id, cliente ?? SinCliente, venta.Total, venta.FormaPago);
     }
 
@@ -334,7 +338,7 @@ public class VentaServicio : IVentaServicio
     {
         var venta = await ventas.FirstOrDefaultAsync(v => v.Id == ventaId, cancelacion)
                     ?? throw new ReglaNegocioException($"No encontramos el tiquete N.º {ventaId}. Revisa el número.");
-        if (venta.Anulada) throw new ConflictoException($"La venta del tiquete N.º {ventaId} está anulada: ya no hay nada que devolver.");
+        if (venta.Anulada) throw YaNoExiste(ventaId);
         if (venta.FormaPago == FormaPago.Credito || venta.PlanillaRutaId is not null || venta.Insumos.Count == 0)
             throw new ReglaNegocioException($"El tiquete N.º {ventaId} no se devuelve aquí (es a crédito, salió de la ruta o no lleva prendas): corrígelo en Ventas.");
         return venta;
@@ -426,7 +430,10 @@ public class VentaServicio : IVentaServicio
                         .Include(v => v.Insumos).ThenInclude(l => l.Producto)
                         .FirstOrDefaultAsync(v => v.Id == id)
                     ?? throw new RecursoNoEncontradoException(RecursoVenta, id);
-        if (venta.Anulada) throw new ConflictoException("Esta venta ya está anulada.");
+        if (venta.Anulada) throw YaNoExiste(id);
+        // En un cambio la plata y lo devuelto quedan repartidos entre los dos tiquetes: anular uno descuadra el otro.
+        if (venta.CambioDeVentaId is not null || await _contexto.Ventas.AnyAsync(v => v.CambioDeVentaId == id && !v.Anulada))
+            throw new ReglaNegocioException($"El tiquete N.º {id} es de un cambio de prendas. Para quitarlo usa «Devoluciones» › «Devolver la plata» en el Punto de venta.");
         if (venta.PlanillaRuta is { Cerrada: true } ruta)
             throw new ReglaNegocioException(
                 $"Esta venta salió de la planilla de ruta del {Formatos.Dia(ruta.Fecha)}, que ya está cerrada: reábrela primero.");
@@ -465,6 +472,24 @@ public class VentaServicio : IVentaServicio
         venta.UsuarioAnulacionId = UsuarioId;
         venta.MotivoAnulacion = motivo.Trim();
         await _caja.ReversarVentaAsync(venta.Id);
-        await _contexto.SaveChangesAsync();
+        await GuardarCambioAsync();
+    }
+
+    private static ConflictoException YaNoExiste(int id) =>
+        new($"La venta N.º {id} ya no existe: la eliminaron. Consulta el historial en Ventas del día.");
+
+    /// <summary>
+    /// Guarda todo o nada; si otra persona cambió la misma venta mientras tanto (o la base escogió la otra petición), no se guarda.
+    /// </summary>
+    private async Task GuardarCambioAsync()
+    {
+        try
+        {
+            await _contexto.SaveChangesAsync();
+        }
+        catch (Exception error) when (error is DbUpdateConcurrencyException || error.GetBaseException() is SqlException { Number: BloqueoMutuo })
+        {
+            throw new ConflictoException("Esta venta acaba de cambiar: otra persona la eliminó o la devolvió. Consulta el historial en Ventas del día.");
+        }
     }
 }

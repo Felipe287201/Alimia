@@ -44,6 +44,8 @@ public static class Politicas
     public const string PuntoVenta = "PuntoVenta";
     /// <summary>La pestaña Inventario del Punto de venta: además de la opción, el permiso de la persona.</summary>
     public const string InventarioPuntoVenta = "InventarioPuntoVenta";
+    /// <summary>Eliminar ventas del Punto de venta: el administrador, si su empresa lo tiene activado.</summary>
+    public const string EliminarVentas = "EliminarVentas";
     public const string Administrador = "Administrador";
     public const string Desarrollador = "Desarrollador";
 
@@ -65,6 +67,8 @@ public static class Politicas
         opciones.AddPolicy(PuntoVenta, p => ConEmpresa(p).AddRequirements(new AccesoModuloRequisito(ModulosSistema.PuntoVenta)));
         opciones.AddPolicy(InventarioPuntoVenta, p => ConEmpresa(p).AddRequirements(new AccesoModuloRequisito(ModulosSistema.PuntoVenta),
             new InventarioPuntoVentaRequisito()));
+        opciones.AddPolicy(EliminarVentas, p => ConEmpresa(p).AddRequirements(new AccesoModuloRequisito(ModulosSistema.PuntoVenta),
+            new EliminarVentasRequisito()));
         // El Desarrollador entra a Administración aunque aún no haya escogido empresa (Configuraciones generales).
         opciones.AddPolicy(Administrador, p => SesionCompleta(p).RequireAssertion(c => c.User.NivelAcceso() >= NivelesAcceso.Total
             && (c.User.EmpresaId() is not null || c.User.NivelAcceso() >= NivelesAcceso.Desarrollador)));

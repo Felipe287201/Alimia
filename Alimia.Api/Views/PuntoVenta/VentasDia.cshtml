@@ -14,23 +14,42 @@
     <div class="tiquete-linea-punteada"></div>
     <div>Ventas del @Formatos.Dia(dia.Dia)</div>
   </div>
-  @if (dia.Prendas.Count == 0)
+  @if (Model.Renglones.Count == 0)
   {
     <div class="tiquete-linea-punteada"></div>
     <div class="text-center">No hay prendas vendidas.</div>
   }
-  @foreach (var grupo in dia.Prendas.GroupBy(Model.TurnoDe))
+  @foreach (var grupo in Model.Renglones.GroupBy(r => r.Turno))
   {
     var (prendas, valor) = Model.TotalesDe(grupo.Key);
     <div class="tiquete-linea-punteada"></div>
     <div class="tiquete-item">@PrendasDiaVista.Titulo(grupo.Key)</div>
     <div>@Model.Detalle(grupo.Key)</div>
     <div class="d-flex justify-content-between"><span>@Formatos.Numero(prendas) prendas</span><span>@Formatos.Pesos(valor)</span></div>
-    @foreach (var p in grupo)
+    @if (Model.EliminadoDespues(grupo.Key) is { } despues)
+    {
+      <div>@despues</div>
+    }
+    @foreach (var p in grupo.Select(r => r.Prenda).OfType<PrendaVendidaDto>())
     {
       <div class="tiquete-item">@p.Prenda</div>
       <div>@Formatos.Hora(p.Fecha) · N.º @p.VentaId · @p.Vendedor</div>
-      <div class="d-flex justify-content-between"><span>@Formatos.Numero(p.Cantidad) × @Formatos.Pesos(p.Precio)</span><span>@Formatos.Pesos(p.Valor)</span></div>
+      <div class="d-flex justify-content-between"><span>@Formatos.Numero(p.Cantidad) × @Formatos.Pesos(p.Precio)</span><span>@Formatos.Pesos(p.Cantidad * p.Precio)</span></div>
+      @if (p.Descuento > 0)
+      {
+        <div class="d-flex justify-content-between"><span>Descuento</span><span>@Formatos.Pesos(-p.Descuento)</span></div>
+      }
+    }
+    @foreach (var e in grupo.Select(r => r.Eliminada).OfType<VentaEliminadaDto>())
+    {
+      <div class="tiquete-item">ELIMINADA · N.º @e.VentaId</div>
+      <div>@string.Join(", ", e.Prendas)</div>
+      <div>Por @e.Elimino · @Formatos.Fecha(e.FechaEliminada)</div>
+      @if (e.Motivo is not null)
+      {
+        <div>Observación: @e.Motivo</div>
+      }
+      <div class="d-flex justify-content-between"><span>No suma</span><span class="text-decoration-line-through">@Formatos.Pesos(e.Valor)</span></div>
     }
   }
   <div class="tiquete-linea-punteada"></div>

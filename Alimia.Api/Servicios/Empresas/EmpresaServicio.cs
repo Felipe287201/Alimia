@@ -8,7 +8,7 @@ namespace Alimia.Api.Servicios.Empresas;
 
 /// <summary>
 /// Empresas cliente (Administración › Empresas, solo el Desarrollador): crearlas con su primer Administrador, editar
-/// sus datos y su tipo de sistema (POS con opciones fijas, o completo con las que se escojan), suspenderlas o
+/// sus datos, su tipo de sistema (POS, o completo con las opciones que se escojan) y las vistas de su Punto de venta, suspenderlas o
 /// reactivarlas, eliminarlas con todos sus datos (para las de prueba) y entrar a una para darle soporte. El Desarrollador es global: su sesión cambia de
 /// empresa y todo lo que hace queda en la auditoría de esa empresa.
 /// </summary>
@@ -123,7 +123,9 @@ public class EmpresaServicio : IEmpresaServicio
     {
         var empresa = await EmpresaAsync(id);
         var modulos = await _contexto.EmpresasModulos.AsNoTracking().Where(m => m.EmpresaId == id).Select(m => m.Modulo).ToListAsync(cancelacion);
-        return new EmpresaEdicionDto(empresa.Id, empresa.Nombre, empresa.Nit, empresa.TipoSistema, modulos);
+        var vistas = VistasPuntoVenta.Todas.Select(v => v.Clave).Where(v => modulos.Contains(VistasPuntoVenta.Modulo(v))).ToList();
+        return new EmpresaEdicionDto(empresa.Id, empresa.Nombre, empresa.Nit, empresa.TipoSistema,
+            modulos.Where(ModulosSistema.Existe).ToList(), vistas, empresa.PermiteEliminarVentas);
     }
 
     /// <summary>
@@ -141,8 +143,11 @@ public class EmpresaServicio : IEmpresaServicio
         _contexto.EmpresasModulos.AddRange(modulos.Where(m => actuales.All(a => a.Modulo != m))
             .Select(m => new EmpresaModulo { EmpresaId = id, Modulo = m }));
         var nombres = ModulosSistema.Todos.Where(m => modulos.Contains(m.Clave)).Select(m => m.Nombre);
+        var vistas = VistasPuntoVenta.Todas.Where(v => modulos.Contains(VistasPuntoVenta.Modulo(v.Clave))).Select(v => v.Nombre);
         _auditoria.Registrar(EventosAuditoria.EmpresaEditada, true,
-            detalle: $"«{empresa.Nombre}», {ReglasEmpresa.Nombre(empresa.TipoSistema)}: {string.Join(", ", nombres)}. Por el usuario {DesarrolladorId}");
+            detalle: $"«{empresa.Nombre}», {ReglasEmpresa.Nombre(empresa.TipoSistema)}: {string.Join(", ", nombres)}. " +
+                     $"Vistas del Punto de venta: {string.Join(", ", vistas.DefaultIfEmpty("ninguna"))}. " +
+                     $"Eliminar ventas: {(empresa.PermiteEliminarVentas ? "sí" : "no")}. Por el usuario {DesarrolladorId}");
         await _contexto.SaveChangesAsync();
     }
 
@@ -151,10 +156,22 @@ public class EmpresaServicio : IEmpresaServicio
         empresa.Nombre = datos.Nombre.Trim();
         empresa.Nit = Limpiar(datos.Nit);
         empresa.TipoSistema = datos.TipoSistema;
+        empresa.PermiteEliminarVentas = datos.PermiteEliminarVentas;
+    }
+
+    /// <summary>Las opciones del menú y, si tiene Punto de venta, sus vistas: lo que se guarda en EmpresasModulos.</summary>
+    private static IReadOnlyList<string> ModulosElegidos(DatosEmpresaDto datos)
+    {
+        var opciones = OpcionesElegidas(datos);
+        if (!opciones.Contains(ModulosSistema.PuntoVenta)) return opciones;
+        var vistas = datos.Vistas.Append(VistasPuntoVenta.Vender).Distinct().ToList();
+        var desconocida = vistas.FirstOrDefault(v => !VistasPuntoVenta.Existe(v));
+        if (desconocida is not null) throw new ReglaNegocioException($"La vista '{desconocida}' no existe.");
+        return [.. opciones, .. vistas.Select(VistasPuntoVenta.Modulo)];
     }
 
     /// <summary>POS: siempre las mismas. Completo: las escogidas (al menos una, y que existan).</summary>
-    private static IReadOnlyList<string> ModulosElegidos(DatosEmpresaDto datos)
+    private static IReadOnlyList<string> OpcionesElegidas(DatosEmpresaDto datos)
     {
         if (datos.TipoSistema == TipoSistema.Pos) return ModulosSistema.SistemaPos;
         var modulos = datos.Modulos.Distinct().ToList();

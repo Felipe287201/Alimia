@@ -6,6 +6,8 @@
     titulo, dibujo: "", texto: (introduccion ? `<p>${introduccion}</p>` : "") + lista(filas)
   });
   const guia = pasos => ({ final: () => "Entendido", pasos });
+  // El paso de una pestaña que no todos tienen: solo sale si la página la trae.
+  const siHay = (pestana, pasoPestana) => document.querySelector(`[data-pestana="${pestana}"]`) ? [pasoPestana] : [];
 
   // Común a todas las pantallas internas.
   const encabezado = paso("Menú y encabezado", [
@@ -298,7 +300,7 @@
         ["Descuento (al cobrar)", "Si le rebajas, escribe cuánto en pesos. Sale de lo que paga, el tiquete lo muestra y las ventas cuentan lo que de verdad pagó. Si después devuelve una prenda, se le devuelve lo que pagó por ella, con su parte del descuento."],
         ["Billetes $20.000 · $50.000 · $100.000", "Al cobrar en efectivo, toca el billete con que paga en vez de escribirlo y Alimia calcula el cambio."]
       ], "El tiquete no es factura electrónica."),
-      paso("Entrada", [
+      ...siHay("entrada", paso("Entrada", [
         ["Llegó mercancía · + Prenda nueva", "Crea la prenda con su nombre, su color (escógelo de la lista; los colores se crean abajo, en Colores), su talla, categoría, sección (Venta local o Venta promoción: cada una tiene su meta de venta), precio y cuántas llegaron. Cada color y talla es una prenda distinta, con su propio código. Alimia le da su código e imprime sus etiquetas. Si ya existe una con ese nombre, color y talla, te pregunta y le suma las que llegaron (mismo código, sin otra fila)."],
         ["Etiquetas: una por cada prenda · una sola para todas · no imprimir", "Todas las de una prenda llevan el mismo código. Con «Una sola para todas» no etiquetas cada prenda: al vender escaneas esa etiqueta y pones la cantidad."],
         ["Colores · Agregar", "Primero toca el círculo del tono (o el último cuadro para escoger otro); sin tono no se crea. Luego escribe el nombre (ej. Azul) y Agregar. Es la lista que sale al crear o editar una prenda, y su tono es el círculo que ves en Consultar."],
@@ -307,19 +309,20 @@
         ["¿Cuántas devuelve?", "Escribe cuántas devuelve de cada prenda; abajo ves cuánto vale (lo que pagó, con su parte del descuento)."],
         ["Devolver la plata", "Las prendas vuelven al inventario, dejan de contar como vendidas y la plata sale de la caja por donde pagó."],
         ["Hacer un cambio", "Te lleva a Vender: escanea lo que se lleva (debe valer al menos lo devuelto) y lo devuelto se descuenta. Paga solo la diferencia, que es lo único que suma a las ventas: la venta original no cambia. Se guarda al cobrar."]
-      ], "Usa rollo térmico adhesivo continuo para las etiquetas."),
-      paso("Caja", [
-        ["Base · Guardar base", "Escribe el efectivo con que abres la caja y pulsa «Guardar base». Si te equivocaste, escribe el valor correcto y guárdala otra vez. Después de cerrar, la caja nueva empieza sin base."],
-        ["Caja de hoy", "La ven todos y lo vendido se llena solo con las ventas. Cuenta desde el comienzo del día o, si ya se cerró hoy, desde el último cierre. Muestra la base, lo vendido en efectivo, por transferencia y con tarjeta (sin lo devuelto) y el total que deben tener entre todo."],
-        ["Cerrar caja", "Al terminar el día, o cuando alguien entrega la caja antes de irse: guarda la base y lo vendido hasta ese momento con tu nombre, imprime el resumen y la caja vuelve a empezar."]
-      ]),
-      paso("Ventas del día", [
-        ["Tabla", "La ven todos. Cada prenda vendida en el día: a qué hora, en qué tiquete, quién la vendió, cuántas y por cuánto. No salen las ventas anuladas ni lo que el cliente devolvió. Abajo, cuántas prendas se vendieron en total."],
-        ["Turnos", "Las prendas salen agrupadas por turno: lo que va de un cierre de caja al siguiente. Cada turno tiene una fila gris con quién cerró, el número del cierre, de qué hora a qué hora, cuántas prendas y por cuánto. Lo vendido después del último cierre sale en «Sin cerrar»."],
+      ], "Usa rollo térmico adhesivo continuo para las etiquetas.")),
+      ...siHay("caja", paso("Caja", [
+        ["¿Quién tiene la caja? · Base · Guardar base", "Elige la persona que va a estar en la caja, escribe el efectivo con que abre y pulsa «Guardar base». El turno queda a nombre de esa persona, sin importar con qué usuario se entró. Si te equivocaste, corrige y guarda otra vez. Después de cerrar, la caja nueva empieza sin persona y sin base."],
+        ["Caja de hoy", "La ven todos y lo vendido se llena solo con las ventas. Cuenta desde el comienzo del día o, si ya se cerró hoy, desde el último cierre. Muestra la base, lo vendido en efectivo, por transferencia y con tarjeta (sin lo devuelto) y el total vendido hoy, sin contar la base."],
+        ["Cerrar caja", "Al terminar el día, o cuando alguien entrega la caja antes de irse: guarda la base y lo vendido hasta ese momento a nombre de quien tiene la caja (si no se ha elegido, la pide), imprime el resumen y la caja vuelve a empezar."]
+      ])),
+      ...siHay("ventas-dia", paso("Ventas del día", [
+        ["Tabla", "La ven todos. Cada prenda vendida en el día: a qué hora, en qué tiquete, quién la vendió, cuántas y por cuánto (ya con su parte del descuento). No sale lo que el cliente devolvió; las ventas eliminadas salen tachadas, con quién las quitó, cuándo y por qué, y no suman. Abajo, cuántas prendas se vendieron en total."],
+        ["Turnos", "Las prendas salen agrupadas por turno: lo que va de un cierre de caja al siguiente. Cada turno tiene una fila gris con quién tenía la caja, el número del cierre, de qué hora a qué hora, cuántas prendas y por cuánto. Los turnos que cerraron sin vender también salen, en 0. Lo vendido después del último cierre sale en «Sin cerrar»."],
+        ["🗑️ Eliminar", "Solo el administrador, y si Alimia se lo activó a tu empresa: para una venta registrada por error. Pide una observación (por qué se elimina). Quita el tiquete completo, las prendas vuelven al inventario y la plata sale de la caja. Para una sola prenda, o si fue un cambio, usa Devoluciones. Sirve para cualquier fecha: se corrige el día en que se vendió y la caja de hoy no cambia. Si ese turno ya se había cerrado, dice cuánto se eliminó después."],
         ["Día", "Llega en hoy. Escoge otro día para ver lo que pasó ese día. Se ve un día a la vez."],
         ["Imprimir", "Imprime en el rollo de la impresora POS las prendas del día escogido."]
-      ]),
-      paso("Inventario", [
+      ])),
+      ...siHay("inventario", paso("Inventario", [
         ["Quién la ve", "Los administradores y quien tenga «Puede ver el inventario» en su usuario (Administración › Usuarios)."],
         ["Buscar · Categoría · Talla · Color · Solo las que se acaban", "Filtra la tabla. Los totales de abajo son de lo que se ve: escoge un color para saber cuántas tienes de él."],
         ["Títulos de las columnas", "Ordenan la tabla; otro toque invierte el orden."],
@@ -332,22 +335,30 @@
         ["Categorías", "Agrega las categorías de tu tienda, cámbiales el nombre o desactiva las que no uses."],
         ["Descargar para Excel", "Baja la tabla tal como se ve, en un archivo que Excel abre directo."],
         ["Imprimir etiquetas", "Primero escoge solo un código por prenda (sirve para todas sus unidades: al vender lo escaneas y pones la cantidad) o una por cada unidad que hay; luego, de las que marcaste en la tabla o de todas las del inventario. Para un grupo (ej. Camisas talla S), filtra la tabla, marca la casilla del encabezado y escoge «Solo las que marqué». Salen una por etiqueta en el rollo de la impresora POS, o todas juntas en hojas carta para recortar."]
-      ], "En «Cantidad actual», en rojo = agotada. «Solo las que se acaban» muestra las que tienen 2 o menos."),
-      paso("Consultar, Resumen, Meta de vendedores y Ventas por vendedor", [
-        ["Consultar", "Escanea una prenda para ver su precio y cuántas quedan, sin cambiar nada. Si tiene colores, en la misma fila ves un círculo de cada color (de esa misma talla) con cuántas hay arriba, y «Quedan» es la suma de todos los colores. Desde ahí puedes reimprimir su etiqueta."],
-        ["Resumen", "Solo el administrador: lo vendido hoy y en el mes, las ventas de los últimos días en barras y lo más vendido. Los vendedores no ven esta pestaña."],
-        ["Meta de vendedores", "Solo el administrador. En Venta local y en Venta promoción, «+ Agregar meta» pone una fila: desde cuántas prendas en un día y cuánto gana el vendedor por cada prenda desde ahí. Puedes poner varias (1, 20, 30…): cada prenda se paga al valor de la meta en la que cae, hasta llegar a la siguiente. Ejemplo: con 1 → $500 y 20 → $2.000, un día de 25 prendas gana 19 × $500 + 6 × $2.000. 🗑️ quita una fila. Con más de 3 metas se ven de a 3: pasa de página con las flechas de abajo. Pulsa «Guardar metas»: quedan configuradas hasta que las cambies. Una sección sin metas no da comisión."],
+      ], "En «Cantidad actual», en rojo = agotada. «Solo las que se acaban» muestra las que tienen 2 o menos.")),
+      ...siHay("consultar", paso("Consultar", [
+        ["Consultar", "Escanea una prenda para ver su precio y cuántas quedan, sin cambiar nada. Si tiene colores, en la misma fila ves un círculo de cada color (de esa misma talla) con cuántas hay arriba, y «Quedan» es la suma de todos los colores. Desde ahí puedes reimprimir su etiqueta."]
+      ])),
+      ...siHay("resumen", paso("Resumen", [
+        ["Resumen", "Solo el administrador: lo vendido hoy y en el mes, las ventas de los últimos días en barras y lo más vendido. Los vendedores no ven esta pestaña."]
+      ])),
+      ...siHay("metas", paso("Meta de vendedores", [
+        ["Meta de vendedores", "Solo el administrador. En Venta local y en Venta promoción, «+ Agregar meta» pone una fila: desde cuántas prendas en un día y cuánto gana el vendedor por cada prenda desde ahí. Puedes poner varias (1, 20, 30…): cada prenda se paga al valor de la meta en la que cae, hasta llegar a la siguiente. Ejemplo: con 1 → $500 y 20 → $2.000, un día de 25 prendas gana 19 × $500 + 6 × $2.000. 🗑️ quita una fila. Con más de 3 metas se ven de a 3: pasa de página con las flechas de abajo. Pulsa «Guardar metas»: quedan configuradas hasta que las cambies. Una sección sin metas no da comisión."]
+      ])),
+      ...siHay("ventas-vendedor", paso("Ventas por vendedor", [
         ["Ventas por vendedor · Desde · Hasta", "La ven todos los del Punto de venta (Resumen y Meta de vendedores, solo el administrador). Las dos fechas llegan en hoy: lo que pasa en el día. Para otro día, pon la misma fecha en las dos; para pagar la comisión, escoge el periodo (por ejemplo del 1 de enero al 31 de diciembre). Se consulta un año a la vez: las dos fechas deben ser del mismo año. Las metas siempre se revisan día por día y, con varios días, se suman."],
         ["Ventas por vendedor · tabla", "Las metas son por día. Solo salen los vendedores con perfil Consulta o Administrador; la cuenta de local que usan los empleados para registrar las ventas no. En Venta local y en Venta promoción ves una columna por cada meta con las prendas que se le pagaron a ese valor y lo que suman. Las prendas cuentan según la sección que tenía cada una al cobrarla. Al final, «Total comisión»: lo que ganó sumando todas las metas (no es el valor de las prendas). Las prendas devueltas no cuentan."]
-      ]),
+      ])),
       encabezado
     ]),
 
     "opcion:administracion": guia([
       paso("Empresas (solo Desarrollador)", [
         ["+ Nueva empresa", "Crea una empresa cliente con su tipo de sistema, su tipo de negocio (con qué categorías arranca) y su primer administrador. Te muestra la contraseña temporal del administrador para entregarla en persona; él crea a los demás usuarios."],
-        ["Tipo de sistema", "Sistema POS: solo el Punto de venta (ahí se crean las prendas, se vende, se da entrada y se ven las gráficas). Sistema completo: enciendes las opciones del menú que tendrá. Lo apagado no lo ve nadie de la empresa, ni su administrador."],
-        ["✏️ Editar", "Cambia el nombre, el NIT, el tipo de sistema y sus opciones."],
+        ["Tipo de sistema", "Sistema POS: solo el Punto de venta, con las vistas que marques abajo. Sistema completo: enciendes las opciones del menú que tendrá. Lo apagado no lo ve nadie de la empresa, ni su administrador."],
+        ["Vistas del Punto de venta", "Marca lo que tiene esa empresa: Entrada, Caja, Ventas del día, Inventario… Vender siempre va. Lo apagado no lo ve nadie de ella, pero sus datos se conservan: al encenderlo otra vez, todo sigue ahí. Salen con Sistema POS o si el completo tiene el Punto de venta. Las vistas nuevas de Alimia llegan aquí apagadas en las empresas que ya existen."],
+        ["Puede eliminar ventas", "Márcalo para que el administrador de esa empresa pueda eliminar ventas en Punto de venta › Ventas del día. Viene apagado. Tú siempre puedes al entrar a la empresa."],
+        ["✏️ Editar", "Cambia el nombre, el NIT, el tipo de sistema, sus opciones, las vistas de su Punto de venta y si puede eliminar ventas."],
         ["Entrar", "Pasa tu sesión a esa empresa para darle soporte: desde ahí ves y cambias solo sus datos. Queda en su auditoría."],
         ["Suspender / Reactivar", "Suspender impide que alguien de la empresa entre y cierra sus sesiones; no borra nada. Reactivar le devuelve el acceso."],
         ["🗑️ Eliminar", "Borra la empresa con todos sus datos (usuarios, ventas, caja, inventario). No se puede deshacer: úsalo con las empresas de prueba; a un cliente real, mejor suspenderlo. No sale en la empresa en la que estás."]

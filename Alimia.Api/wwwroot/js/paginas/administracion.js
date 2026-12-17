@@ -211,15 +211,19 @@ el("parametros")?.addEventListener("click", e => intentar(async () => {
 if (el("formEmpresa")) {
   const cargarEmpresas = async () => { el("empresas").innerHTML = await html("/administracion/empresas"); };
   const tipoSistema = () => el("camposEmpresa").querySelector("input[name=tipoSistema]:checked").value;
-  // Sistema POS tiene opciones fijas: los interruptores solo se ven en el completo.
-  const mostrarModulos = () => { el("grupoModulos").hidden = tipoSistema() === "Pos"; };
+  // Las opciones del menú solo se escogen en el completo; las vistas, si tiene Punto de venta (el POS siempre).
+  const mostrarModulos = () => {
+    const esPos = tipoSistema() === "Pos";
+    el("grupoModulos").hidden = esPos;
+    el("grupoVistas").hidden = !esPos && !el("modulo-puntoventa").checked;
+  };
 
   async function abrirEmpresa(id) {
     el("camposEmpresa").innerHTML = await html(`/administracion/empresa${id ? `?id=${id}` : ""}`);
     const campos = el("camposEmpresa").firstElementChild.dataset;
     el("tituloEmpresa").textContent = campos.titulo;
     el("empresaBoton").textContent = campos.boton;
-    el("camposEmpresa").querySelectorAll("input[name=tipoSistema]").forEach(r => r.addEventListener("change", mostrarModulos));
+    el("camposEmpresa").querySelectorAll("input[name=tipoSistema], #modulo-puntoventa").forEach(r => r.addEventListener("change", mostrarModulos));
     abrirVentana("modalEmpresa", mostrarModulos);
   }
 
@@ -231,7 +235,9 @@ if (el("formEmpresa")) {
     const { id } = el("camposEmpresa").firstElementChild.dataset;
     const datos = {
       nombre: valor("eNombre"), nit: valor("eNit") || null, tipoSistema: tipoSistema(),
-      modulos: [...el("grupoModulos").querySelectorAll("input:checked")].map(i => i.value)
+      modulos: [...el("grupoModulos").querySelectorAll("input:checked")].map(i => i.value),
+      vistas: [...el("grupoVistas").querySelectorAll(".vista-empresa:checked")].map(i => i.value),
+      permiteEliminarVentas: el("eEliminarVentas").checked
     };
     await enviando(el("empresaBoton"), async () => {
       if (id) {

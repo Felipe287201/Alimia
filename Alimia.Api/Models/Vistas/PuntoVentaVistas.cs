@@ -21,29 +21,64 @@ public record MetaVendedoresVista(IReadOnlyList<MetaVentaDto> Metas)
 public record FilaMetaVista(SeccionPrenda Seccion, int Indice, MetaVentaDto? Meta);
 
 /// <summary>
-/// Ventas del día: una página de la tabla, con las prendas agrupadas por turno (lo que va de un cierre de caja al
-/// siguiente) y, al final, lo vendido después del último cierre. Los totales de cada turno y del día son de todo el día.
+/// Un renglón de Ventas del día: una prenda o una venta eliminada de su turno; sin ninguna, el turno que se cerró sin vender.
 /// </summary>
-public record PrendasDiaVista(PrendasDiaDto Dia, IReadOnlyList<TurnoCajaDto> Turnos, int Pagina)
+/// <param name="Turno">Null: lo vendido después del último cierre.</param>
+public record RenglonDia(TurnoCajaDto? Turno, PrendaVendidaDto? Prenda, VentaEliminadaDto? Eliminada = null);
+
+/// <summary>
+/// Ventas del día: una página de la tabla, con las prendas agrupadas por turno (lo que va de un cierre de caja al
+/// siguiente), de lo último a lo primero: arriba, lo vendido después del último cierre. Es el historial de la caja: los
+/// turnos que no vendieron y las ventas eliminadas también salen (sin sumar). Los totales de cada turno y del día son de todo el día.
+/// </summary>
+/// <param name="PuedeEliminar">Si quien la ve puede eliminar una venta registrada por error (Politicas.EliminarVentas).</param>
+public record PrendasDiaVista(PrendasDiaDto Dia, IReadOnlyList<TurnoCajaDto> Turnos, int Pagina, bool PuedeEliminar)
 {
     /// <summary>Un día fuerte trae muchas filas: se ven de a 25 (al imprimir salen todas).</summary>
     public const int FilasPorPagina = 25;
 
-    public PaginaResultado<PrendaVendidaDto> Filas => PaginaResultado<PrendaVendidaDto>.DeLista(Dia.Prendas, Pagina, FilasPorPagina);
+    public IReadOnlyList<RenglonDia> Renglones { get; } =
+    [
+        .. RenglonesDe(null, Dia, Turnos),
+        .. Turnos.Reverse().SelectMany(t => RenglonesDe(t, Dia, Turnos).DefaultIfEmpty(new RenglonDia(t, null)))
+    ];
 
-    /// <summary>El turno en que se vendió la prenda; null si fue después del último cierre (o ese día no se cerró).</summary>
-    public TurnoCajaDto? TurnoDe(PrendaVendidaDto prenda) => Turnos.FirstOrDefault(t => prenda.Fecha >= t.Desde && prenda.Fecha < t.Hasta);
+    public PaginaResultado<RenglonDia> Filas => PaginaResultado<RenglonDia>.DeLista(Renglones, Pagina, FilasPorPagina);
 
-    public static string Titulo(TurnoCajaDto? turno) => turno is null ? "Sin cerrar" : $"Turno de {turno.Cerro}";
+    private static IEnumerable<RenglonDia> RenglonesDe(TurnoCajaDto? turno, PrendasDiaDto dia, IReadOnlyList<TurnoCajaDto> turnos) =>
+    [
+        .. dia.Prendas.Where(p => TurnoDe(p.Fecha, turnos) == turno).Select(p => new RenglonDia(turno, p)),
+        .. dia.Eliminadas.Where(e => TurnoDe(e.Fecha, turnos) == turno).Select(e => new RenglonDia(turno, null, e))
+    ];
+
+    /// <summary>El turno en que se vendió; null si fue después del último cierre (o ese día no se cerró).</summary>
+    private static TurnoCajaDto? TurnoDe(DateTime fecha, IReadOnlyList<TurnoCajaDto> turnos) =>
+        turnos.FirstOrDefault(t => fecha >= t.Desde && fecha < t.Hasta);
+
+    /// <summary>Cuántas prendas lleva el tiquete: al eliminarlo se van todas.</summary>
+    public decimal PrendasDelTiquete(int ventaId) => Dia.Prendas.Where(p => p.VentaId == ventaId).Sum(p => p.Cantidad);
+
+    public static string Titulo(TurnoCajaDto? turno) => turno is null ? "Sin cerrar" : $"Turno de {turno.Encargado}";
 
     public string Detalle(TurnoCajaDto? turno) => turno is not null
         ? $"Cierre N.º {turno.Id} · {Formatos.Hora(turno.Desde)} a {Formatos.Hora(turno.Hasta)}"
         : Turnos.Count == 0 ? "Ese día no se cerró la caja" : "Después del último cierre";
 
+    /// <summary>
+    /// Lo que se eliminó después de cerrar el turno: el cierre ya lo había contado. Null si no hay nada. A crédito no entró a caja.
+    /// </summary>
+    public string? EliminadoDespues(TurnoCajaDto? turno)
+    {
+        var ventas = Renglones.Where(r => turno is not null && r.Turno == turno).Select(r => r.Eliminada).OfType<VentaEliminadaDto>()
+            .Where(e => e.FechaEliminada >= turno!.Hasta && e.FormaPago != FormaPago.Credito).ToList();
+        return ventas.Count == 0 ? null
+            : $"Eliminado después del cierre: {Formatos.Plural(ventas.Count, "venta")} · {Formatos.Pesos(-ventas.Sum(e => e.Valor))}";
+    }
+
     /// <summary>Cuántas prendas y por cuánto se vendieron en el turno (en todo el día, no solo en esta página).</summary>
     public (decimal Prendas, decimal Valor) TotalesDe(TurnoCajaDto? turno)
     {
-        var prendas = Dia.Prendas.Where(p => TurnoDe(p) == turno).ToList();
+        var prendas = Renglones.Where(r => r.Turno == turno).Select(r => r.Prenda).OfType<PrendaVendidaDto>().ToList();
         return (prendas.Sum(p => p.Cantidad), prendas.Sum(p => p.Valor));
     }
 }
@@ -52,25 +87,20 @@ public record PrendasDiaVista(PrendasDiaDto Dia, IReadOnlyList<TurnoCajaDto> Tur
 public enum ModoPuntoVenta { Vender, Consultar }
 
 /// <summary>
-/// Página del Punto de venta: el resumen (gráficas) y las metas (null los dos si quien entra no es administrador), lo
-/// que vendió cada vendedor hoy (lo ven todos), la caja de hoy, las prendas vendidas hoy, las cuentas a donde llegan transferencias y tarjeta, las categorías,
+/// Página del Punto de venta, con las vistas que tiene la empresa y puede ver quien entra (lo de las demás viene null): el
+/// resumen (gráficas), las metas, lo que vendió cada vendedor hoy, la caja de hoy, las prendas vendidas hoy, las cuentas a donde llegan transferencias y tarjeta, las categorías,
 /// tallas y colores de la tienda (filtros de la tabla, sugerencias y lista para escoger al crear o editar una prenda, y
-/// Entrada › Colores) y la tabla de inventario (null si la persona no tiene permiso de verlo).
+/// Entrada › Colores) y la tabla de inventario.
 /// </summary>
-public record PuntoVentaVista(ResumenPuntoDto? Resumen, MetaVendedoresVista? Metas, MetasVendedoresDto VentasVendedor, CajaAbiertaDto Caja,
-    PrendasDiaVista PrendasDia,
+public record PuntoVentaVista(IReadOnlyList<string> Vistas, ResumenPuntoDto? Resumen, MetaVendedoresVista? Metas, MetasVendedoresDto? VentasVendedor,
+    CajaAbiertaDto? Caja, PrendasDiaVista? PrendasDia,
     IReadOnlyList<CajaOpcionDto> Cuentas, IReadOnlyList<OpcionVendedorDto> Vendedores, IReadOnlyList<OpcionCategoriaDto> Categorias,
     IReadOnlyList<string> Tallas, IReadOnlyList<ColorTiendaDto> Colores, InventarioPrendasVista? Inventario)
 {
-    /// <summary>Secciones de la página: el Inventario, el Resumen y la Meta de vendedores solo si vienen.</summary>
-    public IReadOnlyList<Pestana> Pestanas =>
-    [
-        new("vender", "Vender"), new("entrada", "Entrada"), new("consultar", "Consultar"), new("caja", "Caja"), new("ventas-dia", "Ventas del día"),
-        .. Inventario is null ? Array.Empty<Pestana>() : [new Pestana("inventario", "Inventario")],
-        .. Resumen is null ? Array.Empty<Pestana>() : [new Pestana("resumen", "Resumen")],
-        .. Metas is null ? Array.Empty<Pestana>() : [new Pestana("metas", "Meta de vendedores")],
-        new("ventas-vendedor", "Ventas por vendedor")
-    ];
+    /// <summary>Si la página trae esa vista (VistasPuntoVenta).</summary>
+    public bool Ve(string vista) => Vistas.Contains(vista);
+
+    public IReadOnlyList<Pestana> Pestanas => VistasPuntoVenta.Todas.Where(v => Ve(v.Clave)).Select(v => new Pestana(v.Clave, v.Nombre)).ToList();
 
     /// <summary>Entrada › Colores muestra de a 5 para que la lista no crezca sin fin.</summary>
     public const int ColoresPorPagina = 5;

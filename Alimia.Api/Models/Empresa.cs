@@ -1,6 +1,9 @@
 namespace Alimia.Api.Models;
 
-/// <summary>Pos: solo lo del mostrador (opciones fijas, <see cref="ModulosSistema.SistemaPos"/>). Completo: las que se escojan.</summary>
+/// <summary>
+/// Pos: solo lo del mostrador (<see cref="ModulosSistema.SistemaPos"/>). Completo: las opciones del menú que se escojan.
+/// En los dos se escogen las vistas del Punto de venta (<see cref="VistasPuntoVenta"/>).
+/// </summary>
 public enum TipoSistema { Pos, Completo }
 
 /// <summary>A qué se dedica la empresa: decide con qué categorías arranca (luego las maneja ella misma).</summary>
@@ -15,6 +18,8 @@ public class Empresa
     /// <summary>Suspendida: nadie de la empresa puede entrar y sus sesiones se cierran.</summary>
     public bool Activa { get; set; } = true;
     public TipoSistema TipoSistema { get; set; } = TipoSistema.Completo;
+    /// <summary>Si su administrador puede eliminar ventas del Punto de venta. Lo activa el Desarrollador.</summary>
+    public bool PermiteEliminarVentas { get; set; }
     public DateTime FechaCreacion { get; set; }
 }
 
@@ -30,7 +35,7 @@ public class CedulaIngreso
 }
 
 /// <summary>
-/// Una opción del menú que tiene la empresa (la decide el Desarrollador). Es de la configuración de las empresas, como
+/// Una opción del menú o una vista del Punto de venta que tiene la empresa (la decide el Desarrollador). Es de la configuración de las empresas, como
 /// Empresa: no se filtra por la sesión; quien la lee dice de qué empresa.
 /// </summary>
 public class EmpresaModulo

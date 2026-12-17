@@ -298,44 +298,65 @@ public record MasVendidaDto(string Nombre, decimal Unidades);
 
 /// <summary>
 /// La caja del Punto de venta en un periodo: la base con que empezó y lo vendido por forma de pago, sin lo devuelto. El
-/// total es lo que deben tener entre la base, el efectivo, las transferencias y la tarjeta.
+/// total es lo vendido: efectivo, transferencias y tarjeta, sin contar la base.
 /// </summary>
 public record CuentasCajaDto(int CantidadVentas, decimal Base, decimal Efectivo, decimal Transferencias, decimal Tarjetas)
 {
-    public decimal Total => Base + Efectivo + Transferencias + Tarjetas;
+    public decimal Total => Efectivo + Transferencias + Tarjetas;
 }
 
-/// <summary>La base de la caja abierta: el efectivo con que se abre.</summary>
+/// <summary>La base de la caja abierta: el efectivo con que se abre y quién tiene la caja.</summary>
 public class BaseCajaDto
 {
     [Range(typeof(decimal), "0", "9999999999", ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true,
         ErrorMessage = "La base no puede ser negativa.")]
     public decimal Valor { get; set; }
+
+    /// <summary>Quién tiene la caja: el equipo es de todos, así que no se toma de la sesión.</summary>
+    [Range(1, int.MaxValue, ErrorMessage = "Elige quién tiene la caja.")]
+    public int EncargadoId { get; set; }
 }
 
 /// <summary>La caja abierta: desde el último cierre de hoy (o el comienzo del día) y lo que lleva vendido.</summary>
-public record CajaAbiertaDto(DateTime Desde, CuentasCajaDto Cuentas);
+/// <param name="EncargadoId">Quién tiene la caja; null si aún no se ha guardado la base.</param>
+/// <param name="Personas">Quiénes pueden tenerla.</param>
+public record CajaAbiertaDto(DateTime Desde, CuentasCajaDto Cuentas, int? EncargadoId, IReadOnlyList<OpcionVendedorDto> Personas);
 
-/// <summary>Un cierre guardado: lo que se vendió en su periodo.</summary>
-public record CierreCajaDto(int Id, DateTime Desde, DateTime FechaCierre, string Registro, CuentasCajaDto Cuentas);
+/// <summary>Un cierre guardado: lo que se vendió en su periodo y quién tenía la caja.</summary>
+public record CierreCajaDto(int Id, DateTime Desde, DateTime FechaCierre, string Encargado, CuentasCajaDto Cuentas);
 
 public record CierreRegistradoDto(int Id);
 
-/// <summary>Un turno de la caja: lo que va del cierre anterior (o el comienzo del día) a este cierre, y quién cerró.</summary>
-public record TurnoCajaDto(int Id, DateTime Desde, DateTime Hasta, string Cerro);
+/// <summary>Un turno de la caja: lo que va del cierre anterior (o el comienzo del día) a este cierre, y quién tenía la caja.</summary>
+public record TurnoCajaDto(int Id, DateTime Desde, DateTime Hasta, string Encargado);
+
+/// <summary>Lo que contó el cierre y se eliminó después, por forma de pago (el cierre guardado no cambia).</summary>
+public record EliminadoCierreDto(FormaPago FormaPago, int Ventas, decimal Valor);
 
 /// <summary>Tiquete del cierre, para la impresora POS.</summary>
-public record TiqueteCierreDto(string Empresa, CierreCajaDto Cierre);
+public record TiqueteCierreDto(string Empresa, CierreCajaDto Cierre, IReadOnlyList<EliminadoCierreDto> Eliminado)
+{
+    public decimal TotalCorregido => Cierre.Cuentas.Total - Eliminado.Sum(e => e.Valor);
+}
 
 /// <summary>Una prenda vendida en el día: en qué tiquete, a qué hora, quién la vendió y lo que quedó (sin lo devuelto).</summary>
 /// <param name="Prenda">Con su color y talla, si tiene.</param>
-public record PrendaVendidaDto(int VentaId, DateTime Fecha, string Prenda, decimal Cantidad, decimal Precio, string Vendedor)
+/// <param name="Descuento">Su parte del descuento de la venta.</param>
+public record PrendaVendidaDto(int VentaId, DateTime Fecha, string Prenda, decimal Cantidad, decimal Precio, string Vendedor, decimal Descuento)
 {
-    public decimal Valor => Cantidad * Precio;
+    /// <summary>Lo que de verdad se cobró por ella.</summary>
+    public decimal Valor => Cantidad * Precio - Descuento;
 }
 
-/// <summary>Las prendas vendidas en un día (para imprimirlas en el rollo).</summary>
-public record PrendasDiaDto(string Empresa, DateOnly Dia, IReadOnlyList<PrendaVendidaDto> Prendas)
+/// <summary>Una venta de ese día que se eliminó: ya no suma, pero queda en el historial con quién la quitó y cuándo.</summary>
+/// <param name="Prendas">Cada prenda con cuántas eran.</param>
+/// <param name="Valor">Lo que salió de la caja al eliminarla.</param>
+/// <param name="Motivo">La observación de quien la eliminó.</param>
+public record VentaEliminadaDto(int VentaId, DateTime Fecha, IReadOnlyList<string> Prendas, decimal Cantidad, decimal Valor, FormaPago FormaPago,
+    string Vendedor, string Elimino, DateTime FechaEliminada, string? Motivo);
+
+/// <summary>Las prendas vendidas en un día y las ventas que se eliminaron de ese día.</summary>
+public record PrendasDiaDto(string Empresa, DateOnly Dia, IReadOnlyList<PrendaVendidaDto> Prendas, IReadOnlyList<VentaEliminadaDto> Eliminadas)
 {
     public decimal TotalPrendas => Prendas.Sum(p => p.Cantidad);
 }

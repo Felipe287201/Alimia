@@ -277,7 +277,9 @@ public class AlimiaDbContext : DbContext
         {
             entidad.ToTable("Ventas");
             entidad.Property(v => v.FormaPago).HasConversion<string>().HasMaxLength(15);
-            entidad.Property(v => v.Total).HasPrecision(14, 2);
+            // Si dos personas anulan o devuelven la misma venta a la vez, la segunda no se guarda: la plata no se mueve dos veces.
+            entidad.Property(v => v.Total).HasPrecision(14, 2).IsConcurrencyToken();
+            entidad.Property(v => v.Anulada).IsConcurrencyToken();
             entidad.Property(v => v.SaldoCambio).HasPrecision(14, 2);
             entidad.Property(v => v.Descuento).HasPrecision(14, 2);
             entidad.Property(v => v.FechaVenta).HasDefaultValueSql("SYSDATETIME()");
@@ -428,6 +430,7 @@ public class AlimiaDbContext : DbContext
             entidad.Property(c => c.Transferencias).HasPrecision(14, 2);
             entidad.Property(c => c.Tarjetas).HasPrecision(14, 2);
             entidad.HasOne(c => c.Registro).WithMany().HasForeignKey(c => c.UsuarioRegistroId);
+            entidad.HasOne(c => c.Encargado).WithMany().HasForeignKey(c => c.UsuarioCajaId);
         });
 
         modelBuilder.Entity<BaseCaja>(entidad =>
@@ -435,6 +438,7 @@ public class AlimiaDbContext : DbContext
             entidad.ToTable("BasesCaja");
             entidad.Property(b => b.Valor).HasPrecision(14, 2);
             entidad.HasOne<Usuario>().WithMany().HasForeignKey(b => b.UsuarioRegistroId);
+            entidad.HasOne<Usuario>().WithMany().HasForeignKey(b => b.UsuarioCajaId);
         });
 
         modelBuilder.Entity<UsuarioPasskey>(entidad =>

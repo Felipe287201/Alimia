@@ -5,6 +5,8 @@
      el sistema los toma de las ventas. Es de una empresa: como se crea después de multi_empresa.sql, aquí mismo lleva
      su EmpresaId, sus únicos por empresa y su Seguridad por filas (si la política existe: en el hosting aún no).
      Base: el efectivo con que empezó esa caja (0 si nadie la registró).
+     UsuarioCajaId: quién tenía la caja (se escoge al guardar la base; NULL en lo de antes de pedirlo). UsuarioRegistroId
+     es el usuario de la sesión.
    - BasesCaja: la base de la caja abierta (el efectivo con que se abre). Es lo único que alguien escribe; si se
      corrige, cambia la misma fila. No mueve plata en Caja.
    Va después de llaves_proteccion.sql. Se puede volver a ejecutar sin riesgo.
@@ -56,6 +58,14 @@ BEGIN
     );
     CREATE INDEX IX_BasesCaja_Empresa_FechaRegistro ON dbo.BasesCaja (EmpresaId, FechaRegistro);
 END
+GO
+
+IF COL_LENGTH('dbo.BasesCaja', 'UsuarioCajaId') IS NULL
+    ALTER TABLE dbo.BasesCaja ADD UsuarioCajaId INT NULL CONSTRAINT FK_BasesCaja_UsuariosCaja REFERENCES dbo.Usuarios (Id);
+GO
+
+IF COL_LENGTH('dbo.CierresCaja', 'UsuarioCajaId') IS NULL
+    ALTER TABLE dbo.CierresCaja ADD UsuarioCajaId INT NULL CONSTRAINT FK_CierresCaja_UsuariosCaja REFERENCES dbo.Usuarios (Id);
 GO
 
 -- Seguridad por filas: cada empresa ve y cambia solo sus cierres y bases (como las tablas de multi_empresa.sql). Va en EXEC: SQL

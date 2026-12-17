@@ -44,8 +44,19 @@ public class AccesosModulos
             : await _contexto.RolesModulos.AnyAsync(rm => rm.Rol!.NivelAcceso == nivel && habilitados.Contains(rm.Modulo));
     }
 
-    /// <summary>Las opciones que el Desarrollador le dio a la empresa.</summary>
+    /// <summary>Las opciones del menú que el Desarrollador le dio a la empresa (sin las vistas del Punto de venta).</summary>
     public IQueryable<string> DeLaEmpresa(int empresaId) =>
+        Modulos(empresaId).Where(m => !m.StartsWith(VistasPuntoVenta.Prefijo));
+
+    /// <summary>Las vistas del Punto de venta que tiene la empresa de la sesión (VistasPuntoVenta).</summary>
+    public async Task<IReadOnlyList<string>> VistasPuntoVentaAsync(ClaimsPrincipal usuario)
+    {
+        if (usuario.EmpresaId() is not { } empresaId) return [];
+        return await Modulos(empresaId).Where(m => m.StartsWith(VistasPuntoVenta.Prefijo))
+            .Select(m => m.Substring(VistasPuntoVenta.Prefijo.Length)).ToListAsync();
+    }
+
+    private IQueryable<string> Modulos(int empresaId) =>
         _contexto.EmpresasModulos.AsNoTracking().Where(m => m.EmpresaId == empresaId).Select(m => m.Modulo);
 }
 
@@ -58,6 +69,65 @@ public class AccesoModuloRequisito : IAuthorizationRequirement
     }
 
     public string[] Modulos { get; }
+}
+
+/// <summary>
+/// Exige que la empresa tenga al menos una de estas vistas del Punto de venta. Se suma a la política de la acción, que dice
+/// quién de la empresa la puede usar.
+/// </summary>
+public class VistaPuntoVentaAttribute : AuthorizeAttribute, IAuthorizationRequirement, IAuthorizationRequirementData
+{
+    public VistaPuntoVentaAttribute(params string[] vistas)
+    {
+        Vistas = vistas;
+    }
+
+    public string[] Vistas { get; }
+
+    public IEnumerable<IAuthorizationRequirement> GetRequirements() => [this];
+}
+
+public class VistaPuntoVentaManejador : AuthorizationHandler<VistaPuntoVentaAttribute>
+{
+    private readonly AccesosModulos _accesos;
+
+    public VistaPuntoVentaManejador(AccesosModulos accesos)
+    {
+        _accesos = accesos;
+    }
+
+    protected override async Task HandleRequirementAsync(AuthorizationHandlerContext contexto, VistaPuntoVentaAttribute requisito)
+    {
+        if (contexto.User.Identity?.IsAuthenticated == true
+            && (await _accesos.VistasPuntoVentaAsync(contexto.User)).Intersect(requisito.Vistas).Any())
+            contexto.Succeed(requisito);
+    }
+}
+
+/// <summary>
+/// Exige poder eliminar ventas del Punto de venta: el administrador, si el Desarrollador se lo activó a su empresa
+/// (Administración › Empresas); el Desarrollador, siempre.
+/// </summary>
+public class EliminarVentasRequisito : IAuthorizationRequirement;
+
+public class EliminarVentasManejador : AuthorizationHandler<EliminarVentasRequisito>
+{
+    private readonly AlimiaDbContext _contexto;
+
+    public EliminarVentasManejador(AlimiaDbContext contexto)
+    {
+        _contexto = contexto;
+    }
+
+    protected override async Task HandleRequirementAsync(AuthorizationHandlerContext contexto, EliminarVentasRequisito requisito)
+    {
+        var usuario = contexto.User;
+        if (usuario.Identity?.IsAuthenticated != true) return;
+        var nivel = usuario.NivelAcceso();
+        if (nivel >= NivelesAcceso.Desarrollador
+            || (nivel >= NivelesAcceso.Total && await _contexto.Empresas.AnyAsync(e => e.Id == usuario.EmpresaId() && e.PermiteEliminarVentas)))
+            contexto.Succeed(requisito);
+    }
 }
 
 /// <summary>

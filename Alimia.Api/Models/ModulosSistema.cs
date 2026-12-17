@@ -37,8 +37,8 @@ public static class ModulosSistema
     public static readonly IReadOnlyList<ModuloProximo> Proximos = [];
 
     /// <summary>
-    /// Opciones de una empresa con Sistema POS: solo el Punto de venta (ahí mismo se crean las prendas). Sus ventas
-    /// igual entran a Caja por dentro, aunque la opción no se vea.
+    /// Opciones de una empresa con Sistema POS: solo el Punto de venta (ahí mismo se crean las prendas), con las vistas que
+    /// se le escojan (VistasPuntoVenta). Sus ventas igual entran a Caja por dentro, aunque la opción no se vea.
     /// </summary>
     public static readonly IReadOnlyList<string> SistemaPos = [PuntoVenta];
 

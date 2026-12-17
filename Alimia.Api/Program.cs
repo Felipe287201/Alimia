@@ -85,6 +85,8 @@ builder.Services.AddScoped<Auditoria>();
 builder.Services.AddScoped<AccesosModulos>();
 builder.Services.AddScoped<IAuthorizationHandler, AccesoModuloManejador>();
 builder.Services.AddScoped<IAuthorizationHandler, InventarioPuntoVentaManejador>();
+builder.Services.AddScoped<IAuthorizationHandler, EliminarVentasManejador>();
+builder.Services.AddScoped<IAuthorizationHandler, VistaPuntoVentaManejador>();
 builder.Services.AddScoped<Notificador>();
 builder.Services.AddScoped<IAutenticacionServicio, AutenticacionServicio>();
 builder.Services.AddScoped<IMiSeguridadServicio, MiSeguridadServicio>();
