@@ -1,5 +1,6 @@
-@* Errores de un formulario que procesó el servidor (validación o regla de negocio), como alerta junto al formulario. *@
+@* Errores de un formulario que procesó el servidor (validación o regla de negocio): comun.js los muestra como aviso
+   flotante que se cierra solo. La alerta queda oculta (es la que usa mostrarMensaje en ese formulario). *@
 @{
     var errores = ViewData.ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).Distinct().ToList();
 }
-<div id="mensaje" class="alert @(errores.Count > 0 ? "alert-danger py-2" : "d-none")" role="alert">@string.Join(" ", errores)</div>
+<div id="mensaje" class="alert d-none" role="alert" data-error-servidor="@(errores.Count > 0 ? string.Join(" ", errores) : null)"></div>

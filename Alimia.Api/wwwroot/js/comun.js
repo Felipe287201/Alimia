@@ -92,25 +92,15 @@ document.addEventListener("submit", e => {
 addEventListener("pageshow", () => document.documentElement.classList.remove("cargando-pagina"));
 
 // ---------- Mensajes (alertas de Bootstrap) ----------
-const tiposMensaje = { error: "danger", ok: "success", info: "info", aviso: "warning" };
-
-// Los errores y avisos quedan dentro de la página, junto a lo que hay que corregir.
-// Las confirmaciones («ok») salen como aviso flotante que se cierra solo.
+// Errores, avisos y confirmaciones salen como aviso flotante que se cierra solo (notificar). La alerta de la página
+// (elemento) queda oculta: se limpia por si traía algo de antes. Sin texto, solo la limpia.
 function mostrarMensaje(elemento, texto, tipo = "error") {
   if (typeof elemento === "string") elemento = document.getElementById(elemento);
-  if (!elemento) return;
-  if (tipo === "ok" && texto) {
-    mostrarMensaje(elemento, "");
-    notificar(texto, "ok");
-    return;
-  }
-  if (!texto) {
+  if (elemento) {
     elemento.className = "alert d-none";
     elemento.textContent = "";
-    return;
   }
-  elemento.className = `alert alert-${tiposMensaje[tipo] ?? tipo} py-2`;
-  elemento.textContent = texto;
+  if (texto) notificar(texto, tipo);
 }
 
 // ---------- Avisos flotantes (toasts de Bootstrap) ----------
@@ -187,8 +177,10 @@ function procesando(texto) {
 }
 
 // Aviso que dejó el servidor para esta página tras un formulario (guardar y redirigir): <body data-aviso>.
+// Los errores de un formulario que procesó el servidor (_ErroresFormulario: data-error-servidor) salen igual, flotantes.
 document.addEventListener("DOMContentLoaded", () => {
   if (document.body.dataset.aviso) notificar(document.body.dataset.aviso, "ok");
+  document.querySelectorAll("[data-error-servidor]").forEach(alerta => notificar(alerta.dataset.errorServidor, "error"));
 });
 
 // ---------- Acciones contra el servidor ----------

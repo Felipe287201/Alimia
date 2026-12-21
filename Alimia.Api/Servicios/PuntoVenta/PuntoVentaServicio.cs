@@ -219,8 +219,29 @@ public class PuntoVentaServicio : IPuntoVentaServicio
         var dias = Enumerable.Range(0, DiasResumen).Select(i => desde.AddDays(i))
             .Select(d => new VentaDiaDto(DateOnly.FromDateTime(d), porDia.GetValueOrDefault(d))).ToList();
 
+        var totalMes = await ventas.Where(v => v.FechaVenta >= inicioMes).SumAsync(v => v.Total, cancelacion);
+        var dia = DateOnly.FromDateTime(hoy);
+        return new ResumenPuntoDto(dias, await VendidoEntreAsync(dia, dia, cancelacion), porDia.GetValueOrDefault(hoy), totalMes);
+    }
+
+    /// <summary>Solo ventas no anuladas, sin lo devuelto (el Total de la venta ya lo descuenta). Quien no vendió no sale.</summary>
+    public async Task<VendidoPeriodoDto> VendidoEntreAsync(DateOnly desde, DateOnly hasta, CancellationToken cancelacion)
+    {
+        if (hasta < desde) throw new ReglaNegocioException("La fecha «Hasta» no puede ser antes de «Desde».");
+        var inicio = desde.ToDateTime(TimeOnly.MinValue);
+        var fin = hasta.ToDateTime(TimeOnly.MinValue).AddDays(1);
+
+        var vendedores = await _contexto.Ventas.AsNoTracking()
+            .Where(v => !v.Anulada && v.FechaVenta >= inicio && v.FechaVenta < fin)
+            .GroupBy(v => new { v.UsuarioVendedorId, v.Vendedor!.Nombres, v.Vendedor.Apellidos })
+            .Select(g => new { g.Key.Nombres, g.Key.Apellidos, Total = g.Sum(v => v.Total) })
+            .Where(v => v.Total > 0)
+            .OrderByDescending(v => v.Total)
+            .Select(v => new VendedorPuntoDto(v.Nombres + " " + v.Apellidos, v.Total))
+            .ToListAsync(cancelacion);
+
         var masVendidas = await _contexto.VentasProductos.AsNoTracking()
-            .Where(l => !l.Venta!.Anulada && l.Venta.FechaVenta >= inicioMes)
+            .Where(l => !l.Venta!.Anulada && l.Venta.FechaVenta >= inicio && l.Venta.FechaVenta < fin)
             .GroupBy(l => new { l.Producto!.Nombre, l.Producto.Talla, l.Producto.Color })
             .Select(g => new { g.Key.Nombre, g.Key.Talla, g.Key.Color, Unidades = g.Sum(l => l.Cantidad - l.CantidadDevuelta) })
             .Where(m => m.Unidades > 0)
@@ -228,9 +249,7 @@ public class PuntoVentaServicio : IPuntoVentaServicio
             .Take(MasVendidasResumen)
             .Select(m => new MasVendidaDto(Tallas.ConNombre(m.Nombre, m.Talla, m.Color), m.Unidades))
             .ToListAsync(cancelacion);
-
-        var totalMes = await ventas.Where(v => v.FechaVenta >= inicioMes).SumAsync(v => v.Total, cancelacion);
-        return new ResumenPuntoDto(dias, masVendidas, porDia.GetValueOrDefault(hoy), totalMes);
+        return new VendidoPeriodoDto(desde, hasta, vendedores, masVendidas);
     }
 
     /// <summary>

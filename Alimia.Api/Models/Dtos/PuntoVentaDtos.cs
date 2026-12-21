@@ -217,8 +217,14 @@ public record TiqueteDto(string Empresa, string? Nit, VentaDetalleDto Venta, dec
     public decimal? Cambio => Recibido is { } recibido && recibido >= Venta.Total ? recibido - Venta.Total : null;
 }
 
-/// <summary>Ventas de cada uno de los últimos días y lo que más se vendió en el mes.</summary>
-public record ResumenPuntoDto(IReadOnlyList<VentaDiaDto> Dias, IReadOnlyList<MasVendidaDto> MasVendidas, decimal TotalHoy, decimal TotalMes);
+/// <summary>Ventas de cada uno de los últimos días, lo vendido hoy y en el mes, y quién y qué vende más (hoy, al abrir).</summary>
+public record ResumenPuntoDto(IReadOnlyList<VentaDiaDto> Dias, VendidoPeriodoDto Periodo, decimal TotalHoy, decimal TotalMes);
+
+/// <summary>Entre dos fechas (incluidas): lo que vendió cada vendedor, de mayor a menor, y lo que más se vendió.</summary>
+public record VendidoPeriodoDto(DateOnly Desde, DateOnly Hasta, IReadOnlyList<VendedorPuntoDto> Vendedores, IReadOnlyList<MasVendidaDto> MasVendidas);
+
+/// <param name="Total">Lo que vendió, en pesos.</param>
+public record VendedorPuntoDto(string Nombre, decimal Total);
 
 /// <summary>
 /// Meta de vendedores: las metas que cumplió cada persona entre dos fechas (un día o un rango), por sección, y la

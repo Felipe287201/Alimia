@@ -466,6 +466,22 @@ el("prendaConsulta")?.addEventListener("click", e => {
   location.href = etiquetas(enlace.dataset.id, Number(el("cantidadEtiquetas").value) || 1);
 });
 
+// ---------------------------------------------------------------- Resumen (solo lo tiene el administrador)
+// Quién vende más y lo más vendido entre «Desde» y «Hasta» (incluidas; iguales: un día). El calendario de «Hasta» no
+// deja días antes de «Desde»; si se escribe a mano, el aviso es flotante y las gráficas no cambian.
+el("filtroResumen")?.addEventListener("change", () => {
+  const desde = el("desdeResumen"), hasta = el("hastaResumen");
+  hasta.min = desde.value;
+  if (!desde.value || !hasta.value) return;
+  if (hasta.value < desde.value) {
+    notificar("La fecha «Hasta» no puede ser antes de «Desde».", "error");
+    return;
+  }
+  html(`/puntoventa/resumen?${new URLSearchParams({ desde: desde.value, hasta: hasta.value })}`)
+    .then(parcial => { el("resumenPeriodo").innerHTML = parcial; })
+    .catch(error => notificar(error.message, "error"));
+});
+
 // ---------------------------------------------------------------- Meta de vendedores (solo lo tiene el administrador)
 // Lo que vendió cada vendedor frente a las metas, entre «Desde» y «Hasta» (incluidas; iguales: un día), siempre dentro
 // de un mismo año. El calendario de «Hasta» solo deja días entre «Desde» y el fin de su año (sin pasar de hoy); si se

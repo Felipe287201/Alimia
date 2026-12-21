@@ -9,6 +9,12 @@ public static class ImpresoraPos
     public const int AnchoMm = 58;
     public const int AltoEtiquetaMm = 40;
 
+    /// <summary>
+    /// Hoja más larga que se le pide a la impresora en lo que puede salir muy largo (Ventas del día): si la hoja es más
+    /// larga que lo que acepta su controlador, la impresora encoge todo para que quepa y la letra sale diminuta.
+    /// </summary>
+    public const int LargoMaximoMm = 297;
+
     /// <summary>Hoja carta de una impresora normal, para imprimir las etiquetas juntas y recortarlas.</summary>
     public const int AnchoCartaMm = 216;
     public const int AltoCartaMm = 279;

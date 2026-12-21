@@ -132,6 +132,10 @@ public record PuntoVentaVista(IReadOnlyList<string> Vistas, ResumenPuntoDto? Res
     /// <summary>Lo más vendido como barras (unidades).</summary>
     public static IReadOnlyList<Barra> Barras(IEnumerable<MasVendidaDto> masVendidas) =>
         masVendidas.Select(m => new Barra(m.Nombre, m.Unidades, $"{Formatos.Numero(m.Unidades)} vendidas", Formatos.Numero(m.Unidades))).ToList();
+
+    /// <summary>Lo que vendió cada vendedor como barras (pesos).</summary>
+    public static IReadOnlyList<Barra> Barras(IEnumerable<VendedorPuntoDto> vendedores) =>
+        vendedores.Select(v => new Barra(v.Nombre, v.Total, Formatos.Pesos(v.Total), Formatos.Pesos(v.Total))).ToList();
     /// <summary>Pestañas a las que se vuelve después de imprimir.</summary>
     private static readonly string[] PestanasRegreso = ["vender", "entrada", "consultar", "caja", "ventas-dia", "inventario"];
 

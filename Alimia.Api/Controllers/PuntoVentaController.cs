@@ -83,6 +83,13 @@ public class PuntoVentaController : PaginaInternaController
     public async Task<IActionResult> Inventario([FromQuery] InventarioFiltro filtro, CancellationToken cancelacion) =>
         PartialView("_Inventario", await InventarioAsync(filtro, cancelacion));
 
+    /// <summary>Resumen (solo el administrador): quién vende más y qué se vende más entre dos fechas.</summary>
+    [HttpGet("resumen")]
+    [VistaPuntoVenta(VistasPuntoVenta.Resumen)]
+    [Authorize(Policy = Politicas.Administrador)]
+    public async Task<IActionResult> Resumen(DateOnly desde, DateOnly hasta, CancellationToken cancelacion) =>
+        PartialView("_ResumenPeriodo", await _puntoVentaServicio.VendidoEntreAsync(desde, hasta, cancelacion));
+
     /// <summary>Ventas por vendedor (lo ven todos los del Punto de venta): lo que vendió cada uno entre dos fechas del mismo año, por sección, frente a las metas.</summary>
     [HttpGet("metas")]
     [VistaPuntoVenta(VistasPuntoVenta.VentasVendedor)]

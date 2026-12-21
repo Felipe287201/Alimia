@@ -16,6 +16,8 @@ public interface IPuntoVentaServicio
     Task<IReadOnlyList<string>> ListarCategoriasAsync(CancellationToken cancelacion);
     Task<TiqueteDto> TiqueteAsync(int ventaId, decimal? recibido, CancellationToken cancelacion);
     Task<ResumenPuntoDto> ResumenAsync(CancellationToken cancelacion);
+    /// <summary>Resumen: quién vende más y qué se vende más entre dos fechas (incluidas).</summary>
+    Task<VendidoPeriodoDto> VendidoEntreAsync(DateOnly desde, DateOnly hasta, CancellationToken cancelacion);
     Task<MetasVendedoresDto> MetasVendedoresAsync(DateOnly desde, DateOnly hasta, CancellationToken cancelacion);
     /// <summary>Ventas del día: cada prenda vendida ese día y quién la vendió, la más reciente primero.</summary>
     Task<PrendasDiaDto> PrendasDelDiaAsync(DateOnly dia, CancellationToken cancelacion);

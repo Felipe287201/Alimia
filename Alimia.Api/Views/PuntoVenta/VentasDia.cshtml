@@ -5,9 +5,10 @@
     ViewData["Title"] = $"Ventas del {Formatos.Dia(dia.Dia)}";
     ViewData["Volver"] = PuntoVentaVista.Regreso(Context.Request.Query["volver"], "ventas-dia");
     ViewData["TextoVolver"] = "Volver a Ventas del día";
+    ViewData["LargoMaximoHoja"] = ImpresoraPos.LargoMaximoMm;
 }
 @* Las prendas vendidas de un solo día, por turno de caja, en el ancho del rollo (un día por impresión, para que no
-   salga tan largo). *@
+   salga tan largo). Si aun así es largo, sale en varias hojas (LargoMaximoHoja) y cada bloque va entero en una. *@
 <main class="tiquete-pos">
   <div class="text-center">
     <div class="tiquete-tienda">@dia.Empresa</div>
@@ -22,36 +23,44 @@
   @foreach (var grupo in Model.Renglones.GroupBy(r => r.Turno))
   {
     var (prendas, valor) = Model.TotalesDe(grupo.Key);
-    <div class="tiquete-linea-punteada"></div>
-    <div class="tiquete-item">@PrendasDiaVista.Titulo(grupo.Key)</div>
-    <div>@Model.Detalle(grupo.Key)</div>
-    <div class="d-flex justify-content-between"><span>@Formatos.Numero(prendas) prendas</span><span>@Formatos.Pesos(valor)</span></div>
-    @if (Model.EliminadoDespues(grupo.Key) is { } despues)
-    {
-      <div>@despues</div>
-    }
+    <div class="tiquete-bloque">
+      <div class="tiquete-linea-punteada"></div>
+      <div class="tiquete-item">@PrendasDiaVista.Titulo(grupo.Key)</div>
+      <div>@Model.Detalle(grupo.Key)</div>
+      <div class="d-flex justify-content-between"><span>@Formatos.Numero(prendas) prendas</span><span>@Formatos.Pesos(valor)</span></div>
+      @if (Model.EliminadoDespues(grupo.Key) is { } despues)
+      {
+        <div>@despues</div>
+      }
+    </div>
     @foreach (var p in grupo.Select(r => r.Prenda).OfType<PrendaVendidaDto>())
     {
-      <div class="tiquete-item">@p.Prenda</div>
-      <div>@Formatos.Hora(p.Fecha) · N.º @p.VentaId · @p.Vendedor</div>
-      <div class="d-flex justify-content-between"><span>@Formatos.Numero(p.Cantidad) × @Formatos.Pesos(p.Precio)</span><span>@Formatos.Pesos(p.Cantidad * p.Precio)</span></div>
-      @if (p.Descuento > 0)
-      {
-        <div class="d-flex justify-content-between"><span>Descuento</span><span>@Formatos.Pesos(-p.Descuento)</span></div>
-      }
+      <div class="tiquete-bloque">
+        <div class="tiquete-item">@p.Prenda</div>
+        <div>@Formatos.Hora(p.Fecha) · N.º @p.VentaId · @p.Vendedor</div>
+        <div class="d-flex justify-content-between"><span>@Formatos.Numero(p.Cantidad) × @Formatos.Pesos(p.Precio)</span><span>@Formatos.Pesos(p.Cantidad * p.Precio)</span></div>
+        @if (p.Descuento > 0)
+        {
+          <div class="d-flex justify-content-between"><span>Descuento</span><span>@Formatos.Pesos(-p.Descuento)</span></div>
+        }
+      </div>
     }
     @foreach (var e in grupo.Select(r => r.Eliminada).OfType<VentaEliminadaDto>())
     {
-      <div class="tiquete-item">ELIMINADA · N.º @e.VentaId</div>
-      <div>@string.Join(", ", e.Prendas)</div>
-      <div>Por @e.Elimino · @Formatos.Fecha(e.FechaEliminada)</div>
-      @if (e.Motivo is not null)
-      {
-        <div>Observación: @e.Motivo</div>
-      }
-      <div class="d-flex justify-content-between"><span>No suma</span><span class="text-decoration-line-through">@Formatos.Pesos(e.Valor)</span></div>
+      <div class="tiquete-bloque">
+        <div class="tiquete-item">ELIMINADA · N.º @e.VentaId</div>
+        <div>@string.Join(", ", e.Prendas)</div>
+        <div>Por @e.Elimino · @Formatos.Fecha(e.FechaEliminada)</div>
+        @if (e.Motivo is not null)
+        {
+          <div>Observación: @e.Motivo</div>
+        }
+        <div class="d-flex justify-content-between"><span>No suma</span><span class="text-decoration-line-through">@Formatos.Pesos(e.Valor)</span></div>
+      </div>
     }
   }
-  <div class="tiquete-linea-punteada"></div>
-  <div class="d-flex justify-content-between tiquete-total"><span>PRENDAS</span><span>@Formatos.Numero(dia.TotalPrendas)</span></div>
+  <div class="tiquete-bloque">
+    <div class="tiquete-linea-punteada"></div>
+    <div class="d-flex justify-content-between tiquete-total"><span>PRENDAS</span><span>@Formatos.Numero(dia.TotalPrendas)</span></div>
+  </div>
 </main>

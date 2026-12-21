@@ -197,7 +197,7 @@ el ancho de la pantalla (el menú lateral cambia cuánto espacio queda). Por eso
 
 | Necesidad | Usar |
 |---|---|
-| Mensaje de resultado | `<div id="mensaje" class="alert d-none" role="alert">` + `mostrarMensaje(id, texto, "error"\|"ok"\|"info"\|"aviso")` |
+| Mensaje de resultado | `<div id="mensaje" class="alert d-none" role="alert">` + `mostrarMensaje(id, texto, "error"\|"ok"\|"info"\|"aviso")`: sale como aviso flotante que se cierra solo (la alerta queda oculta) |
 | Ventana emergente | `<ventana id titulo [formulario] [desplazable] [grande]>` con su `.modal-body` y `.modal-footer` (TagHelper `Views/Ayudantes/VentanaTagHelper.cs`: pone el marco, el título y el botón cerrar) + `dialogo("idModal").show()` / `.hide()` |
 | Enviar un cambio desde una ventana o formulario | `enviando(boton, accion, { mensaje: "idAlerta" })`: deshabilita el botón mientras tanto y deja el error en la alerta. Para acciones sin botón, `intentar(accion)` |
 | Estado (Activo, Pendiente…) | `badge text-bg-*` |
@@ -323,7 +323,8 @@ Regla: **nadie gestiona a un usuario de su mismo nivel o superior**, ni resuelve
 - **Cambio de página**: al tocar un enlace interno o enviar un formulario que recarga, `comun.js` pone la clase
   `cargando-pagina` en `<html>` y `app.css` pinta una barra naranja delgada arriba hasta que llega la otra página.
   Es automático: no hay que agregar nada en las vistas.
-- **Errores de formulario**: siguen como alerta dentro del formulario o modal (`mostrarMensaje`).
+- **Errores de formulario**: aviso flotante rojo que se cierra solo a los 5 s (`mostrarMensaje`, o `_ErroresFormulario`
+  si los devolvió el servidor); no quedan alertas rojas fijas en la página. El campo con el error recibe el foco.
 - **Errores de un filtro** (fechas o campos que solo consultan, no guardan): aviso flotante `notificar(texto, "error")`,
   que se cierra solo; la tabla queda como estaba. Mejor aún, que el campo no deje escoger lo inválido (ej. `min` en
   «Hasta» igual a «Desde»).

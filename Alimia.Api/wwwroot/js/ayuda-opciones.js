@@ -340,7 +340,8 @@
         ["Consultar", "Escanea una prenda para ver su precio y cuántas quedan, sin cambiar nada. Si tiene colores, en la misma fila ves un círculo de cada color (de esa misma talla) con cuántas hay arriba, y «Quedan» es la suma de todos los colores. Desde ahí puedes reimprimir su etiqueta."]
       ])),
       ...siHay("resumen", paso("Resumen", [
-        ["Resumen", "Solo el administrador: lo vendido hoy y en el mes, las ventas de los últimos días en barras y lo más vendido. Los vendedores no ven esta pestaña."]
+        ["Resumen", "Solo el administrador: lo vendido hoy y en el mes y las ventas de los últimos días en barras. Los vendedores no ven esta pestaña."],
+        ["Resumen · Desde · Hasta", "Quién vende más (en pesos, de mayor a menor: el primero va ganando) y lo más vendido (prendas), entre las dos fechas. Llegan en hoy; para otro día, pon la misma fecha en las dos, o escoge un rango (por ejemplo, todo el mes). Las ventas eliminadas y lo devuelto no cuentan."]
       ])),
       ...siHay("metas", paso("Meta de vendedores", [
         ["Meta de vendedores", "Solo el administrador. En Venta local y en Venta promoción, «+ Agregar meta» pone una fila: desde cuántas prendas en un día y cuánto gana el vendedor por cada prenda desde ahí. Puedes poner varias (1, 20, 30…): cada prenda se paga al valor de la meta en la que cae, hasta llegar a la siguiente. Ejemplo: con 1 → $500 y 20 → $2.000, un día de 25 prendas gana 19 × $500 + 6 × $2.000. 🗑️ quita una fila. Con más de 3 metas se ven de a 3: pasa de página con las flechas de abajo. Pulsa «Guardar metas»: quedan configuradas hasta que las cambies. Una sección sin metas no da comisión."]

@@ -1,0 +1,22 @@
+@model VendidoPeriodoDto
+@* Resumen entre dos fechas, lado a lado dentro de la tarjeta «Ventas por fechas»: quién vende más (pesos, de mayor a
+   menor) y lo que más se vende (unidades). *@
+@{
+    var periodo = Model.Desde == Model.Hasta ? $"el {Formatos.Dia(Model.Desde)}" : $"del {Formatos.Dia(Model.Desde)} al {Formatos.Dia(Model.Hasta)}";
+}
+<div class="col-12 col-lg-6">
+  <h3 class="h6 fw-semibold">Quién vende más</h3>
+  @if (Model.Vendedores.Count == 0)
+  {
+    <p class="small text-body-secondary mb-0">No hubo ventas @periodo.</p>
+  }
+  <partial name="_Barras" model="PuntoVentaVista.Barras(Model.Vendedores)" />
+</div>
+<div class="col-12 col-lg-6">
+  <h3 class="h6 fw-semibold">Lo más vendido</h3>
+  @if (Model.MasVendidas.Count == 0)
+  {
+    <p class="small text-body-secondary mb-0">No hubo ventas @periodo.</p>
+  }
+  <partial name="_Barras" model="PuntoVentaVista.Barras(Model.MasVendidas)" />
+</div>
