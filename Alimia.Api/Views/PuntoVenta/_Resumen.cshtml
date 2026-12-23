@@ -1,7 +1,7 @@
 @model ResumenVista
 @using System.Globalization
-@* Arriba, cuánto se vendió entre dos fechas (llegan en hoy: un día, un mes, varios o el año) junto a las ventas de los
-   últimos días (barras). Abajo, quién vende más y lo que más se vende en esas mismas fechas: punto-venta.js recarga el
+@* Arriba, las fechas (llegan en hoy: un día, un mes, varios o el año). Debajo, cuánto se vendió en ellas junto a las
+   ventas de los últimos días (barras). Al final, quién vende más y lo que más se vende en esas mismas fechas: punto-venta.js recarga el
    total y lo de abajo al cambiarlas. Al lado, las prendas por comprar (lo que hay ahora: no dependen de las fechas). *@
 @{
     var maximo = Math.Max(Model.Ventas.Dias.Max(d => d.Total), 1);
@@ -9,23 +9,27 @@
     var hoy = FormularioInvarianteFactory.ParaCampo(Model.Ventas.Periodo.Hasta);
 }
 <div class="row g-3">
-  <div class="col-12 col-lg-3">
-    <section class="card shadow-sm h-100"><div class="card-body">
-      <h2 class="h6 fw-semibold card-title mb-1">Vendido</h2>
-      <div class="fs-4 fw-bold mb-3" id="totalResumen">@Formatos.Pesos(Model.Ventas.Periodo.Total)</div>
-      <div class="row g-2" id="filtroResumen">
-        <div class="col-6 col-lg-12">
-          <label class="form-label small fw-semibold mb-1" for="desdeResumen">Desde</label>
+  <div class="col-12">
+    <section class="card shadow-sm"><div class="card-body py-2">
+      <div class="row g-2 align-items-center" id="filtroResumen">
+        <div class="col-12 col-md"><h2 class="h6 fw-semibold mb-0">Ventas por fechas</h2></div>
+        <div class="col-6 col-md-auto d-md-flex align-items-center gap-2">
+          <label class="small text-body-secondary" for="desdeResumen">Desde</label>
           <input id="desdeResumen" class="form-control form-control-sm" type="date" max="@hoy" value="@hoy">
         </div>
-        <div class="col-6 col-lg-12">
-          <label class="form-label small fw-semibold mb-1" for="hastaResumen">Hasta</label>
+        <div class="col-6 col-md-auto d-md-flex align-items-center gap-2">
+          <label class="small text-body-secondary" for="hastaResumen">Hasta</label>
           <input id="hastaResumen" class="form-control form-control-sm" type="date" min="@hoy" max="@hoy" value="@hoy">
         </div>
       </div>
     </div></section>
   </div>
-  <div class="col-12 col-lg-9">
+  <div class="col-12 col-lg-4">
+    <section class="card shadow-sm h-100">
+      <div class="card-body d-flex flex-lg-column align-items-center justify-content-lg-center text-lg-center gap-3" id="totalResumen"><partial name="_ResumenTotal" model="Model.Ventas.Periodo" /></div>
+    </section>
+  </div>
+  <div class="col-12 col-lg-8">
     <section class="card shadow-sm h-100"><div class="card-body">
       <h2 class="h6 fw-semibold card-title">Ventas de los últimos @Model.Ventas.Dias.Count días</h2>
       <div class="grafica-zona" role="img" aria-label="@string.Join(", ", Model.Ventas.Dias.Select(d => $"{Formatos.Dia(d.Dia)}: {Formatos.Pesos(d.Total)}"))">

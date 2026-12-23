@@ -1,8 +1,8 @@
 @model VendidoPeriodoDto
-@* Resumen entre las dos fechas de la tarjeta «Vendido», lado a lado: quién vende más (pesos, de mayor a
+@* Resumen entre las dos fechas de arriba, lado a lado: quién vende más (pesos, de mayor a
    menor) y lo que más se vende (unidades). *@
 @{
-    var periodo = Model.Desde == Model.Hasta ? $"el {Formatos.Dia(Model.Desde)}" : $"del {Formatos.Dia(Model.Desde)} al {Formatos.Dia(Model.Hasta)}";
+    var periodo = PuntoVentaVista.Periodo(Model);
 }
 <div class="col-12"><h2 class="h6 fw-semibold card-title mb-0">Ventas @periodo</h2></div>
 <div class="col-12 col-lg-6">

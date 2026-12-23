@@ -1,0 +1,8 @@
+@model VendidoPeriodoDto
+@* Tarjeta «Vendido» del Resumen: el total entre las dos fechas y cuáles son. *@
+<span class="bg-primary-subtle text-primary rounded-4 p-3 fs-4 lh-1"><icono nombre="billete" /></span>
+<div>
+  <h2 class="h6 text-body-secondary mb-1">Vendido</h2>
+  <div class="fs-2 fw-bold lh-sm text-nowrap">@Formatos.Pesos(Model.Total)</div>
+  <div class="small text-body-secondary">@PuntoVentaVista.Periodo(Model)</div>
+</div>

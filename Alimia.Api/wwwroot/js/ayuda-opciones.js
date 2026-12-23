@@ -345,7 +345,7 @@
       ])),
       ...siHay("resumen", paso("Resumen", [
         ["Resumen", "Solo el administrador: cuánto se ha vendido entre dos fechas y las ventas de los últimos días en barras. Los vendedores no ven esta pestaña."],
-        ["Resumen · Vendido · Desde · Hasta", "Cuánto se vendió en total y, abajo, quién vende más (en pesos, de mayor a menor: el primero va ganando) y lo más vendido (prendas), entre las dos fechas. Llegan en hoy; para otro día, pon la misma fecha en las dos, o escoge un rango: un mes (del 1 al 30), varios meses o todo el año (del 1 de enero a hoy). Las ventas eliminadas y lo devuelto no cuentan."],
+        ["Resumen · Desde · Hasta", "Las fechas de arriba mandan en «Vendido» (cuánto se vendió en total) y, más abajo, en quién vende más (en pesos, de mayor a menor: el primero va ganando) y lo más vendido (prendas), entre las dos fechas. Llegan en hoy; para otro día, pon la misma fecha en las dos, o escoge un rango: un mes (del 1 al 30), varios meses o todo el año (del 1 de enero a hoy). Las ventas eliminadas y lo devuelto no cuentan."],
         ["Resumen · Prendas por comprar", "Lo que hay que volver a comprar, con lo que hay ahora (no depende de las fechas). Barra roja y llena: ya se agotó. Amarilla: quedan 5 o menos; entre más llena, menos quedan. Primero salen las agotadas; con más de 6, pasa de página abajo."]
       ])),
       ...siHay("metas", paso("Meta de vendedores", [

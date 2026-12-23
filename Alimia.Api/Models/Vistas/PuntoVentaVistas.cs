@@ -143,6 +143,10 @@ public record PuntoVentaVista(IReadOnlyList<string> Vistas, ResumenVista? Resume
 
     public static bool EnHoja(string? valor) => bool.TryParse(valor, out var enHoja) && enHoja;
 
+    /// <summary>«el 14 ago 2026», o «del… al…» si son varios días.</summary>
+    public static string Periodo(VendidoPeriodoDto p) =>
+        p.Desde == p.Hasta ? $"el {Formatos.Dia(p.Desde)}" : $"del {Formatos.Dia(p.Desde)} al {Formatos.Dia(p.Hasta)}";
+
     /// <summary>Lo más vendido como barras (unidades).</summary>
     public static IReadOnlyList<Barra> Barras(IEnumerable<MasVendidaDto> masVendidas) =>
         masVendidas.Select(m => new Barra(m.Nombre, m.Unidades, $"{Formatos.Numero(m.Unidades)} vendidas", Formatos.Numero(m.Unidades))).ToList();
