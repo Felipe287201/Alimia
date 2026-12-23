@@ -1,10 +1,32 @@
 @model CajaAbiertaDto
 @* La caja de hoy: quién la tiene y la base (el efectivo con que se abre; es lo único que se llena), lo vendido por forma
    de pago (sin lo devuelto) y el total vendido hoy (sin la base). punto-venta.js la vuelve a pedir al abrir la pestaña y
-   al guardar la base. *@
+   al guardar la base. Arriba avisa si un día anterior quedó sin cerrar. *@
 @{
     var c = Model.Cuentas;
     var desde = Model.Desde == DateTime.Today ? "Desde el comienzo del día" : $"Desde el cierre de las {Formatos.Hora(Model.Desde)}";
+}
+@if (Model.Pendiente is { } pendiente)
+{
+  <form class="alert alert-warning" id="formCierrePendiente" data-dia="@pendiente.Dia.ToString("yyyy-MM-dd")" novalidate>
+    <p class="mb-2"><strong>La caja del @Formatos.Dia(pendiente.Dia) quedó sin cerrar:</strong>
+      @Formatos.Plural(pendiente.Cuentas.CantidadVentas, "venta") por @Formatos.Pesos(pendiente.Cuentas.Total). Ciérrala para que quede en un turno.</p>
+    <div class="row g-2 align-items-end">
+      <div class="col-12 col-sm">
+        <label class="form-label small fw-semibold mb-1" for="encargadoPendiente">¿Quién tenía la caja? *</label>
+        <select id="encargadoPendiente" class="form-select" required data-error="Elige quién tenía la caja.">
+          <option value="">Elige…</option>
+          @foreach (var p in Model.Personas)
+          {
+            <option value="@p.Id" selected="@(p.Id == pendiente.EncargadoId)">@p.Nombre</option>
+          }
+        </select>
+      </div>
+      <div class="col-auto">
+        <button class="btn btn-primary" type="submit" id="cerrarPendiente">Cerrar ese turno</button>
+      </div>
+    </div>
+  </form>
 }
 <form class="row g-2 align-items-end mb-3" id="formBaseCaja" novalidate>
   <div class="col-12 col-md">

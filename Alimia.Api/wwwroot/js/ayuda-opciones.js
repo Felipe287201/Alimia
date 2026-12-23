@@ -292,7 +292,7 @@
       paso("Vender", [
         ["Lector", "Escanea cada prenda con la pistola (o escribe su nombre y pulsa Enter). Si la escaneas otra vez, suma una más."],
         ["Cantidad · 🗑️", "Cambia cuántas lleva o quita la prenda de la venta."],
-        ["Cobrar", "Elige cómo pagó. En efectivo, escribe con cuánto paga y verás el cambio. Al cobrar se descuenta del inventario, entra a Caja y se imprime el tiquete."],
+        ["Cobrar", "Marca cómo pagó. Si pagó una parte con cada forma (ej. efectivo y transferencia), marca las dos y escribe cuánto fue en una: la otra se llena con lo que falta. En efectivo, escribe con cuánto paga y verás el cambio. Al cobrar se descuenta del inventario, entra a Caja y se imprime el tiquete."],
         ["Vaciar", "Quita todas las prendas (y el cambio, si hay uno) para empezar de nuevo."],
         ["Quitar cambio", "Aparece en un cambio: lo deja sin descontar si el cliente se arrepiente."],
         ["¿Quién vendió? (al cobrar)", "El equipo es de todos: escoge en cada venta a la persona que atendió. La venta, el tiquete («Atendió») y la gráfica de Ventas por vendedor quedan a su nombre, no al de quien abrió la sesión."],
@@ -307,13 +307,14 @@
         ["Colores · ✔ · 🗑", "Cambia el tono o el nombre y toca ✔: si cambias el nombre, cambia también en sus prendas. 🗑 elimina un color solo si ninguna prenda lo usa."],
         ["Devoluciones · N.º del tiquete", "Abre la ventana de devoluciones: escribe el número que sale arriba en el tiquete del cliente y verás lo que se llevó."],
         ["¿Cuántas devuelve?", "Escribe cuántas devuelve de cada prenda; abajo ves cuánto vale (lo que pagó, con su parte del descuento)."],
-        ["Devolver la plata", "Las prendas vuelven al inventario, dejan de contar como vendidas y la plata sale de la caja por donde pagó."],
+        ["Devolver la plata", "Las prendas vuelven al inventario, dejan de contar como vendidas y la plata sale de la caja por donde pagó. Si pagó con varias formas, primero sale de lo que pagó en efectivo."],
         ["Hacer un cambio", "Te lleva a Vender: escanea lo que se lleva (debe valer al menos lo devuelto) y lo devuelto se descuenta. Paga solo la diferencia, que es lo único que suma a las ventas: la venta original no cambia. Se guarda al cobrar."]
       ], "Usa rollo térmico adhesivo continuo para las etiquetas.")),
       ...siHay("caja", paso("Caja", [
         ["¿Quién tiene la caja? · Base · Guardar base", "Elige la persona que va a estar en la caja, escribe el efectivo con que abre y pulsa «Guardar base». El turno queda a nombre de esa persona, sin importar con qué usuario se entró. Si te equivocaste, corrige y guarda otra vez. Después de cerrar, la caja nueva empieza sin persona y sin base."],
         ["Caja de hoy", "La ven todos y lo vendido se llena solo con las ventas. Cuenta desde el comienzo del día o, si ya se cerró hoy, desde el último cierre. Muestra la base, lo vendido en efectivo, por transferencia y con tarjeta (sin lo devuelto) y el total vendido hoy, sin contar la base."],
-        ["Cerrar caja", "Al terminar el día, o cuando alguien entrega la caja antes de irse: guarda la base y lo vendido hasta ese momento a nombre de quien tiene la caja (si no se ha elegido, la pide), imprime el resumen y la caja vuelve a empezar."]
+        ["Cerrar caja", "Al terminar el día, o cuando alguien entrega la caja antes de irse: guarda la base y lo vendido hasta ese momento a nombre de quien tiene la caja (si no se ha elegido, la pide), imprime el resumen y la caja vuelve a empezar."],
+        ["Cerrar ese turno", "Sale solo si un día anterior (de los últimos 7) quedó sin cerrar: elige quién tenía la caja y se cierra hasta el final de ese día. No toca la caja de hoy. Si faltan varios días, salen de a uno."]
       ])),
       ...siHay("ventas-dia", paso("Ventas del día", [
         ["Tabla", "La ven todos. Cada prenda vendida en el día: a qué hora, en qué tiquete, quién la vendió, cuántas y por cuánto (ya con su parte del descuento). No sale lo que el cliente devolvió; las ventas eliminadas salen tachadas, con quién las quitó, cuándo y por qué, y no suman. Abajo, cuántas prendas se vendieron en total."],
@@ -359,7 +360,9 @@
         ["Tipo de sistema", "Sistema POS: solo el Punto de venta, con las vistas que marques abajo. Sistema completo: enciendes las opciones del menú que tendrá. Lo apagado no lo ve nadie de la empresa, ni su administrador."],
         ["Vistas del Punto de venta", "Marca lo que tiene esa empresa: Entrada, Caja, Ventas del día, Inventario… Vender siempre va. Lo apagado no lo ve nadie de ella, pero sus datos se conservan: al encenderlo otra vez, todo sigue ahí. Salen con Sistema POS o si el completo tiene el Punto de venta. Las vistas nuevas de Alimia llegan aquí apagadas en las empresas que ya existen."],
         ["Puede eliminar ventas", "Márcalo para que el administrador de esa empresa pueda eliminar ventas en Punto de venta › Ventas del día. Viene apagado. Tú siempre puedes al entrar a la empresa."],
-        ["✏️ Editar", "Cambia el nombre, el NIT, el tipo de sistema, sus opciones, las vistas de su Punto de venta y si puede eliminar ventas."],
+        ["Membresía", "Cada empresa dice cuándo se registró, cuántos meses lleva y hasta qué día está pagada. Desde 5 días antes sale «Vence en…» aquí y un aviso a su administrador. Al día siguiente de esa fecha se bloquea sola: todos los de la empresa ven un letrero que dice que se cumplió el mes y que deben pagar. No se borra nada, y tú puedes seguir entrando."],
+        ["Renovar", "Púlsalo cuando te paguen: la deja activa hasta el mismo día del mes siguiente y, si estaba bloqueada, entran de inmediato. Si se atrasó más de un mes, queda hasta su próximo día de corte. Cada renovación queda en la auditoría. Para corregir la fecha, dar más días o quitar el vencimiento (fecha vacía), usa «Editar»."],
+        ["✏️ Editar", "Cambia el nombre, el NIT, la fecha de la membresía, el tipo de sistema, sus opciones, las vistas de su Punto de venta y si puede eliminar ventas."],
         ["Entrar", "Pasa tu sesión a esa empresa para darle soporte: desde ahí ves y cambias solo sus datos. Queda en su auditoría."],
         ["Suspender / Reactivar", "Suspender impide que alguien de la empresa entre y cierra sus sesiones; no borra nada. Reactivar le devuelve el acceso."],
         ["🗑️ Eliminar", "Borra la empresa con todos sus datos (usuarios, ventas, caja, inventario). No se puede deshacer: úsalo con las empresas de prueba; a un cliente real, mejor suspenderlo. No sale en la empresa en la que estás."]

@@ -79,9 +79,11 @@ public class PuntoVentaServicio : IPuntoVentaServicio
                 ? throw new ReglaNegocioException("En el punto de venta no se vende a crédito.")
                 : datos.FormaPago,
             CuentaId = datos.CuentaId,
+            Pagos = datos.Pagos,
             Insumos = lineas,
             VendedorId = datos.VendedorId,
-            Descuento = datos.Descuento
+            Descuento = datos.Descuento,
+            ClaveCobro = datos.Clave
         };
         var venta = datos.Cambio is { } cambio ? await _ventas.CambiarAsync(cambio, nueva) : await _ventas.RegistrarAsync(nueva);
         return new VentaPuntoDto(venta.Id);
@@ -101,6 +103,8 @@ public class PuntoVentaServicio : IPuntoVentaServicio
         if (await BuscarExistenteAsync(datos.Nombre, datos.Talla, datos.Color, CancellationToken.None) is { } existente)
             throw new ConflictoException($"Ya existe «{existente.Nombre}». Súmale las unidades en vez de crearla otra vez.");
         var color = await ColoresTienda.ValidarAsync(_contexto, datos.Color);
+        // La prenda y sus datos de tienda (talla, color, sección, código de barras) se guardan juntos o nada.
+        await using var transaccion = await _contexto.Database.BeginTransactionAsync();
         var codigo = Ean13.Siguiente(await CodigosBarras.MayorAsync(_contexto));
         var prenda = await _productos.CrearAsync(new ProductoCrearDto
         {
@@ -118,6 +122,7 @@ public class PuntoVentaServicio : IPuntoVentaServicio
         producto.Seccion = datos.Seccion;
         producto.Color = color;
         await _contexto.SaveChangesAsync();
+        await transaccion.CommitAsync();
         return new PrendaCreadaDto(prenda.Id, datos.Cantidad);
     }
 
@@ -153,23 +158,23 @@ public class PuntoVentaServicio : IPuntoVentaServicio
     /// Llegaron más de una prenda que ya existe: entran como compra a la misma prenda (mismo código y etiquetas). Con
     /// costo, el de la prenda queda en el promedio; con precio, cambia el de venta.
     /// </summary>
-    public async Task<ExistenciasPrendaDto> SumarUnidadesAsync(int id, SumarUnidadesDto datos)
+    public Task<ExistenciasPrendaDto> SumarUnidadesAsync(int id, SumarUnidadesDto datos) => Existencias.ReintentarAsync(_contexto, async () =>
     {
         var producto = await BuscarActivaAsync(id);
         if (datos.PrecioVenta is { } precio) producto.PrecioVenta = precio;
         return await GuardarMovimientoAsync(producto, ReglasInventario.RegistrarLlegada(producto, datos.Cantidad, fechaVencimiento: null,
             MotivoMovimiento.Compra, valorPagado: datos.Costo * datos.Cantidad));
-    }
+    });
 
     /// <summary>
     /// Sobran unidades (se escribió de más al registrar): se restan como ajuste, al costo de hoy, con quién lo hizo.
     /// No se puede quitar más de lo que hay.
     /// </summary>
-    public async Task<ExistenciasPrendaDto> QuitarUnidadesAsync(int id, QuitarUnidadesDto datos)
+    public Task<ExistenciasPrendaDto> QuitarUnidadesAsync(int id, QuitarUnidadesDto datos) => Existencias.ReintentarAsync(_contexto, async () =>
     {
         var producto = await BuscarActivaAsync(id);
         return await GuardarMovimientoAsync(producto, ReglasInventario.RegistrarRetiro(producto, datos.Cantidad, MotivoMovimiento.Ajuste));
-    }
+    });
 
     /// <summary>
     /// El administrador escribe cuántas hay de verdad: «Hay» pasa a ese número y la diferencia queda como ajuste

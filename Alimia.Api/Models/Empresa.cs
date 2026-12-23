@@ -21,6 +21,8 @@ public class Empresa
     /// <summary>Si su administrador puede eliminar ventas del Punto de venta. Lo activa el Desarrollador.</summary>
     public bool PermiteEliminarVentas { get; set; }
     public DateTime FechaCreacion { get; set; }
+    /// <summary>Último día pagado de la membresía (ver Servicios/Empresas/Membresia.cs). Vacío = no vence.</summary>
+    public DateOnly? MembresiaHasta { get; set; }
 }
 
 /// <summary>

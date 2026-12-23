@@ -116,9 +116,14 @@ public class AsistenciaServicio : IAsistenciaServicio
         return await _contexto.PuntosMarcacion.AsNoTracking().FirstOrDefaultAsync(p => p.TokenHash == huella && p.Activo);
     }
 
-    private async Task<PuntoMarcacion> PuntoAutorizadoAsync() =>
-        await PuntoDelEquipoAsync()
-        ?? throw new AccesoDenegadoException("Este equipo no está autorizado para marcar asistencia. Un administrador debe autorizarlo desde Asistencia.");
+    /// <summary>Sin sesión no pasa por las políticas de acceso: la membresía de la empresa se revisa aquí.</summary>
+    private async Task<PuntoMarcacion> PuntoAutorizadoAsync()
+    {
+        var punto = await PuntoDelEquipoAsync()
+            ?? throw new AccesoDenegadoException("Este equipo no está autorizado para marcar asistencia. Un administrador debe autorizarlo desde Asistencia.");
+        var hasta = await _contexto.Empresas.Where(e => e.Id == punto.EmpresaId).Select(e => e.MembresiaHasta).FirstOrDefaultAsync();
+        return Membresia.Vencida(hasta) ? throw new MembresiaVencidaException() : punto;
+    }
 
     /// <summary>La tablet no tiene sesión: se limita por IP para que no se pueda probar cédulas sin fin.</summary>
     private async Task<Usuario> UsuarioPorCedulaAsync(string cedula)

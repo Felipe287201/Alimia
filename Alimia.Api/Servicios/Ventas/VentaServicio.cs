@@ -22,8 +22,8 @@ public class VentaServicio : IVentaServicio
     private const string SinCliente = "Sin cliente";
     private const int VentasPorPagina = 10;
 
-    /// <summary>Error de SQL Server cuando dos peticiones se bloquean entre sí: deshace una.</summary>
-    private const int BloqueoMutuo = 1205;
+    /// <summary>Errores de SQL Server al repetir un valor único.</summary>
+    private const int IndiceUnicoRepetido = 2601, LlaveUnicaRepetida = 2627;
 
     private readonly AlimiaDbContext _contexto;
     private readonly IHttpContextAccessor _http;
@@ -101,10 +101,61 @@ public class VentaServicio : IVentaServicio
         await CarroRuta.AbiertaDeHoy(_contexto, UsuarioId).Include(p => p.Lineas).FirstOrDefaultAsync(cancelacion)
         ?? throw new ReglaNegocioException("No tienes la planilla de ruta de hoy abierta: vende desde la planta o ábrela en «Planilla de ruta».");
 
-    public async Task<VentaRegistradaDto> RegistrarAsync(RegistrarVentaDto datos)
+    public Task<VentaRegistradaDto> RegistrarAsync(RegistrarVentaDto datos) =>
+        CobrarUnaVezAsync(datos, cambioDeVentaId: null, () => GuardarVentaAsync(datos));
+
+    /// <summary>
+    /// Si ese cobro ya quedó guardado (se cayó la red antes de saberlo), devuelve esa venta en vez de crear otra. Si otra
+    /// caja movió las mismas existencias, se vuelve a hacer con lo que hay ahora.
+    /// </summary>
+    private async Task<VentaRegistradaDto> CobrarUnaVezAsync(RegistrarVentaDto datos, int? cambioDeVentaId, Func<Task<VentaRegistradaDto>> guardar)
+    {
+        try
+        {
+            return await Existencias.ReintentarAsync(_contexto, async () => await YaCobradaAsync(datos, cambioDeVentaId) ?? await guardar());
+        }
+        catch (DbUpdateException error) when (datos.ClaveCobro is not null
+            && error.GetBaseException() is SqlException { Number: IndiceUnicoRepetido or LlaveUnicaRepetida })
+        {
+            // El mismo cobro llegó dos veces a la vez: la otra petición lo guardó primero.
+            _contexto.ChangeTracker.Clear();
+            if (await YaCobradaAsync(datos, cambioDeVentaId) is { } guardada) return guardada;
+            throw;
+        }
+    }
+
+    /// <summary>La venta que ya se guardó con esa clave (null si no hay). Si se cambió algo antes de repetir el cobro, no se da por buena.</summary>
+    private async Task<VentaRegistradaDto?> YaCobradaAsync(RegistrarVentaDto datos, int? cambioDeVentaId)
+    {
+        if (datos.ClaveCobro is not { } clave) return null;
+        var venta = await _contexto.Ventas.AsNoTracking().Include(v => v.Insumos).FirstOrDefaultAsync(v => v.ClaveCobro == clave);
+        if (venta is null) return null;
+
+        var mismasPrendas = venta.Insumos.Count == datos.Insumos.Count && datos.Insumos.All(l => venta.Insumos.Any(g =>
+            g.ProductoId == l.ProductoId && g.Cantidad == l.Cantidad && (l.Precio is null || g.PrecioUnitario == l.Precio)));
+        if (!mismasPrendas || !await MismosPagosAsync(venta, datos) || venta.FormaPago != datos.FormaPago || venta.Descuento != datos.Descuento
+            || venta.UsuarioVendedorId != (datos.VendedorId ?? UsuarioId) || venta.CambioDeVentaId != cambioDeVentaId)
+            throw new ConflictoException($"Este cobro ya había quedado guardado con otros datos en el tiquete N.º {venta.Id}. " +
+                                         "Revísalo y, para cobrar algo más, vacía la venta y empieza otra.");
+        return new VentaRegistradaDto(venta.Id, SinCliente, venta.Total, venta.FormaPago);
+    }
+
+    /// <summary>Si la venta guardada se pagó igual que este cobro: las mismas formas, cuentas y valores.</summary>
+    private async Task<bool> MismosPagosAsync(Venta venta, RegistrarVentaDto datos)
+    {
+        var guardados = await _contexto.MovimientosCaja.AsNoTracking()
+            .Where(m => m.VentaId == venta.Id && m.Motivo == MotivoMovimientoCaja.Venta)
+            .Select(m => new { FormaPago = m.FormaPago ?? venta.FormaPago, m.CajaId, m.Valor }).ToListAsync();
+        if (datos.Pagos.Count == 0)
+            return guardados.Count <= 1 && guardados.All(g => datos.CuentaId is null || g.CajaId == datos.CuentaId);
+        return guardados.Count == datos.Pagos.Count && datos.Pagos.All(p => guardados.Any(g =>
+            g.FormaPago == p.FormaPago && g.Valor == p.Valor && (p.CuentaId is null || g.CajaId == p.CuentaId)));
+    }
+
+    private async Task<VentaRegistradaDto> GuardarVentaAsync(RegistrarVentaDto datos)
     {
         var (venta, cliente) = await NuevaVentaAsync(datos);
-        await _caja.RegistrarVentaAsync(venta, datos.CuentaId);
+        await _caja.RegistrarVentaAsync(venta, datos.CuentaId, datos.Pagos);
 
         // Un solo SaveChanges: la venta, la salida del producto terminado (de la planta) y la plata en la caja se guardan juntas o nada.
         await _contexto.SaveChangesAsync();
@@ -172,7 +223,8 @@ public class VentaServicio : IVentaServicio
             Observacion = string.IsNullOrWhiteSpace(datos.Observacion) ? null : datos.Observacion.Trim(),
             FechaVenta = ahora,
             UsuarioVendedorId = datos.VendedorId ?? UsuarioId,
-            PlanillaRutaId = planilla?.Id
+            PlanillaRutaId = planilla?.Id,
+            ClaveCobro = datos.ClaveCobro
         };
         foreach (var linea in datos.Lineas)
         {
@@ -241,23 +293,28 @@ public class VentaServicio : IVentaServicio
         var venta = await DevolvibleAsync(ventaId, _contexto.Ventas.AsNoTracking().Include(v => v.Lineas)
             .Include(v => v.Insumos).ThenInclude(l => l.Producto), cancelacion);
         var factor = FactorPagado(venta);
-        return new VentaParaDevolverDto(venta.Id, venta.FechaVenta, venta.FormaPago, venta.Insumos.OrderBy(l => l.Producto!.Nombre)
+        var pagos = await _caja.PagosAsync([venta.Id], cancelacion);
+        return new VentaParaDevolverDto(venta.Id, venta.FechaVenta, PagosDe(pagos, venta.Id, venta.FormaPago, venta.Total), venta.Insumos.OrderBy(l => l.Producto!.Nombre)
             .Select(l => new LineaParaDevolverDto(l.ProductoId, l.Producto!.Codigo, l.Producto.Nombre, l.Cantidad, l.CantidadDevuelta,
                 PrecioPagado(l.PrecioUnitario, factor)))
             .ToList());
     }
 
+    /// <summary>Con qué se pagó la venta; si no movió plata (a crédito, un cambio por el mismo valor), su forma de pago.</summary>
+    private static IReadOnlyList<PagoDto> PagosDe(IReadOnlyDictionary<int, IReadOnlyList<PagoDto>> pagos, int ventaId, FormaPago formaPago, decimal total) =>
+        pagos.GetValueOrDefault(ventaId) ?? [new PagoDto(formaPago, total)];
+
     /// <summary>Lo que pagó por una unidad, en pesos enteros.</summary>
     private static decimal PrecioPagado(decimal precio, decimal factor) => Math.Round(precio * factor, MidpointRounding.AwayFromZero);
 
-    public async Task<DevolucionRegistradaDto> DevolverAsync(DevolverVentaDto datos)
+    public Task<DevolucionRegistradaDto> DevolverAsync(DevolverVentaDto datos) => Existencias.ReintentarAsync(_contexto, async () =>
     {
         var (venta, valor) = await PrepararDevolucionAsync(datos);
         await BajarVendidoAsync(venta, valor);
-        await _caja.DevolverPlataAsync(venta, valor);
+        var pagos = await _caja.DevolverPlataAsync(venta, valor);
         await GuardarCambioAsync();
-        return new DevolucionRegistradaDto(valor, venta.FormaPago);
-    }
+        return new DevolucionRegistradaDto(valor, pagos);
+    });
 
     /// <summary>
     /// Lo devuelto deja de contar como vendido. Si el tiquete es de un cambio, solo guarda la diferencia que pagó el
@@ -279,7 +336,10 @@ public class VentaServicio : IVentaServicio
     /// ($0 si es del mismo precio). Así las ventas de cada día no se mueven. Lo que se lleva no puede valer menos que lo
     /// devuelto: para eso está «Devolver la plata».
     /// </summary>
-    public async Task<VentaRegistradaDto> CambiarAsync(DevolverVentaDto devolucion, RegistrarVentaDto nueva)
+    public Task<VentaRegistradaDto> CambiarAsync(DevolverVentaDto devolucion, RegistrarVentaDto nueva) =>
+        CobrarUnaVezAsync(nueva, devolucion.VentaId, () => GuardarCambioPrendasAsync(devolucion, nueva));
+
+    private async Task<VentaRegistradaDto> GuardarCambioPrendasAsync(DevolverVentaDto devolucion, RegistrarVentaDto nueva)
     {
         // Primero vuelve lo devuelto: así también se puede llevar otra igual (otra talla de la misma, la misma prenda…).
         var (devuelta, valor) = await PrepararDevolucionAsync(devolucion);
@@ -290,7 +350,7 @@ public class VentaServicio : IVentaServicio
         venta.CambioDeVentaId = devuelta.Id;
         venta.SaldoCambio = valor;
         venta.Total -= valor;
-        await _caja.RegistrarVentaAsync(venta, nueva.CuentaId);
+        await _caja.RegistrarVentaAsync(venta, nueva.CuentaId, nueva.Pagos);
         // Un solo SaveChanges: la devolución y la venta nueva se guardan juntas o nada.
         await GuardarCambioAsync();
         return new VentaRegistradaDto(venta.Id, cliente ?? SinCliente, venta.Total, venta.FormaPago);
@@ -373,11 +433,18 @@ public class VentaServicio : IVentaServicio
         var actual = Math.Clamp(pagina, 1, paginas);
         var ventas = await delDia.OrderByDescending(v => v.FechaVenta)
             .Skip((actual - 1) * VentasPorPagina).Take(VentasPorPagina)
-            .Select(v => new VentaDto(v.Id, v.FechaVenta, v.Cliente == null ? SinCliente : v.Cliente.Nombre,
-                v.Vendedor!.Nombres + " " + v.Vendedor.Apellidos, v.FormaPago, v.Total, v.Anulada))
+            .Select(v => new
+            {
+                v.Id, v.FechaVenta, v.FormaPago, v.Total, v.Anulada,
+                Cliente = v.Cliente == null ? SinCliente : v.Cliente.Nombre,
+                Vendedor = v.Vendedor!.Nombres + " " + v.Vendedor.Apellidos
+            })
             .ToListAsync(cancelacion);
+        var pagos = await _caja.PagosAsync(ventas.Select(v => v.Id).ToList(), cancelacion);
+        var elementos = ventas.Select(v => new VentaDto(v.Id, v.FechaVenta, v.Cliente, v.Vendedor,
+            PagosDe(pagos, v.Id, v.FormaPago, v.Total), v.Total, v.Anulada)).ToList();
 
-        return new VentasDiaDto(fecha, new PaginaResultado<VentaDto>(ventas, cantidad, actual, VentasPorPagina), total);
+        return new VentasDiaDto(fecha, new PaginaResultado<VentaDto>(elementos, cantidad, actual, VentasPorPagina), total);
     }
 
     public Task<VentaDetalleDto> ObtenerAsync(int id, CancellationToken cancelacion) => DetalleAsync(Visibles(), id, cancelacion);
@@ -413,9 +480,10 @@ public class VentaServicio : IVentaServicio
         var anuladaPor = venta.UsuarioAnulacionId is { } anuloId
             ? await _contexto.Usuarios.Where(u => u.Id == anuloId).Select(u => u.Nombres + " " + u.Apellidos).FirstOrDefaultAsync(cancelacion)
             : null;
+        var pagos = await _caja.PagosAsync([venta.Id], cancelacion);
 
         return new VentaDetalleDto(venta.Id, venta.FechaVenta, venta.Cliente ?? SinCliente, venta.Vendedor,
-            venta.FormaPago, venta.Total, venta.Observacion, [.. venta.Lineas, .. venta.Insumos], venta.Anulada,
+            PagosDe(pagos, venta.Id, venta.FormaPago, venta.Total), venta.Total, venta.Observacion, [.. venta.Lineas, .. venta.Insumos], venta.Anulada,
             venta.FechaAnulacion, anuladaPor, venta.MotivoAnulacion, venta.RutaDel, venta.CambioDeVentaId, venta.SaldoCambio,
             venta.Descuento);
     }
@@ -424,7 +492,7 @@ public class VentaServicio : IVentaServicio
     /// Solo el administrador (la API lo exige). Devuelve el producto terminado al costo con que salió (desde la ruta,
     /// vuelve a la planilla, que debe estar abierta) y saca la plata de la caja a la que entró.
     /// </summary>
-    public async Task AnularAsync(int id, string motivo)
+    public Task AnularAsync(int id, string motivo) => Existencias.ReintentarAsync(_contexto, async () =>
     {
         var venta = await _contexto.Ventas.Include(v => v.Lineas).ThenInclude(l => l.Referencia).Include(v => v.PlanillaRuta)
                         .Include(v => v.Insumos).ThenInclude(l => l.Producto)
@@ -473,13 +541,14 @@ public class VentaServicio : IVentaServicio
         venta.MotivoAnulacion = motivo.Trim();
         await _caja.ReversarVentaAsync(venta.Id);
         await GuardarCambioAsync();
-    }
+        return venta.Id;
+    });
 
     private static ConflictoException YaNoExiste(int id) =>
         new($"La venta N.º {id} ya no existe: la eliminaron. Consulta el historial en Ventas del día.");
 
     /// <summary>
-    /// Guarda todo o nada; si otra persona cambió la misma venta mientras tanto (o la base escogió la otra petición), no se guarda.
+    /// Guarda todo o nada; si otra persona cambió la misma venta mientras tanto, no se guarda.
     /// </summary>
     private async Task GuardarCambioAsync()
     {
@@ -487,7 +556,7 @@ public class VentaServicio : IVentaServicio
         {
             await _contexto.SaveChangesAsync();
         }
-        catch (Exception error) when (error is DbUpdateConcurrencyException || error.GetBaseException() is SqlException { Number: BloqueoMutuo })
+        catch (DbUpdateConcurrencyException)
         {
             throw new ConflictoException("Esta venta acaba de cambiar: otra persona la eliminó o la devolvió. Consulta el historial en Ventas del día.");
         }

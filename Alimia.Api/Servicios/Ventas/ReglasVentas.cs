@@ -1,4 +1,5 @@
 using Alimia.Api.Models;
+using Alimia.Api.Views.Ayudantes;
 
 namespace Alimia.Api.Servicios.Ventas;
 
@@ -26,4 +27,9 @@ public static class ReglasVentas
         FormaPago.Credito => "A crédito",
         _ => forma.ToString()
     };
+
+    /// <summary>«Efectivo» o, si fueron varias, cada una con su valor: «Efectivo $ 50.000 + Transferencia $ 30.000».</summary>
+    public static string Detalle(IReadOnlyList<PagoDto> pagos) => pagos is [var unico]
+        ? Nombre(unico.FormaPago)
+        : string.Join(" + ", pagos.Select(p => $"{Nombre(p.FormaPago)} {Formatos.Pesos(p.Valor)}"));
 }

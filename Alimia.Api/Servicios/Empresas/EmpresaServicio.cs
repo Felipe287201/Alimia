@@ -2,14 +2,15 @@ using Alimia.Api.Data;
 using Alimia.Api.Excepciones;
 using Alimia.Api.Models;
 using Alimia.Api.Seguridad;
+using Alimia.Api.Views.Ayudantes;
 using Microsoft.EntityFrameworkCore;
 
 namespace Alimia.Api.Servicios.Empresas;
 
 /// <summary>
 /// Empresas cliente (Administración › Empresas, solo el Desarrollador): crearlas con su primer Administrador, editar
-/// sus datos, su tipo de sistema (POS, o completo con las opciones que se escojan) y las vistas de su Punto de venta, suspenderlas o
-/// reactivarlas, eliminarlas con todos sus datos (para las de prueba) y entrar a una para darle soporte. El Desarrollador es global: su sesión cambia de
+/// sus datos, su tipo de sistema (POS, o completo con las opciones que se escojan) y las vistas de su Punto de venta, renovar su
+/// membresía mensual, suspenderlas o reactivarlas, eliminarlas con todos sus datos (para las de prueba) y entrar a una para darle soporte. El Desarrollador es global: su sesión cambia de
 /// empresa y todo lo que hace queda en la auditoría de esa empresa.
 /// </summary>
 public class EmpresaServicio : IEmpresaServicio
@@ -32,7 +33,7 @@ public class EmpresaServicio : IEmpresaServicio
 
     public async Task<IReadOnlyList<EmpresaDto>> ListarAsync(CancellationToken cancelacion) =>
         await _contexto.Empresas.AsNoTracking().OrderBy(e => e.Nombre)
-            .Select(e => new EmpresaDto(e.Id, e.Nombre, e.Nit, e.Activa, e.TipoSistema, e.FechaCreacion))
+            .Select(e => new EmpresaDto(e.Id, e.Nombre, e.Nit, e.Activa, e.TipoSistema, e.FechaCreacion, e.MembresiaHasta))
             .ToListAsync(cancelacion);
 
     public async Task<EmpresaCreadaDto> CrearAsync(CrearEmpresaDto datos)
@@ -84,6 +85,19 @@ public class EmpresaServicio : IEmpresaServicio
         await _contexto.SaveChangesAsync();
     }
 
+    /// <summary>La empresa pagó: queda activa hasta el mismo día del mes siguiente. Si estaba bloqueada, entra de inmediato.</summary>
+    public async Task<MembresiaRenovadaDto> RenovarAsync(int id)
+    {
+        var empresa = await EmpresaAsync(id);
+        if (empresa.MembresiaHasta is not { } anterior) throw new ReglaNegocioException("Esta empresa no tiene vencimiento. Ponle una fecha en «Editar».");
+        var hasta = Membresia.Siguiente(anterior);
+        empresa.MembresiaHasta = hasta;
+        _auditoria.Registrar(EventosAuditoria.EmpresaRenovada, true,
+            detalle: $"«{empresa.Nombre}»: membresía del {Formatos.Dia(anterior)} al {Formatos.Dia(hasta)}, por el usuario {DesarrolladorId}");
+        await _contexto.SaveChangesAsync();
+        return new MembresiaRenovadaDto(hasta);
+    }
+
     /// <summary>
     /// Borra la empresa con todos sus datos (BaseDatos/eliminar_empresa.sql); sus sesiones se cierran en la siguiente
     /// petición. No tiene vuelta atrás. La auditoría queda en el panel general, porque la de la empresa se borra.
@@ -125,7 +139,7 @@ public class EmpresaServicio : IEmpresaServicio
         var modulos = await _contexto.EmpresasModulos.AsNoTracking().Where(m => m.EmpresaId == id).Select(m => m.Modulo).ToListAsync(cancelacion);
         var vistas = VistasPuntoVenta.Todas.Select(v => v.Clave).Where(v => modulos.Contains(VistasPuntoVenta.Modulo(v))).ToList();
         return new EmpresaEdicionDto(empresa.Id, empresa.Nombre, empresa.Nit, empresa.TipoSistema,
-            modulos.Where(ModulosSistema.Existe).ToList(), vistas, empresa.PermiteEliminarVentas);
+            modulos.Where(ModulosSistema.Existe).ToList(), vistas, empresa.PermiteEliminarVentas, empresa.MembresiaHasta);
     }
 
     /// <summary>
@@ -145,7 +159,8 @@ public class EmpresaServicio : IEmpresaServicio
         var nombres = ModulosSistema.Todos.Where(m => modulos.Contains(m.Clave)).Select(m => m.Nombre);
         var vistas = VistasPuntoVenta.Todas.Where(v => modulos.Contains(VistasPuntoVenta.Modulo(v.Clave))).Select(v => v.Nombre);
         _auditoria.Registrar(EventosAuditoria.EmpresaEditada, true,
-            detalle: $"«{empresa.Nombre}», {ReglasEmpresa.Nombre(empresa.TipoSistema)}: {string.Join(", ", nombres)}. " +
+            detalle: $"«{empresa.Nombre}», membresía {(empresa.MembresiaHasta is { } hasta ? $"hasta el {Formatos.Dia(hasta)}" : "sin vencimiento")}, " +
+                     $"{ReglasEmpresa.Nombre(empresa.TipoSistema)}: {string.Join(", ", nombres)}. " +
                      $"Vistas del Punto de venta: {string.Join(", ", vistas.DefaultIfEmpty("ninguna"))}. " +
                      $"Eliminar ventas: {(empresa.PermiteEliminarVentas ? "sí" : "no")}. Por el usuario {DesarrolladorId}");
         await _contexto.SaveChangesAsync();
@@ -157,6 +172,7 @@ public class EmpresaServicio : IEmpresaServicio
         empresa.Nit = Limpiar(datos.Nit);
         empresa.TipoSistema = datos.TipoSistema;
         empresa.PermiteEliminarVentas = datos.PermiteEliminarVentas;
+        empresa.MembresiaHasta = datos.MembresiaHasta;
     }
 
     /// <summary>Las opciones del menú y, si tiene Punto de venta, sus vistas: lo que se guarda en EmpresasModulos.</summary>

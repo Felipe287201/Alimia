@@ -13,6 +13,7 @@ public class Venta : IDeEmpresa
     public int EmpresaId { get; set; }
     public int Id { get; set; }
     public int? ClienteId { get; set; }
+    /// <summary>Si pagó con varias, la primera: cuánto fue con cada una está en sus movimientos de caja.</summary>
     public FormaPago FormaPago { get; set; }
     /// <summary>Lo que cuenta como vendido: lo que se llevó, menos el descuento (y, en un cambio, menos lo devuelto).</summary>
     public decimal Total { get; set; }
@@ -30,6 +31,8 @@ public class Venta : IDeEmpresa
     public int? CambioDeVentaId { get; set; }
     /// <summary>Lo que valían las prendas devueltas en el cambio: se descontó de lo que pagó el cliente.</summary>
     public decimal SaldoCambio { get; set; }
+    /// <summary>Identifica el cobro en el Punto de venta: si llega dos veces (se cayó la red), la venta se guarda una sola.</summary>
+    public Guid? ClaveCobro { get; set; }
 
     public Cliente? Cliente { get; set; }
     public Usuario? Vendedor { get; set; }

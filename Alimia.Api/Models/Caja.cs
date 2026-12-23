@@ -60,6 +60,8 @@ public class MovimientoCaja : IDeEmpresa
     public TipoMovimientoCaja Tipo { get; set; }
     public MotivoMovimientoCaja Motivo { get; set; }
     public decimal Valor { get; set; }
+    /// <summary>Venta: con qué se pagó esta parte (una venta puede pagarse con varias formas). Vacío en lo de antes: la de la venta.</summary>
+    public FormaPago? FormaPago { get; set; }
     public DateOnly Fecha { get; set; }
     public int? CategoriaCajaId { get; set; }
     public string? Descripcion { get; set; }

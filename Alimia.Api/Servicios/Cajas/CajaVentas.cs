@@ -8,7 +8,8 @@ namespace Alimia.Api.Servicios.Cajas;
 
 /// <summary>
 /// Lo que las ventas mueven en la caja, sin que nadie lo escriba. El efectivo entra a la caja de efectivo del vendedor
-/// (sin caja propia, a la principal); transferencia y tarjeta, a la cuenta que elige el vendedor. La planilla de ruta
+/// (sin caja propia, a la principal); transferencia y tarjeta, a la cuenta que elige el vendedor; si pagó con varias, cada
+/// parte es un movimiento. La planilla de ruta
 /// cerrada reparte su total: lo transferido a cada cuenta y el resto en efectivo; sus gastos de la ruta salen de la
 /// caja del vendedor. Lo que el cliente devuelve sale de la caja (enlazado a su venta). Anular la venta o reabrir la
 /// planilla reversa lo que aún queda en las mismas cajas. A crédito no mueve caja.
@@ -29,22 +30,108 @@ public class CajaVentas : ICajaVentas
         await _contexto.Cajas.AsNoTracking().Where(c => c.Activo && c.Tipo == TipoCaja.Cuenta).OrderBy(c => c.Nombre)
             .Select(c => new CajaOpcionDto(c.Id, c.Nombre)).ToListAsync(cancelacion);
 
-    public async Task RegistrarVentaAsync(Venta venta, int? cuentaId)
+    public async Task RegistrarVentaAsync(Venta venta, int? cuentaId, IReadOnlyList<PagoVentaDto> pagos)
     {
+        if (pagos.Count > 0) ValidarPagos(pagos, venta.Total);
         if (venta.FormaPago == FormaPago.Credito || venta.Total <= 0) return;
-        var cajaId = await CajaDeCobroAsync(venta.FormaPago, venta.UsuarioVendedorId, cuentaId);
-        _contexto.MovimientosCaja.Add(Nuevo(cajaId, TipoMovimientoCaja.Ingreso, MotivoMovimientoCaja.Venta, venta.Total, m => m.Venta = venta));
+        if (pagos.Count == 0) pagos = [new PagoVentaDto { FormaPago = venta.FormaPago, Valor = venta.Total, CuentaId = cuentaId }];
+        foreach (var pago in pagos)
+        {
+            var cajaId = await CajaDeCobroAsync(pago.FormaPago, venta.UsuarioVendedorId, pago.CuentaId);
+            _contexto.MovimientosCaja.Add(Nuevo(cajaId, TipoMovimientoCaja.Ingreso, MotivoMovimientoCaja.Venta, pago.Valor, m =>
+            {
+                m.Venta = venta;
+                m.FormaPago = pago.FormaPago;
+            }));
+        }
     }
 
-    public async Task DevolverPlataAsync(Venta venta, decimal valor)
+    private static void ValidarPagos(IReadOnlyList<PagoVentaDto> pagos, decimal total)
     {
-        var cajaId = venta.FormaPago == FormaPago.Efectivo
-            ? await CajaEfectivoAsync(_acceso.UsuarioId)
-            : await _contexto.MovimientosCaja.Where(m => m.VentaId == venta.Id && m.Motivo == MotivoMovimientoCaja.Venta)
-                .Select(m => m.CajaId).FirstAsync();
-        if (valor > 0)
-            _contexto.MovimientosCaja.Add(Nuevo(cajaId, TipoMovimientoCaja.Egreso, MotivoMovimientoCaja.Devolucion, valor, m => m.VentaId = venta.Id));
+        if (pagos.Any(p => p.FormaPago == FormaPago.Credito))
+            throw new ReglaNegocioException("Una parte de la venta no puede quedar a crédito.");
+        if (pagos.Select(p => p.FormaPago).Distinct().Count() != pagos.Count)
+            throw new ReglaNegocioException("Una forma de pago está repetida.");
+        var suma = pagos.Sum(p => p.Valor);
+        if (suma != total)
+            throw new ReglaNegocioException($"Lo que pagó con cada forma suma {Formatos.Pesos(suma)} y la venta es de {Formatos.Pesos(total)}.");
     }
+
+    public async Task<IReadOnlyDictionary<int, IReadOnlyList<PagoDto>>> PagosAsync(IReadOnlyCollection<int> ventaIds, CancellationToken cancelacion)
+    {
+        var pagos = await _contexto.MovimientosCaja.AsNoTracking()
+            .Where(m => m.VentaId != null && ventaIds.Contains(m.VentaId.Value)
+                        && (m.Motivo == MotivoMovimientoCaja.Venta || m.Motivo == MotivoMovimientoCaja.Devolucion))
+            .GroupBy(m => new { VentaId = m.VentaId!.Value, FormaPago = m.FormaPago ?? m.Venta!.FormaPago })
+            .Select(g => new
+            {
+                g.Key.VentaId, g.Key.FormaPago,
+                Valor = g.Sum(m => m.Tipo == TipoMovimientoCaja.Ingreso ? m.Valor : -m.Valor)
+            })
+            .ToListAsync(cancelacion);
+        return pagos.Where(p => p.Valor > 0).GroupBy(p => p.VentaId).ToDictionary(g => g.Key,
+            g => (IReadOnlyList<PagoDto>)g.OrderBy(p => p.FormaPago).Select(p => new PagoDto(p.FormaPago, p.Valor)).ToList());
+    }
+
+    public async Task<IReadOnlyList<PagoDto>> DevolverPlataAsync(Venta venta, decimal valor)
+    {
+        if (valor <= 0) return [new PagoDto(venta.FormaPago, 0)];
+        // El movimiento queda en el tiquete que de verdad se pagó: así el cierre lo resta de la forma de pago correcta.
+        var pagada = venta;
+        var entradas = await EntradasAsync(pagada);
+        while (entradas.Count == 0 && pagada.FormaPago != FormaPago.Efectivo && pagada.CambioDeVentaId is { } origenId)
+        {
+            pagada = await _contexto.Ventas.FirstAsync(v => v.Id == origenId);
+            entradas = await EntradasAsync(pagada);
+        }
+        if (entradas.Count == 0) entradas = [new EntradaVenta(pagada.FormaPago, null, valor)];
+
+        var ventaId = pagada.Id;
+        var devueltos = Repartir(entradas, valor);
+        foreach (var (entrada, parte) in devueltos)
+        {
+            var cajaId = entrada.FormaPago == FormaPago.Efectivo ? null : entrada.CajaId;
+            _contexto.MovimientosCaja.Add(Nuevo(cajaId ?? await CajaEfectivoAsync(_acceso.UsuarioId), TipoMovimientoCaja.Egreso,
+                MotivoMovimientoCaja.Devolucion, parte, m =>
+                {
+                    m.VentaId = ventaId;
+                    m.FormaPago = entrada.FormaPago;
+                }));
+        }
+        return devueltos.Select(d => new PagoDto(d.Entrada.FormaPago, d.Valor)).ToList();
+    }
+
+    /// <summary>Con qué se pagó la venta, a qué caja entró cada parte y cuánto queda de ella sin devolver (el efectivo, primero).</summary>
+    private async Task<List<EntradaVenta>> EntradasAsync(Venta venta)
+    {
+        var movimientos = await _contexto.MovimientosCaja.AsNoTracking()
+            .Where(m => m.VentaId == venta.Id && (m.Motivo == MotivoMovimientoCaja.Venta || m.Motivo == MotivoMovimientoCaja.Devolucion))
+            .Select(m => new { m.Motivo, m.CajaId, m.Valor, FormaPago = m.FormaPago ?? venta.FormaPago })
+            .ToListAsync();
+        return movimientos.Where(m => m.Motivo == MotivoMovimientoCaja.Venta).OrderBy(m => m.FormaPago)
+            .Select(m => new EntradaVenta(m.FormaPago, m.CajaId, m.Valor - movimientos
+                .Where(d => d.Motivo == MotivoMovimientoCaja.Devolucion && d.FormaPago == m.FormaPago).Sum(d => d.Valor)))
+            .ToList();
+    }
+
+    /// <summary>
+    /// Saca el valor de lo que queda en cada parte, en orden. Lo que pase de lo pagado (un cambio devuelto: el resto se
+    /// pagó en el tiquete original) sale por la primera.
+    /// </summary>
+    private static List<(EntradaVenta Entrada, decimal Valor)> Repartir(IReadOnlyList<EntradaVenta> entradas, decimal valor)
+    {
+        var partes = new decimal[entradas.Count];
+        var falta = valor;
+        for (var i = 0; i < partes.Length; i++)
+        {
+            partes[i] = Math.Clamp(entradas[i].Queda, 0, falta);
+            falta -= partes[i];
+        }
+        partes[0] += falta;
+        return entradas.Zip(partes).Where(p => p.Second > 0).ToList();
+    }
+
+    private sealed record EntradaVenta(FormaPago FormaPago, int? CajaId, decimal Queda);
 
     /// <summary>Efectivo: la caja de quien cobra; transferencia o tarjeta: la cuenta elegida.</summary>
     private async Task<int> CajaDeCobroAsync(FormaPago formaPago, int usuarioId, int? cuentaId) =>
@@ -117,7 +204,7 @@ public class CajaVentas : ICajaVentas
 
     /// <summary>
     /// Deja en cero lo que aún tiene cada caja de esa venta o planilla (lo que entró menos lo ya reversado). Los gastos
-    /// se reversan por categoría, para que tampoco cuenten en Resultados.
+    /// se reversan por categoría, para que tampoco cuenten en Resultados, y las ventas por forma de pago, para el cierre de caja.
     /// </summary>
     private async Task ReversarAsync(IQueryable<MovimientoCaja> movimientos, Action<MovimientoCaja> enlazar)
     {
@@ -127,15 +214,16 @@ public class CajaVentas : ICajaVentas
                 {
                     enlazar(m);
                     m.CategoriaCajaId = g.CategoriaCajaId;
+                    m.FormaPago = g.FormaPago;
                 }));
     }
 
     private static IQueryable<NetoCaja> NetoPorCaja(IQueryable<MovimientoCaja> movimientos) =>
-        movimientos.GroupBy(m => new { m.CajaId, m.CategoriaCajaId })
-            .Select(g => new NetoCaja(g.Key.CajaId, g.Key.CategoriaCajaId,
+        movimientos.GroupBy(m => new { m.CajaId, m.CategoriaCajaId, FormaPago = m.FormaPago ?? (FormaPago?)m.Venta!.FormaPago })
+            .Select(g => new NetoCaja(g.Key.CajaId, g.Key.CategoriaCajaId, g.Key.FormaPago,
                 g.Sum(m => m.Tipo == TipoMovimientoCaja.Ingreso ? m.Valor : -m.Valor)));
 
-    private sealed record NetoCaja(int CajaId, int? CategoriaCajaId, decimal Neto);
+    private sealed record NetoCaja(int CajaId, int? CategoriaCajaId, FormaPago? FormaPago, decimal Neto);
 
     /// <summary>La caja de efectivo del vendedor; si no tiene, la principal.</summary>
     private async Task<int> CajaEfectivoAsync(int vendedorId) =>

@@ -237,7 +237,8 @@ if (el("formEmpresa")) {
       nombre: valor("eNombre"), nit: valor("eNit") || null, tipoSistema: tipoSistema(),
       modulos: [...el("grupoModulos").querySelectorAll("input:checked")].map(i => i.value),
       vistas: [...el("grupoVistas").querySelectorAll(".vista-empresa:checked")].map(i => i.value),
-      permiteEliminarVentas: el("eEliminarVentas").checked
+      permiteEliminarVentas: el("eEliminarVentas").checked,
+      membresiaHasta: valor("eMembresia") || null
     };
     await enviando(el("empresaBoton"), async () => {
       if (id) {
@@ -276,6 +277,14 @@ if (el("formEmpresa")) {
         confirmar: "Eliminar", peligro: true })) return;
       await api(`/api/admin/empresas/${id}`, { method: "DELETE" });
       notificar(nombre, "ok", "Empresa eliminada");
+      await cargarEmpresas();
+      return;
+    }
+    if (accion === "renovar") {
+      const { hasta } = boton.dataset;
+      if (!await preguntar({ titulo: `¿Renovar ${nombre}?`, texto: `Confirma que ya pagó. Queda activa hasta el ${hasta}.`, confirmar: "Renovar" })) return;
+      await api(`/api/admin/empresas/${id}/renovar`, { method: "POST" });
+      notificar(`${nombre}, hasta el ${hasta}`, "ok", "Membresía renovada");
       await cargarEmpresas();
       return;
     }

@@ -2,7 +2,7 @@
 // (vistas parciales de PuntoVentaController); aquí se arma la venta, se cobra, se registran devoluciones y cambios, y se
 // abren el tiquete y las etiquetas. Solo «Vender» viene siempre: lo de cada otra pestaña corre si la página la trae
 // (las vistas que tiene la empresa y puede ver la persona).
-const PAGOS_A_CUENTA = ["Transferencia", "Tarjeta"];
+const EFECTIVO = "Efectivo";
 
 iniciarPestanas(el("pestanas"));
 
@@ -58,6 +58,8 @@ const totalVenta = (precio = precioInventario) => lineas().reduce((suma, fila) =
 
 // Cambio pendiente (de Entrada › Devoluciones): { ventaId, lineas, valor }. Se descuenta del total y se guarda al cobrar.
 let cambio = null;
+// Identifica este cobro: si se cae la red y se vuelve a cobrar, el servidor sabe que es el mismo y no guarda otra venta.
+let claveCobro = crypto.randomUUID();
 // Lo que paga el cliente. En un cambio, negativo: aún no se lleva lo que vale lo devuelto (no se puede cobrar).
 const aCobrar = (precio = precioInventario) => totalVenta(precio) - (cambio?.valor ?? 0);
 const textoACobrar = () => aCobrar() < 0 ? "Falta para igualar el cambio" : cambio ? "A cobrar" : "Total";
@@ -115,6 +117,7 @@ el("vaciarVenta").addEventListener("click", async () => {
   el("lineasVenta").innerHTML = "";
   el("preciosCobrar").innerHTML = "";
   cambio = null;
+  claveCobro = crypto.randomUUID();
   recalcular();
   lectorAbierto()?.focus();
 });
@@ -126,16 +129,44 @@ el("quitarCambio").addEventListener("click", () => {
 });
 
 // ---------------------------------------------------------------- Cobrar
-const formaPago = () => document.querySelector("input[name=formaPago]:checked").value;
+// Se pueden marcar varias formas de pago: cada una tiene su fila (.parte-pago) con cuánto se pagó y a qué cuenta llegó.
+const partesPago = [...document.querySelectorAll(".parte-pago")];
+const formasMarcadas = () => [...document.querySelectorAll("input[name=formaPago]:checked")].map(opcion => opcion.value);
+const partesMarcadas = () => partesPago.filter(parte => formasMarcadas().includes(parte.dataset.forma));
+const valorParte = parte => parte.querySelector("[data-pesos]");
+const cuentaParte = parte => Number(parte.querySelector("select")?.value) || null;
 
 // En la ventana de cobrar: el descuento (si se le rebaja) sale de lo que paga.
 const descuento = () => valorPesos(el("descuento")) ?? 0;
 const aPagar = () => aCobrar(precioCobrado) - descuento();
 
+const pagoRepartido = () => formasMarcadas().length > 1 && aPagar() > 0;
+const sumaPartes = () => partesMarcadas().reduce((suma, parte) => suma + (valorPesos(valorParte(parte)) ?? 0), 0);
+
+// Lo que paga en efectivo: todo o, si pagó con varias formas, su parte.
+function enEfectivo() {
+  const parte = partesMarcadas().find(p => p.dataset.forma === EFECTIVO);
+  if (!parte) return 0;
+  return pagoRepartido() ? valorPesos(valorParte(parte)) ?? 0 : Math.max(aPagar(), 0);
+}
+
+// Con dos formas basta escribir una: la otra es lo que falta.
+function completarParte(escrita) {
+  const [otra, ...mas] = partesMarcadas().filter(parte => parte !== escrita);
+  const valor = valorPesos(valorParte(escrita));
+  if (otra && !mas.length && valor !== null) ponerPesos(valorParte(otra), Math.max(aPagar() - valor, 0));
+}
+
 function mostrarPago() {
-  const aCuenta = PAGOS_A_CUENTA.includes(formaPago());
-  if (el("grupoCuenta")) el("grupoCuenta").hidden = !aCuenta;
-  el("grupoRecibido").hidden = aCuenta || aPagar() <= 0;
+  const marcadas = partesMarcadas();
+  partesPago.forEach(parte => {
+    const marcada = marcadas.includes(parte);
+    parte.hidden = !marcada || (!pagoRepartido() && !parte.querySelector("select"));
+    parte.querySelector(".parte-valor").hidden = !pagoRepartido();
+    if (!marcada) ponerPesos(valorParte(parte), null);
+  });
+  if (pagoRepartido()) completarParte(marcadas[0]);
+  el("grupoRecibido").hidden = !marcadas.some(parte => parte.dataset.forma === EFECTIVO) || aPagar() <= 0;
   el("cobrarTotal").textContent = pesos(Math.max(aPagar(), 0));
   mostrarVueltas();
 }
@@ -143,12 +174,16 @@ function mostrarPago() {
 // Las vueltas: lo que se le da al cliente de lo que entregó.
 function mostrarVueltas() {
   const recibido = valorPesos(el("recibido")) ?? 0;
-  const vueltas = recibido - aPagar();
+  const vueltas = recibido - enEfectivo();
   el("cambio").hidden = !recibido || vueltas < 0;
   el("valorCambio").textContent = pesos(vueltas);
 }
 
 document.querySelectorAll("input[name=formaPago]").forEach(opcion => opcion.addEventListener("change", mostrarPago));
+partesPago.forEach(parte => valorParte(parte).addEventListener("input", () => {
+  completarParte(parte);
+  mostrarVueltas();
+}));
 el("descuento").addEventListener("input", mostrarPago);
 el("preciosCobrar").addEventListener("input", mostrarPago);
 el("recibido").addEventListener("input", mostrarVueltas);
@@ -160,6 +195,9 @@ el("grupoRecibido").addEventListener("click", e => {
   mostrarVueltas();
 });
 agregarRegla(el("formCobrar"), () => aPagar() < 0 ? `El descuento no puede pasar de ${pesos(aCobrar(precioCobrado))}.` : null);
+agregarRegla(el("formCobrar"), () => formasMarcadas().length === 0 ? "Elige cómo pagó." : null);
+agregarRegla(el("formCobrar"), () => pagoRepartido() && sumaPartes() !== aPagar()
+  ? `Lo que pagó con cada forma suma ${pesos(sumaPartes())} y son ${pesos(aPagar())}.` : null);
 
 // Al abrir, los precios vuelven al del inventario (el formulario se limpia): se revisa otra vez su mínimo.
 el("cobrar").addEventListener("click", () => abrirVentana("modalCobrar", () => {
@@ -169,24 +207,28 @@ el("cobrar").addEventListener("click", () => abrirVentana("modalCobrar", () => {
 
 el("formCobrar").addEventListener("submit", async e => {
   e.preventDefault();
-  const aCuenta = PAGOS_A_CUENTA.includes(formaPago());
-  const recibido = aPagar() > 0 ? valorPesos(el("recibido")) ?? 0 : 0;
-  if (!aCuenta && recibido && recibido < aPagar()) {
-    mostrarMensaje("cobrarMensaje", `Con ${pesos(recibido)} no alcanza: son ${pesos(aPagar())}.`);
+  const partes = partesMarcadas();
+  const recibido = enEfectivo() > 0 ? valorPesos(el("recibido")) ?? 0 : 0;
+  if (recibido && recibido < enEfectivo()) {
+    mostrarMensaje("cobrarMensaje", `Con ${pesos(recibido)} no alcanza: son ${pesos(enEfectivo())} en efectivo.`);
     return;
   }
   const datos = {
-    formaPago: formaPago(),
+    formaPago: partes[0].dataset.forma,
     vendedorId: Number(el("vendedorVenta").value),
-    cuentaId: aCuenta && el("grupoCuenta") ? Number(el("cuentaVenta").value) : null,
+    cuentaId: cuentaParte(partes[0]),
+    pagos: pagoRepartido()
+      ? partes.map(parte => ({ formaPago: parte.dataset.forma, valor: valorPesos(valorParte(parte)), cuentaId: cuentaParte(parte) }))
+      : [],
     lineas: lineas().map(fila => ({ productoId: Number(fila.dataset.id), cantidad: cantidadDe(fila), precio: precioCobrado(fila) })),
     cambio: cambio && { ventaId: cambio.ventaId, lineas: cambio.lineas },
-    descuento: descuento()
+    descuento: descuento(),
+    clave: claveCobro
   };
   await enviando(el("cobrarBoton"), async () => {
     const venta = await api("/api/puntoventa/ventas", { method: "POST", body: JSON.stringify(datos) });
     // El tiquete se imprime solo al abrir; su botón «Nueva venta» vuelve aquí con la venta vacía.
-    location.href = `/puntoventa/tiquete/${venta.id}?volver=vender${!aCuenta && recibido ? `&recibido=${recibido}` : ""}`;
+    location.href = `/puntoventa/tiquete/${venta.id}?volver=vender${recibido ? `&recibido=${recibido}` : ""}`;
   }, { mensaje: "cobrarMensaje" });
 });
 
@@ -263,9 +305,19 @@ if (el("cajaAbierta")) {
     if (e.target.closest('[data-pestana="caja"]')) intentar(cargarCaja);
   });
 
+  // El tiquete del cierre se imprime solo al abrir; su botón vuelve a esta pestaña con la caja al día.
+  const imprimirCierre = cierre => { location.href = `/puntoventa/cierre/${cierre.id}?volver=caja`; };
+
   el("cajaAbierta").addEventListener("submit", async e => {
     e.preventDefault();
     if (!validar(e.target, "cajaMensaje")) return;
+    if (e.target.id === "formCierrePendiente") {
+      const turno = { dia: e.target.dataset.dia, encargadoId: Number(el("encargadoPendiente").value) };
+      await enviando(el("cerrarPendiente"), async () =>
+        imprimirCierre(await api("/api/puntoventa/caja/cierres/pendiente", { method: "POST", body: JSON.stringify(turno) })),
+        { mensaje: "cajaMensaje" });
+      return;
+    }
     await enviando(el("guardarBaseCaja"), async () => {
       const base = { valor: valorPesos(el("baseCaja")), encargadoId: Number(el("encargadoCaja").value) };
       await api("/api/puntoventa/caja/base", { method: "PUT", body: JSON.stringify(base) });
@@ -278,9 +330,7 @@ if (el("cajaAbierta")) {
     if (!await preguntar({ titulo: "¿Cerrar la caja?", confirmar: "Cerrar e imprimir",
       texto: "Se imprime el resumen de lo vendido hasta ahora y la caja vuelve a empezar desde este momento." })) return;
     await enviando(el("cerrarCaja"), async () => {
-      const cierre = await api("/api/puntoventa/caja/cierres", { method: "POST" });
-      // El tiquete del cierre se imprime solo al abrir; su botón vuelve a esta pestaña con la caja nueva.
-      location.href = `/puntoventa/cierre/${cierre.id}?volver=caja`;
+      imprimirCierre(await api("/api/puntoventa/caja/cierres", { method: "POST" }));
     }, { mensaje: "cajaMensaje" });
   });
 }

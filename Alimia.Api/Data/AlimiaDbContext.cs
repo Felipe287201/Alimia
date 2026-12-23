@@ -150,7 +150,8 @@ public class AlimiaDbContext : DbContext
             entidad.Property(p => p.Seccion).HasConversion<string>().HasMaxLength(12);
             entidad.Property(p => p.PrecioCompra).HasPrecision(12, 2);
             entidad.Property(p => p.PrecioVenta).HasPrecision(12, 2);
-            entidad.Property(p => p.StockActual).HasPrecision(12, 2);
+            // Si dos personas mueven las mismas existencias a la vez, la segunda no se guarda (ver Existencias).
+            entidad.Property(p => p.StockActual).HasPrecision(12, 2).IsConcurrencyToken();
             entidad.Property(p => p.StockMinimo).HasPrecision(12, 2);
             entidad.Property(p => p.FechaCreacion).HasDefaultValueSql("SYSDATETIME()");
         });
@@ -224,7 +225,7 @@ public class AlimiaDbContext : DbContext
             entidad.Property(r => r.PrecioVenta).HasPrecision(12, 2);
             entidad.Property(r => r.PesoGramos).HasPrecision(12, 2);
             entidad.Property(r => r.Rendimiento).HasPrecision(12, 2);
-            entidad.Property(r => r.StockActual).HasPrecision(12, 2);
+            entidad.Property(r => r.StockActual).HasPrecision(12, 2).IsConcurrencyToken();
             entidad.Property(r => r.CostoPromedio).HasPrecision(12, 2);
             entidad.Property(r => r.FechaCreacion).HasDefaultValueSql("SYSDATETIME()");
         });
@@ -364,6 +365,7 @@ public class AlimiaDbContext : DbContext
             entidad.ToTable("MovimientosCaja");
             entidad.Property(m => m.Tipo).HasConversion<string>().HasMaxLength(10);
             entidad.Property(m => m.Motivo).HasConversion<string>().HasMaxLength(15);
+            entidad.Property(m => m.FormaPago).HasConversion<string>().HasMaxLength(15);
             entidad.Property(m => m.Valor).HasPrecision(14, 2);
             entidad.Property(m => m.FechaRegistro).HasDefaultValueSql("SYSDATETIME()");
             entidad.HasOne(m => m.Caja).WithMany(c => c.Movimientos).HasForeignKey(m => m.CajaId);
@@ -554,10 +556,17 @@ public class AlimiaDbContext : DbContext
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
 
-    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         MarcarEmpresa();
-        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        try
+        {
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException error) when (error.Entries.Any(e => e.Entity is Producto or Referencia))
+        {
+            throw new ExistenciasCambiaronException();
+        }
     }
 
     /// <summary>Lo nuevo queda en la empresa de la sesión (nunca en la que diga un formulario); lo de otra empresa no se toca.</summary>

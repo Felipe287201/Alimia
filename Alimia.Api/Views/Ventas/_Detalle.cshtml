@@ -9,7 +9,7 @@
   <dl class="row small mb-3">
     <dt class="col-5 col-sm-4">Fecha</dt><dd class="col-7 col-sm-8">@Formatos.Fecha(v.FechaVenta)</dd>
     <dt class="col-5 col-sm-4">Vendedor</dt><dd class="col-7 col-sm-8">@v.Vendedor</dd>
-    <dt class="col-5 col-sm-4">Pago</dt><dd class="col-7 col-sm-8">@ReglasVentas.Nombre(v.FormaPago)</dd>
+    <dt class="col-5 col-sm-4">Pago</dt><dd class="col-7 col-sm-8">@ReglasVentas.Detalle(v.Pagos)</dd>
     <dt class="col-5 col-sm-4">Salió de</dt>
     <dd class="col-7 col-sm-8">@(v.RutaDel is { } ruta ? $"Planilla de ruta del {Formatos.Dia(ruta)}" : "La planta")</dd>
     @if (v.Descuento > 0)

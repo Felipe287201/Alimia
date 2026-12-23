@@ -19,6 +19,9 @@ public class ContextoEmpresa
         _http = http;
     }
 
+    /// <summary>La empresa de la sesión no ha renovado su membresía (lo dice Sesiones al validarla). Al Desarrollador nunca se le vence.</summary>
+    public bool MembresiaVencida { get; set; }
+
     public int? EmpresaId => _fijada ? _empresaId : _http.HttpContext?.User.EmpresaId();
 
     /// <summary>Trabaja con esta empresa durante el resto de la petición.</summary>

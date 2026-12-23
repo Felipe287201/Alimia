@@ -14,6 +14,9 @@
       <input id="eNombre" class="form-control" maxlength="120" required value="@Model?.Nombre" placeholder="Ej. Arepas Don Juan" data-error="Escribe el nombre."></div>
     <div class="col-12 col-sm-6"><label class="form-label" for="eNit">NIT</label>
       <input id="eNit" class="form-control" maxlength="20" value="@Model?.Nit" placeholder="Opcional"></div>
+    <div class="col-12 col-sm-6"><label class="form-label" for="eMembresia">Membresía pagada hasta</label>
+      <input id="eMembresia" class="form-control" type="date" value="@FormularioInvarianteFactory.ParaCampo(Model is null ? Membresia.Primera : Model.MembresiaHasta)">
+      <div class="form-text">Al día siguiente se bloquea. Vacía: no vence.</div></div>
   </div>
 
   <h3 class="h6 fw-semibold mt-4 mb-2">Tipo de sistema</h3>

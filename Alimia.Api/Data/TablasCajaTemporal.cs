@@ -4,7 +4,8 @@ namespace Alimia.Api.Data;
 
 /// <summary>
 /// TEMPORAL (dic-2026): crea CierresCaja y BasesCaja (BaseDatos/cierres_caja.sql), Empresas.PermiteEliminarVentas
-/// (BaseDatos/eliminar_ventas.sql) y las vistas del Punto de venta de cada empresa (BaseDatos/vistas_punto_venta.sql) al arrancar, porque tras la restauración del hosting no hay cómo ejecutar los scripts
+/// (BaseDatos/eliminar_ventas.sql) y las vistas del Punto de venta de cada empresa (BaseDatos/vistas_punto_venta.sql), Ventas.ClaveCobro
+/// (BaseDatos/clave_cobro.sql), Empresas.MembresiaHasta (BaseDatos/membresia_empresas.sql) y MovimientosCaja.FormaPago (BaseDatos/pagos_venta.sql) al arrancar, porque tras la restauración del hosting no hay cómo ejecutar los scripts
 /// desde fuera. Si ya existen no hace nada. Quitar esta clase y
 /// su llamada en Program.cs en cuanto las tablas estén en producción.
 /// </summary>
@@ -67,6 +68,25 @@ CROSS JOIN (VALUES ('puntoventa/vender'), ('puntoventa/entrada'), ('puntoventa/c
 WHERE m.Modulo = 'puntoventa'
   AND NOT EXISTS (SELECT 1 FROM dbo.EmpresasModulos x WHERE x.EmpresaId = m.EmpresaId AND x.Modulo LIKE 'puntoventa/%');
 
+IF COL_LENGTH('dbo.Ventas', 'ClaveCobro') IS NULL
+    ALTER TABLE dbo.Ventas ADD ClaveCobro UNIQUEIDENTIFIER NULL;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UQ_Ventas_Empresa_ClaveCobro' AND object_id = OBJECT_ID('dbo.Ventas'))
+    EXEC (N'CREATE UNIQUE INDEX UQ_Ventas_Empresa_ClaveCobro ON dbo.Ventas (EmpresaId, ClaveCobro) WHERE ClaveCobro IS NOT NULL;');
+
+IF COL_LENGTH('dbo.Empresas', 'MembresiaHasta') IS NULL
+BEGIN
+    ALTER TABLE dbo.Empresas ADD MembresiaHasta DATE NULL;
+    EXEC (N'
+        DECLARE @Hoy DATE = SYSDATETIME();
+        UPDATE e SET MembresiaHasta = DATEADD(MONTH, m.Meses + CASE WHEN DATEADD(MONTH, m.Meses, r.Dia) > @Hoy THEN 0 ELSE 1 END, r.Dia)
+        FROM dbo.Empresas e
+        CROSS APPLY (SELECT CAST(e.FechaCreacion AS DATE) AS Dia) r
+        CROSS APPLY (SELECT DATEDIFF(MONTH, r.Dia, @Hoy) AS Meses) m;');
+END;
+
+IF COL_LENGTH('dbo.MovimientosCaja', 'FormaPago') IS NULL
+    ALTER TABLE dbo.MovimientosCaja ADD FormaPago VARCHAR(15) NULL
+        CONSTRAINT CK_MovimientosCaja_FormaPago CHECK (FormaPago IN ('Efectivo', 'Transferencia', 'Tarjeta', 'Credito'));
 """;
 
     public static async Task CrearAsync(string? cadenaConexion, ILogger registro)

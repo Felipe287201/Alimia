@@ -55,6 +55,7 @@ public class MiSeguridadServicio : IMiSeguridadServicio
         var cantidadPasskeys = await _contexto.UsuarioPasskeys.CountAsync(p => p.UsuarioId == usuario.Id);
         var nivel = usuario.Rol?.NivelAcceso ?? 0;
         var empresaId = Http.User.EmpresaId();
+        var empresa = await _contexto.Empresas.Where(e => e.Id == empresaId).Select(e => new { e.Nombre, e.MembresiaHasta }).FirstOrDefaultAsync();
 
         var avisoPospuesto = usuario.PasskeyAviso == "MasTarde" && usuario.PasskeyAvisoHasta > DateTime.Now;
         // Las passkeys se agregan en Mi cuenta y seguridad, que es solo de Administrador y Desarrollador.
@@ -77,7 +78,8 @@ public class MiSeguridadServicio : IMiSeguridadServicio
                 : 0,
             (int)Sesiones.Inactividad.TotalMinutes,
             await _accesos.ModulosDeAsync(Http.User),
-            await _contexto.Empresas.Where(e => e.Id == empresaId).Select(e => e.Nombre).FirstOrDefaultAsync());
+            empresa?.Nombre,
+            empresa?.MembresiaHasta);
     }
 
     public async Task CambiarClaveAsync(CambiarClaveDto datos)

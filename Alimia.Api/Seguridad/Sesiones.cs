@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Alimia.Api.Controllers.Ayudantes;
 using Alimia.Api.Data;
+using Alimia.Api.Excepciones;
 using Alimia.Api.Models;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -51,7 +52,7 @@ public static class Politicas
 
     public static void Configurar(AuthorizationOptions opciones)
     {
-        // Por defecto todo exige sesión completa (sin clave temporal pendiente de cambio).
+        // Por defecto todo exige sesión completa (sin clave temporal pendiente de cambio y con la membresía al día).
         opciones.FallbackPolicy = SesionCompleta().Build();
         opciones.DefaultPolicy = opciones.FallbackPolicy;
 
@@ -82,7 +83,27 @@ public static class Politicas
     private static AuthorizationPolicyBuilder SesionCompleta(AuthorizationPolicyBuilder? constructor = null) =>
         (constructor ?? new AuthorizationPolicyBuilder())
             .RequireAuthenticatedUser()
-            .RequireAssertion(c => !c.User.HasClaim(Reclamos.DebeCambiarClave, "1"));
+            .RequireAssertion(c => !c.User.HasClaim(Reclamos.DebeCambiarClave, "1"))
+            .AddRequirements(new MembresiaAlDiaRequisito());
+}
+
+/// <summary>Exige que la empresa de la sesión tenga su membresía al día. Va en todas las páginas y la API (sesión completa).</summary>
+public class MembresiaAlDiaRequisito : IAuthorizationRequirement;
+
+public class MembresiaAlDiaManejador : AuthorizationHandler<MembresiaAlDiaRequisito>
+{
+    private readonly ContextoEmpresa _empresa;
+
+    public MembresiaAlDiaManejador(ContextoEmpresa empresa)
+    {
+        _empresa = empresa;
+    }
+
+    protected override Task HandleRequirementAsync(AuthorizationHandlerContext contexto, MembresiaAlDiaRequisito requisito)
+    {
+        if (!_empresa.MembresiaVencida) contexto.Succeed(requisito);
+        return Task.CompletedTask;
+    }
 }
 
 public class Sesiones
@@ -101,15 +122,23 @@ public class Sesiones
         opciones.SlidingExpiration = true;
         opciones.LoginPath = Paginas.Ingreso;
 
-        // La API responde 401/403; las páginas llevan al ingreso, a cambiar la clave temporal o al inicio.
+        // La API responde 401/403; las páginas llevan al ingreso, a cambiar la clave temporal, al letrero de membresía o al inicio.
         opciones.Events.OnRedirectToLogin = c =>
         {
             // Sin sesión válida: el navegador descarta páginas internas que haya guardado en caché.
             c.Response.Headers["Clear-Site-Data"] = "\"cache\"";
             return Responder(c, StatusCodes.Status401Unauthorized, Paginas.Ingreso);
         };
-        opciones.Events.OnRedirectToAccessDenied = c => Responder(c, StatusCodes.Status403Forbidden,
-            c.HttpContext.User.HasClaim(Reclamos.DebeCambiarClave, "1") ? Paginas.CambiarClave : Paginas.Inicio);
+        opciones.Events.OnRedirectToAccessDenied = c =>
+        {
+            if (c.HttpContext.User.HasClaim(Reclamos.DebeCambiarClave, "1"))
+                return Responder(c, StatusCodes.Status403Forbidden, Paginas.CambiarClave);
+            if (!c.HttpContext.RequestServices.GetRequiredService<ContextoEmpresa>().MembresiaVencida)
+                return Responder(c, StatusCodes.Status403Forbidden, Paginas.Inicio);
+            // Con la pantalla ya abierta, el JS muestra el motivo.
+            if (Paginas.EsDeDatos(c.Request)) throw new MembresiaVencidaException();
+            return Responder(c, StatusCodes.Status403Forbidden, Paginas.Membresia);
+        };
         opciones.Events.OnValidatePrincipal = ValidarAsync;
     }
 
@@ -122,7 +151,7 @@ public class Sesiones
 
     /// <summary>
     /// En cada petición confirma que el usuario siga activo, que su sello de seguridad no haya cambiado y que su
-    /// empresa no esté suspendida. Cambiar la clave o reiniciar los métodos cambia el sello y cierra las demás sesiones.
+    /// empresa no esté suspendida, y anota si su membresía venció (MembresiaAlDiaRequisito). Cambiar la clave o reiniciar los métodos cambia el sello y cierra las demás sesiones.
     /// </summary>
     private static async Task ValidarAsync(CookieValidatePrincipalContext contexto)
     {
@@ -139,14 +168,21 @@ public class Sesiones
         // El filtro por empresa ya descarta a quien no sea de la empresa de la sesión (salvo el Desarrollador, que es global).
         var actual = await bd.Usuarios.AsNoTracking()
             .Where(u => u.Id == id)
-            .Select(u => new { u.Activo, u.SelloSeguridad, EmpresaActiva = u.EmpresaId == null || bd.Empresas.Any(e => e.Id == u.EmpresaId && e.Activa) })
+            .Select(u => new
+            {
+                u.Activo, u.SelloSeguridad,
+                EmpresaActiva = u.EmpresaId == null || bd.Empresas.Any(e => e.Id == u.EmpresaId && e.Activa),
+                MembresiaHasta = bd.Empresas.Where(e => e.Id == u.EmpresaId).Select(e => e.MembresiaHasta).FirstOrDefault()
+            })
             .FirstOrDefaultAsync();
 
         if (actual is null || !actual.Activo || !actual.EmpresaActiva || actual.SelloSeguridad.ToString() != principal.FindFirstValue(Reclamos.Sello))
         {
             contexto.RejectPrincipal();
             await contexto.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            return;
         }
+        contexto.HttpContext.RequestServices.GetRequiredService<ContextoEmpresa>().MembresiaVencida = Membresia.Vencida(actual.MembresiaHasta);
     }
 
     /// <param name="empresaId">La del usuario; el Desarrollador (global) entra sin empresa o a la que escoja.</param>

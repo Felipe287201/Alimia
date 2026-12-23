@@ -20,6 +20,13 @@ public class ConflictoException : ExcepcionNegocio
     public ConflictoException(string mensaje) : base(mensaje) { }
 }
 
+/// <summary>Otra persona movió las existencias de lo mismo mientras se guardaba: no se guardó nada.</summary>
+public class ExistenciasCambiaronException : ConflictoException
+{
+    public ExistenciasCambiaronException()
+        : base("Las existencias acaban de cambiar: otra persona movió lo mismo. No se guardó nada; intenta de nuevo.") { }
+}
+
 public class ReglaNegocioException : ExcepcionNegocio
 {
     public ReglaNegocioException(string mensaje) : base(mensaje) { }
@@ -41,6 +48,13 @@ public class IngresoVencidoException : ExcepcionNegocio
 {
     public IngresoVencidoException(string mensaje = "Tu verificación venció. Vuelve a escribir tu contraseña.")
         : base(mensaje) { }
+}
+
+/// <summary>La empresa no ha renovado su membresía: no puede usar Alimia hasta que lo haga.</summary>
+public class MembresiaVencidaException : ExcepcionNegocio
+{
+    public MembresiaVencidaException()
+        : base("La membresía de la empresa venció y el servicio está en pausa. No se guardó nada; al renovarla se activa de nuevo.") { }
 }
 
 public class AccesoDenegadoException : ExcepcionNegocio

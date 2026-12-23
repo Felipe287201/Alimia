@@ -44,6 +44,7 @@ public static class EventosAuditoria
     public const string EmpresaEntrada = "EmpresaEntrada";
     public const string EmpresaSalida = "EmpresaSalida";
     public const string EmpresaEditada = "EmpresaEditada";
+    public const string EmpresaRenovada = "EmpresaRenovada";
 }
 
 public class Auditoria

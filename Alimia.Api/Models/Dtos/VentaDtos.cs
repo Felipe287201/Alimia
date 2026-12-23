@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 
 namespace Alimia.Api.Models.Dtos;
 
@@ -31,6 +32,10 @@ public class RegistrarVentaDto
     /// <summary>Transferencia o tarjeta: a qué cuenta llegó la plata (vacío si no hay cuentas creadas).</summary>
     public int? CuentaId { get; set; }
 
+    /// <summary>Si pagó con varias formas (solo Punto de venta): cuánto con cada una. Vacío: todo con FormaPago.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<PagoVentaDto> Pagos { get; set; } = [];
+
     [StringLength(250, ErrorMessage = "La observación admite hasta 250 caracteres.")]
     public string? Observacion { get; set; }
 
@@ -46,11 +51,32 @@ public class RegistrarVentaDto
     /// <summary>Quién vendió (Punto de venta, equipo compartido); vacío: quien tiene la sesión.</summary>
     public int? VendedorId { get; set; }
 
+    /// <summary>Identifica el cobro (solo lo pone el Punto de venta): repetirlo devuelve la misma venta.</summary>
+    [JsonIgnore]
+    public Guid? ClaveCobro { get; set; }
+
     /// <summary>Lo que se le rebaja al cliente (Punto de venta); no puede pasar del valor de lo que se lleva.</summary>
     [Range(typeof(decimal), "0", "9999999999", ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true,
         ErrorMessage = "El descuento no puede ser negativo.")]
     public decimal Descuento { get; set; }
 }
+
+/// <summary>Una parte de lo que pagó el cliente.</summary>
+public class PagoVentaDto
+{
+    [EnumDataType(typeof(FormaPago), ErrorMessage = "Elige cómo pagó.")]
+    public FormaPago FormaPago { get; set; }
+
+    [Range(typeof(decimal), "1", "9999999999", ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true,
+        ErrorMessage = "Escribe cuánto pagó con cada forma de pago.")]
+    public decimal Valor { get; set; }
+
+    /// <summary>Transferencia o tarjeta: a qué cuenta llegó.</summary>
+    public int? CuentaId { get; set; }
+}
+
+/// <summary>Cuánto se pagó (o se devolvió) con una forma de pago.</summary>
+public record PagoDto(FormaPago FormaPago, decimal Valor);
 
 public class LineaInsumoVentaDto
 {
@@ -81,15 +107,16 @@ public class LineaVentaDto
 public record VentaRegistradaDto(int Id, string Cliente, decimal Total, FormaPago FormaPago);
 
 /// <summary>Venta en la lista del día.</summary>
-public record VentaDto(int Id, DateTime FechaVenta, string Cliente, string Vendedor, FormaPago FormaPago, decimal Total, bool Anulada);
+public record VentaDto(int Id, DateTime FechaVenta, string Cliente, string Vendedor, IReadOnlyList<PagoDto> Pagos, decimal Total, bool Anulada);
 
 /// <summary>
 /// Una venta con lo que se vendió y, si se anuló, quién, cuándo y por qué. RutaDel: si salió de una planilla de ruta,
 /// su día. CambioDeVentaId y SaldoCambio: si es un cambio, de qué tiquete y cuánto valía lo devuelto; su Total es solo la
 /// diferencia que pagó el cliente (lo que cuenta como vendido). Descuento: lo que se le rebajó (Total ya lo trae restado).
+/// Pagos: con qué se pagó, sin lo devuelto (siempre trae al menos uno).
 /// </summary>
 public record VentaDetalleDto(
-    int Id, DateTime FechaVenta, string Cliente, string Vendedor, FormaPago FormaPago, decimal Total,
+    int Id, DateTime FechaVenta, string Cliente, string Vendedor, IReadOnlyList<PagoDto> Pagos, decimal Total,
     string? Observacion, IReadOnlyList<LineaVentaDetalleDto> Lineas,
     bool Anulada, DateTime? FechaAnulacion, string? AnuladaPor, string? MotivoAnulacion, DateOnly? RutaDel,
     int? CambioDeVentaId, decimal SaldoCambio, decimal Descuento)
@@ -118,7 +145,7 @@ public class DevolverVentaDto
 }
 
 /// <summary>Un tiquete para devolver: cada prenda con lo vendido, lo ya devuelto y su precio.</summary>
-public record VentaParaDevolverDto(int Id, DateTime FechaVenta, FormaPago FormaPago, IReadOnlyList<LineaParaDevolverDto> Lineas);
+public record VentaParaDevolverDto(int Id, DateTime FechaVenta, IReadOnlyList<PagoDto> Pagos, IReadOnlyList<LineaParaDevolverDto> Lineas);
 
 public record LineaParaDevolverDto(int ProductoId, string Codigo, string Nombre, decimal Vendidas, decimal Devueltas, decimal PrecioUnitario)
 {
@@ -126,7 +153,7 @@ public record LineaParaDevolverDto(int ProductoId, string Codigo, string Nombre,
 }
 
 /// <summary>Lo que se le devolvió al cliente y por dónde (como pagó).</summary>
-public record DevolucionRegistradaDto(decimal Valor, FormaPago FormaPago);
+public record DevolucionRegistradaDto(decimal Valor, IReadOnlyList<PagoDto> Pagos);
 
 public class AnularVentaDto
 {

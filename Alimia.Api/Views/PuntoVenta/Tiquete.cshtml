@@ -45,7 +45,17 @@
     <div class="d-flex justify-content-between"><span>Cambio del N.º @devuelta</span><span>-@Formatos.Pesos(v.SaldoCambio)</span></div>
     <div class="d-flex justify-content-between tiquete-total"><span>PAGÓ</span><span>@Formatos.Pesos(v.Total)</span></div>
   }
-  <div class="d-flex justify-content-between"><span>Pago</span><span>@ReglasVentas.Nombre(v.FormaPago)</span></div>
+  @if (v.Pagos is [var pago])
+  {
+    <div class="d-flex justify-content-between"><span>Pago</span><span>@ReglasVentas.Nombre(pago.FormaPago)</span></div>
+  }
+  else
+  {
+    @foreach (var parte in v.Pagos)
+    {
+      <div class="d-flex justify-content-between"><span>Pago @ReglasVentas.Nombre(parte.FormaPago)</span><span>@Formatos.Pesos(parte.Valor)</span></div>
+    }
+  }
   @if (Model.Recibido is { } recibido && Model.Cambio is { } cambio)
   {
     <div class="d-flex justify-content-between"><span>Recibido</span><span>@Formatos.Pesos(recibido)</span></div>

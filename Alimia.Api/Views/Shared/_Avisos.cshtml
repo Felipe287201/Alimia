@@ -1,8 +1,14 @@
-@* Avisos bajo el título de cada página interna: solicitudes de seguridad pendientes y la invitación a crear una passkey. *@
+@* Avisos bajo el título de cada página interna: la membresía de la empresa por vencer (a su administrador), solicitudes de seguridad pendientes y la invitación a crear una passkey. *@
 @{
     var sesion = (SesionDto)ViewData[DatosSesionFiltro.Clave]!;
     var pendientes = sesion.SolicitudesPendientes;
     var enSeguridad = ViewContext.RouteData.Values["controller"]!.ToString() == "Seguridad";
+}
+@if (sesion.NivelAcceso == NivelesAcceso.Total && Membresia.PorVencer(sesion.MembresiaHasta))
+{
+  <div class="alert alert-warning">
+    ⚠️ <strong>Tu membresía de Alimia vence @Membresia.Cuando(sesion.MembresiaHasta!.Value)</strong> (@Formatos.Dia(sesion.MembresiaHasta.Value)). Renuévala para que el servicio no se detenga.
+  </div>
 }
 @if (pendientes > 0)
 {

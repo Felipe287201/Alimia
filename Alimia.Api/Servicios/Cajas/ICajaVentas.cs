@@ -7,13 +7,20 @@ public interface ICajaVentas
 {
     /// <summary>Las cuentas a donde puede llegar una transferencia o un pago con tarjeta.</summary>
     Task<IReadOnlyList<CajaOpcionDto>> ListarCuentasAsync(CancellationToken cancelacion);
-    /// <summary>De contado: entra a su caja. A crédito no hace nada. Lleva el total ya calculado.</summary>
-    Task RegistrarVentaAsync(Venta venta, int? cuentaId);
+    /// <summary>
+    /// De contado: entra a su caja. A crédito no hace nada. Lleva el total ya calculado. Con varias formas de pago, cada
+    /// parte entra a la suya y entre todas deben sumar el total; sin <paramref name="pagos"/>, todo va con la de la venta.
+    /// </summary>
+    Task RegistrarVentaAsync(Venta venta, int? cuentaId, IReadOnlyList<PagoVentaDto> pagos);
+    /// <summary>Con qué se pagó cada venta, sin lo devuelto. Las que no movieron plata (a crédito, cambio por el mismo valor) no salen.</summary>
+    Task<IReadOnlyDictionary<int, IReadOnlyList<PagoDto>>> PagosAsync(IReadOnlyCollection<int> ventaIds, CancellationToken cancelacion);
     /// <summary>
     /// Le devuelve la plata al cliente por donde pagó: en efectivo, de la caja de quien la devuelve; por transferencia o
-    /// tarjeta, de la cuenta a la que entró.
+    /// tarjeta, de la cuenta a la que entró. Si ese tiquete no movió plata (un cambio por el mismo valor), por donde se pagó
+    /// el tiquete original. Si pagó con varias formas, primero se devuelve lo que pagó en efectivo y lo demás por las otras.
     /// </summary>
-    Task DevolverPlataAsync(Venta venta, decimal valor);
+    /// <returns>Cuánto se le devuelve por cada forma de pago.</returns>
+    Task<IReadOnlyList<PagoDto>> DevolverPlataAsync(Venta venta, decimal valor);
     /// <summary>
     /// Planilla cerrada (con su total): lo transferido entra a cada cuenta y el resto, en efectivo, a la caja del
     /// vendedor; los gastos de la ruta salen de esa caja. Entre transferencias y gastos no pueden pasar del total.

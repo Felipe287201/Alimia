@@ -21,6 +21,7 @@ public class ManejadorExcepcionesGlobal : IExceptionHandler
         ReglaNegocioException => (StatusCodes.Status400BadRequest, "Regla de negocio no cumplida"),
         CredencialesInvalidasException => (StatusCodes.Status401Unauthorized, "No se pudo iniciar sesión"),
         IngresoVencidoException => (StatusCodes.Status401Unauthorized, "Verificación vencida"),
+        MembresiaVencidaException => (StatusCodes.Status402PaymentRequired, "Membresía vencida"),
         AccesoDenegadoException => (StatusCodes.Status403Forbidden, "Acceso denegado"),
         DemasiadosIntentosException => (StatusCodes.Status429TooManyRequests, "Demasiados intentos"),
         _ => (StatusCodes.Status500InternalServerError, "Error interno del servidor")

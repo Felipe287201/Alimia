@@ -9,6 +9,8 @@ public static class Paginas
     public const string Ingreso = "/autenticacion/login";
     public const string CambiarClave = "/autenticacion/cambiar-clave";
     public const string Salir = "/autenticacion/salir";
+    /// <summary>Letrero de membresía vencida.</summary>
+    public const string Membresia = "/membresia";
     public const string Error = "/error";
 
     /// <summary>La envía html() de comun.js al pedir una vista parcial: se responde como la API (401, 403, JSON de error).</summary>

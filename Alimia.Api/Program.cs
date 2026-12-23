@@ -83,6 +83,7 @@ builder.Services.AddScoped<PoliticaClaves>();
 builder.Services.AddScoped<ConfiguracionSeguridad>();
 builder.Services.AddScoped<Auditoria>();
 builder.Services.AddScoped<AccesosModulos>();
+builder.Services.AddScoped<IAuthorizationHandler, MembresiaAlDiaManejador>();
 builder.Services.AddScoped<IAuthorizationHandler, AccesoModuloManejador>();
 builder.Services.AddScoped<IAuthorizationHandler, InventarioPuntoVentaManejador>();
 builder.Services.AddScoped<IAuthorizationHandler, EliminarVentasManejador>();

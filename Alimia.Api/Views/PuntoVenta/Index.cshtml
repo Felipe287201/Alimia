@@ -526,16 +526,43 @@ var hoy = FormularioInvarianteFactory.ParaCampo(Model.VentasVendedor.Desde);
         <input id="descuento" class="form-control" type="text" inputmode="numeric" data-pesos autocomplete="off" placeholder="Opcional: si se le rebaja">
       </div>
     </div>
-    <span class="form-label small fw-semibold d-block mb-1">Cómo pagó *</span>
-    <div class="btn-group w-100 mb-3" role="group" aria-label="Cómo pagó">
+    <span class="form-label small fw-semibold d-block mb-1">Cómo pagó * <span class="fw-normal text-body-secondary">(puedes marcar varias)</span></span>
+    <div class="btn-group w-100 mb-3" role="group" aria-label="Cómo pagó: puedes marcar varias">
       @foreach (var forma in PuntoVentaVista.FormasPago)
       {
-        <input type="radio" class="btn-check" name="formaPago" id="pago-@forma" value="@forma" checked="@(forma == FormaPago.Efectivo)">
+        <input type="checkbox" class="btn-check" name="formaPago" id="pago-@forma" value="@forma" checked="@(forma == FormaPago.Efectivo)">
         <label class="btn btn-outline-primary" for="pago-@forma">@ReglasVentas.Nombre(forma)</label>
       }
     </div>
+    @* Una fila por forma marcada: cuánto pagó con ella (solo si marcó varias) y, si no es efectivo, a qué cuenta llegó. *@
+    @foreach (var forma in PuntoVentaVista.FormasPago)
+    {
+      <div class="row g-2 mb-3 parte-pago" data-forma="@forma" hidden>
+        <div class="col-12 col-sm parte-valor">
+          <label class="form-label small fw-semibold mb-1" for="valor-@forma">¿Cuánto en @ReglasVentas.Nombre(forma).ToLower()? *</label>
+          <div class="input-group">
+            <span class="input-group-text">$</span>
+            <input id="valor-@forma" class="form-control" type="text" inputmode="numeric" data-pesos autocomplete="off" required
+                   data-minimo="1" data-error="Escribe cuánto pagó en @ReglasVentas.Nombre(forma).ToLower().">
+          </div>
+        </div>
+        @if (forma != FormaPago.Efectivo && Model.Cuentas.Count > 0)
+        {
+          <div class="col-12 col-sm">
+            <label class="form-label small fw-semibold mb-1" for="cuenta-@forma">¿A qué cuenta llegó? *</label>
+            <select id="cuenta-@forma" class="form-select" required data-error="Elige a qué cuenta llegó la plata.">
+              <option value="">Elige…</option>
+              @foreach (var c in Model.Cuentas)
+              {
+                <option value="@c.Id">@c.Nombre</option>
+              }
+            </select>
+          </div>
+        }
+      </div>
+    }
     <div id="grupoRecibido">
-      <label class="form-label small fw-semibold mb-1" for="recibido">¿Con cuánto paga?</label>
+      <label class="form-label small fw-semibold mb-1" for="recibido">¿Con cuánto paga en efectivo?</label>
       <input id="recibido" class="form-control form-control-lg" type="text" inputmode="numeric" data-pesos autocomplete="off" placeholder="Opcional: para calcular el cambio">
       <div class="d-flex flex-wrap gap-2 mt-2" role="group" aria-label="Billetes comunes">
         @foreach (var billete in PuntoVentaVista.BilletesComunes)
@@ -545,19 +572,6 @@ var hoy = FormularioInvarianteFactory.ParaCampo(Model.VentasVendedor.Desde);
       </div>
       <div class="fs-5 mt-2" id="cambio" hidden>Cambio: <strong id="valorCambio"></strong></div>
     </div>
-    @if (Model.Cuentas.Count > 0)
-    {
-      <div id="grupoCuenta" hidden>
-        <label class="form-label small fw-semibold mb-1" for="cuentaVenta">¿A qué cuenta llegó? *</label>
-        <select id="cuentaVenta" class="form-select" required data-error="Elige a qué cuenta llegó la plata.">
-          <option value="">Elige…</option>
-          @foreach (var c in Model.Cuentas)
-          {
-            <option value="@c.Id">@c.Nombre</option>
-          }
-        </select>
-      </div>
-    }
     <div id="cobrarMensaje" class="alert d-none mt-3" role="alert"></div>
   </div>
   <div class="modal-footer">

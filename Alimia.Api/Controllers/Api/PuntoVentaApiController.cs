@@ -48,7 +48,7 @@ public class PuntoVentaApiController : ControllerBase
     public async Task<ActionResult<AvisoDto>> Devolver(DevolverVentaDto datos)
     {
         var devolucion = await _puntoVentaServicio.DevolverAsync(datos);
-        return Ok(new AvisoDto($"Devuélvele {Formatos.Pesos(devolucion.Valor)} ({ReglasVentas.Nombre(devolucion.FormaPago)})."));
+        return Ok(new AvisoDto($"Devuélvele {Formatos.Pesos(devolucion.Valor)} ({ReglasVentas.Detalle(devolucion.Pagos)})."));
     }
 
     /// <summary>Caja: registra o corrige la base (el efectivo con que se abre la caja) y quién la tiene.</summary>
@@ -64,6 +64,12 @@ public class PuntoVentaApiController : ControllerBase
     [HttpPost("caja/cierres")]
     [VistaPuntoVenta(VistasPuntoVenta.Caja)]
     public async Task<ActionResult<CierreRegistradoDto>> CerrarCaja() => Ok(new CierreRegistradoDto(await _cierreCajaServicio.CerrarAsync()));
+
+    /// <summary>Caja: cierra el turno de un día anterior que quedó sin cerrar y lo devuelve para imprimirlo.</summary>
+    [HttpPost("caja/cierres/pendiente")]
+    [VistaPuntoVenta(VistasPuntoVenta.Caja)]
+    public async Task<ActionResult<CierreRegistradoDto>> CerrarPendiente(CerrarPendienteDto datos) =>
+        Ok(new CierreRegistradoDto(await _cierreCajaServicio.CerrarPendienteAsync(datos)));
 
     [HttpPost("prendas")]
     [VistaPuntoVenta(VistasPuntoVenta.Entrada)]

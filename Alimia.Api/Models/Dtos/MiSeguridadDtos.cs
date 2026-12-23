@@ -25,7 +25,8 @@ public record SesionDto(
     int SolicitudesPendientes,
     int MinutosInactividad,
     IReadOnlyList<string> Modulos,
-    string? Empresa);
+    string? Empresa,
+    DateOnly? MembresiaHasta);
 
 public record PasskeyDto(int Id, string Nombre, DateTime FechaCreacion, DateTime? FechaUltimoUso);
 

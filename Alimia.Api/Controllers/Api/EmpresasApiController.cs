@@ -27,6 +27,9 @@ public class EmpresasApiController : ControllerBase
         return NoContent();
     }
 
+    [HttpPost("{id:int}/renovar")]
+    public async Task<ActionResult<MembresiaRenovadaDto>> Renovar(int id) => Ok(await _empresaServicio.RenovarAsync(id));
+
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Eliminar(int id)
     {

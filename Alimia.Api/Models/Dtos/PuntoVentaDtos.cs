@@ -22,6 +22,9 @@ public class VenderDto
     /// <summary>Transferencia o tarjeta: a qué cuenta llegó la plata (vacío si no hay cuentas creadas).</summary>
     public int? CuentaId { get; set; }
 
+    /// <summary>Si pagó con varias formas: cuánto con cada una (suman lo que paga). Vacío: todo con FormaPago.</summary>
+    public List<PagoVentaDto> Pagos { get; set; } = [];
+
     [MinLength(1, ErrorMessage = "Escanea al menos una prenda.")]
     public List<LineaInsumoVentaDto> Lineas { get; set; } = [];
 
@@ -36,6 +39,9 @@ public class VenderDto
 
     /// <summary>Si es un cambio: lo que el cliente devuelve de otro tiquete (se descuenta de lo que paga).</summary>
     public DevolverVentaDto? Cambio { get; set; }
+
+    /// <summary>Identifica este cobro: si se repite porque se cayó la red, no se guarda otra venta.</summary>
+    public Guid? Clave { get; set; }
 }
 
 public record VentaPuntoDto(int Id);
@@ -214,7 +220,9 @@ public class EditarPrendaDto
 /// <summary>Tiquete de la venta para el cliente.</summary>
 public record TiqueteDto(string Empresa, string? Nit, VentaDetalleDto Venta, decimal? Recibido)
 {
-    public decimal? Cambio => Recibido is { } recibido && recibido >= Venta.Total ? recibido - Venta.Total : null;
+    /// <summary>Lo que se le dio de vueltas: lo recibido menos la parte que pagó en efectivo.</summary>
+    public decimal? Cambio => Recibido is { } recibido && Venta.Pagos.FirstOrDefault(p => p.FormaPago == FormaPago.Efectivo) is { } efectivo
+        && recibido >= efectivo.Valor ? recibido - efectivo.Valor : null;
 }
 
 /// <summary>Ventas de cada uno de los últimos días, lo vendido hoy y en el mes, y quién y qué vende más (hoy, al abrir).</summary>
@@ -326,7 +334,21 @@ public class BaseCajaDto
 /// <summary>La caja abierta: desde el último cierre de hoy (o el comienzo del día) y lo que lleva vendido.</summary>
 /// <param name="EncargadoId">Quién tiene la caja; null si aún no se ha guardado la base.</param>
 /// <param name="Personas">Quiénes pueden tenerla.</param>
-public record CajaAbiertaDto(DateTime Desde, CuentasCajaDto Cuentas, int? EncargadoId, IReadOnlyList<OpcionVendedorDto> Personas);
+/// <param name="Pendiente">Turno de un día anterior que nadie cerró; null si no hay.</param>
+public record CajaAbiertaDto(DateTime Desde, CuentasCajaDto Cuentas, int? EncargadoId, IReadOnlyList<OpcionVendedorDto> Personas,
+    TurnoPendienteDto? Pendiente);
+
+/// <summary>Un turno de un día anterior que quedó sin cerrar.</summary>
+/// <param name="EncargadoId">Quién tenía la caja; null si ese día nadie guardó la base.</param>
+public record TurnoPendienteDto(DateOnly Dia, CuentasCajaDto Cuentas, int? EncargadoId);
+
+public class CerrarPendienteDto
+{
+    public DateOnly Dia { get; set; }
+
+    [Range(1, int.MaxValue, ErrorMessage = "Elige quién tenía la caja.")]
+    public int EncargadoId { get; set; }
+}
 
 /// <summary>Un cierre guardado: lo que se vendió en su periodo y quién tenía la caja.</summary>
 public record CierreCajaDto(int Id, DateTime Desde, DateTime FechaCierre, string Encargado, CuentasCajaDto Cuentas);
@@ -337,10 +359,11 @@ public record CierreRegistradoDto(int Id);
 public record TurnoCajaDto(int Id, DateTime Desde, DateTime Hasta, string Encargado);
 
 /// <summary>Lo que contó el cierre y se eliminó después, por forma de pago (el cierre guardado no cambia).</summary>
-public record EliminadoCierreDto(FormaPago FormaPago, int Ventas, decimal Valor);
+public record EliminadoCierreDto(FormaPago FormaPago, decimal Valor);
 
 /// <summary>Tiquete del cierre, para la impresora POS.</summary>
-public record TiqueteCierreDto(string Empresa, CierreCajaDto Cierre, IReadOnlyList<EliminadoCierreDto> Eliminado)
+/// <param name="VentasEliminadas">Cuántas ventas son (una pagada con varias formas cuenta una vez).</param>
+public record TiqueteCierreDto(string Empresa, CierreCajaDto Cierre, IReadOnlyList<EliminadoCierreDto> Eliminado, int VentasEliminadas)
 {
     public decimal TotalCorregido => Cierre.Cuentas.Total - Eliminado.Sum(e => e.Valor);
 }

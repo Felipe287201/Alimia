@@ -26,11 +26,11 @@
   <div class="d-flex justify-content-between"><span>Transferencia</span><span>@Formatos.Pesos(cuentas.Transferencias)</span></div>
   <div class="d-flex justify-content-between"><span>Tarjeta</span><span>@Formatos.Pesos(cuentas.Tarjetas)</span></div>
   <div class="tiquete-linea-punteada"></div>
-  <div class="d-flex justify-content-between tiquete-total"><span>TOTAL VENDIDO HOY</span><span>@Formatos.Pesos(cuentas.Total)</span></div>
+  <div class="d-flex justify-content-between tiquete-total"><span>TOTAL VENDIDO</span><span>@Formatos.Pesos(cuentas.Total)</span></div>
   @if (Model.Eliminado.Count > 0)
   {
     <div class="tiquete-linea-punteada"></div>
-    <div class="tiquete-item">Eliminado después del cierre (@Formatos.Plural(Model.Eliminado.Sum(e => e.Ventas), "venta"))</div>
+    <div class="tiquete-item">Eliminado después del cierre (@Formatos.Plural(Model.VentasEliminadas, "venta"))</div>
     @foreach (var e in Model.Eliminado)
     {
       <div class="d-flex justify-content-between"><span>@ReglasVentas.Nombre(e.FormaPago)</span><span>@Formatos.Pesos(-e.Valor)</span></div>

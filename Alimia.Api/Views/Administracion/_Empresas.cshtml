@@ -1,5 +1,13 @@
 @model EmpresasVista
 @* Empresas cliente: la de la sesión dice «Estás aquí»; las demás, «Entrar» y la papelera (no se elimina en la que se está). *@
+@functions {
+    private static string TiempoDeUso(int meses) => meses switch
+    {
+        0 => "menos de un mes de uso",
+        1 => "1 mes de uso",
+        _ => $"{meses} meses de uso"
+    };
+}
 @if (Model.Lista.Count == 0)
 {
   <p class="small text-body-secondary mb-0">Aún no hay empresas. Crea la primera con «Nueva empresa».</p>
@@ -10,32 +18,52 @@ else
     @foreach (var e in Model.Lista)
     {
       var actual = e.Id == Model.Actual;
+      var vencida = Membresia.Vencida(e.MembresiaHasta);
+      var porVencer = Membresia.PorVencer(e.MembresiaHasta);
       <li class="list-group-item d-flex flex-wrap align-items-center gap-2 px-0">
         <div class="min-w-0 me-auto">
-          <div class="fw-semibold text-truncate">@e.Nombre</div>
-          <div class="small text-body-secondary">@(e.Nit is null ? "" : $"NIT {e.Nit} · ")Desde @Formatos.Dia(DateOnly.FromDateTime(e.FechaCreacion))</div>
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <span class="fw-semibold text-truncate">@e.Nombre</span>
+            <span class="badge bg-secondary-subtle text-secondary-emphasis">@ReglasEmpresa.Nombre(e.TipoSistema)</span>
+            @if (vencida)
+            {
+              <span class="badge bg-danger-subtle text-danger-emphasis">Membresía vencida</span>
+            }
+            else if (porVencer)
+            {
+              <span class="badge bg-warning-subtle text-warning-emphasis">Vence @Membresia.Cuando(e.MembresiaHasta!.Value)</span>
+            }
+            @if (!e.Activa)
+            {
+              <span class="badge bg-danger-subtle text-danger-emphasis">Suspendida</span>
+            }
+            @if (actual)
+            {
+              <span class="badge bg-success-subtle text-success-emphasis">Estás aquí</span>
+            }
+          </div>
+          <div class="small text-body-secondary">@(e.Nit is null ? "" : $"NIT {e.Nit} · ")Registrada el @Formatos.Dia(DateOnly.FromDateTime(e.FechaCreacion)) · @TiempoDeUso(Membresia.MesesDeUso(e.FechaCreacion))</div>
+          <div class="small text-body-secondary">@(e.MembresiaHasta is { } hasta ? $"Membresía pagada hasta el {Formatos.Dia(hasta)}" : "Membresía sin vencimiento")</div>
         </div>
-        <span class="badge bg-secondary-subtle text-secondary-emphasis">@ReglasEmpresa.Nombre(e.TipoSistema)</span>
-        @if (!e.Activa)
-        {
-          <span class="badge bg-danger-subtle text-danger-emphasis">Suspendida</span>
-        }
-        @if (actual)
-        {
-          <span class="badge bg-success-subtle text-success-emphasis">Estás aquí</span>
-        }
-        else
-        {
-          <button class="btn btn-sm btn-outline-primary" type="button" data-empresa="entrar" data-id="@e.Id" data-nombre="@e.Nombre">Entrar</button>
-        }
-        <button class="btn btn-sm btn-outline-secondary" type="button" data-empresa="editar" data-id="@e.Id" title="Editar" aria-label="Editar @e.Nombre"><icono nombre="lapiz" /></button>
-        <button class="btn btn-sm @(e.Activa ? "btn-outline-danger" : "btn-outline-secondary")" type="button"
-                data-empresa="@(e.Activa ? "suspender" : "reactivar")" data-id="@e.Id" data-nombre="@e.Nombre">@(e.Activa ? "Suspender" : "Reactivar")</button>
-        @if (!actual)
-        {
-          <button class="btn btn-sm btn-outline-danger" type="button" data-empresa="eliminar" data-id="@e.Id" data-nombre="@e.Nombre"
-                  title="Eliminar" aria-label="Eliminar @e.Nombre"><icono nombre="papelera" /></button>
-        }
+        <div class="d-flex flex-wrap gap-2">
+          @if (e.MembresiaHasta is { } vence)
+          {
+            <button class="btn btn-sm @(vencida || porVencer ? "btn-primary" : "btn-outline-primary")" type="button" data-empresa="renovar" data-id="@e.Id"
+                    data-nombre="@e.Nombre" data-hasta="@Formatos.Dia(Membresia.Siguiente(vence))">Renovar</button>
+          }
+          @if (!actual)
+          {
+            <button class="btn btn-sm btn-outline-primary" type="button" data-empresa="entrar" data-id="@e.Id" data-nombre="@e.Nombre">Entrar</button>
+          }
+          <button class="btn btn-sm btn-outline-secondary" type="button" data-empresa="editar" data-id="@e.Id" title="Editar" aria-label="Editar @e.Nombre"><icono nombre="lapiz" /></button>
+          <button class="btn btn-sm @(e.Activa ? "btn-outline-danger" : "btn-outline-secondary")" type="button"
+                  data-empresa="@(e.Activa ? "suspender" : "reactivar")" data-id="@e.Id" data-nombre="@e.Nombre">@(e.Activa ? "Suspender" : "Reactivar")</button>
+          @if (!actual)
+          {
+            <button class="btn btn-sm btn-outline-danger" type="button" data-empresa="eliminar" data-id="@e.Id" data-nombre="@e.Nombre"
+                    title="Eliminar" aria-label="Eliminar @e.Nombre"><icono nombre="papelera" /></button>
+          }
+        </div>
       </li>
     }
   </ul>
