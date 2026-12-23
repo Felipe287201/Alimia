@@ -70,7 +70,7 @@ public record PrendasDiaVista(PrendasDiaDto Dia, IReadOnlyList<TurnoCajaDto> Tur
     public string? EliminadoDespues(TurnoCajaDto? turno)
     {
         var ventas = Renglones.Where(r => turno is not null && r.Turno == turno).Select(r => r.Eliminada).OfType<VentaEliminadaDto>()
-            .Where(e => e.FechaEliminada >= turno!.Hasta && e.FormaPago != FormaPago.Credito).ToList();
+            .Where(e => e.FechaEliminada >= turno!.Hasta && !e.Formas.Contains(FormaPago.Credito)).ToList();
         return ventas.Count == 0 ? null
             : $"Eliminado después del cierre: {Formatos.Plural(ventas.Count, "venta")} · {Formatos.Pesos(-ventas.Sum(e => e.Valor))}";
     }

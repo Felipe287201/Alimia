@@ -527,11 +527,13 @@ var hoy = FormularioInvarianteFactory.ParaCampo(Model.VentasVendedor.Desde);
       </div>
     </div>
     <span class="form-label small fw-semibold d-block mb-1">Cómo pagó * <span class="fw-normal text-body-secondary">(puedes marcar varias)</span></span>
-    <div class="btn-group w-100 mb-3" role="group" aria-label="Cómo pagó: puedes marcar varias">
+    <div class="d-flex flex-wrap column-gap-3 row-gap-2 mb-3" role="group" aria-label="Cómo pagó: puedes marcar varias">
       @foreach (var forma in PuntoVentaVista.FormasPago)
       {
-        <input type="checkbox" class="btn-check" name="formaPago" id="pago-@forma" value="@forma" checked="@(forma == FormaPago.Efectivo)">
-        <label class="btn btn-outline-primary" for="pago-@forma">@ReglasVentas.Nombre(forma)</label>
+        <div class="form-check mb-0">
+          <input type="checkbox" class="form-check-input" name="formaPago" id="pago-@forma" value="@forma" checked="@(forma == FormaPago.Efectivo)">
+          <label class="form-check-label" for="pago-@forma">@ReglasVentas.Nombre(forma)</label>
+        </div>
       }
     </div>
     @* Una fila por forma marcada: cuánto pagó con ella (solo si marcó varias) y, si no es efectivo, a qué cuenta llegó. *@

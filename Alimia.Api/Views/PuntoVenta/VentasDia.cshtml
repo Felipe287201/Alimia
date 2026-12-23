@@ -38,6 +38,7 @@
       <div class="tiquete-bloque">
         <div class="tiquete-item">@p.Prenda</div>
         <div>@Formatos.Hora(p.Fecha) · N.º @p.VentaId · @p.Vendedor</div>
+        <div>Pago: @ReglasVentas.Nombres(p.Formas)</div>
         <div class="d-flex justify-content-between"><span>@Formatos.Numero(p.Cantidad) × @Formatos.Pesos(p.Precio)</span><span>@Formatos.Pesos(p.Cantidad * p.Precio)</span></div>
         @if (p.Descuento > 0)
         {

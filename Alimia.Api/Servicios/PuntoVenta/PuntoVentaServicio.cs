@@ -274,16 +274,26 @@ public class PuntoVentaServicio : IPuntoVentaServicio
                     l.Cantidad - l.CantidadDevuelta, l.PrecioUnitario, l.Venta.Vendedor!.Nombres + " " + l.Venta.Vendedor.Apellidos, 0),
                 l.Venta.Descuento, l.Venta.Total,
                 l.Venta.Insumos.Sum(i => i.Cantidad * i.PrecioUnitario) + l.Venta.Lineas.Sum(r => r.Cantidad * r.PrecioUnitario),
-                l.Venta.CambioDeVentaId != null || _contexto.Ventas.Any(v => v.CambioDeVentaId == l.VentaId)))
+                l.Venta.CambioDeVentaId != null || _contexto.Ventas.Any(v => v.CambioDeVentaId == l.VentaId), l.Venta.FormaPago))
             .ToListAsync(cancelacion);
-        var prendas = lineas.GroupBy(l => l.Prenda.VentaId).SelectMany(ConDescuento).ToList();
+        var pagos = await _caja.PagosAsync(lineas.Select(l => l.Prenda.VentaId).Distinct().ToList(), cancelacion);
+        var prendas = lineas.GroupBy(l => l.Prenda.VentaId).SelectMany(venta =>
+        {
+            var formas = FormasDe(pagos, venta.Key, venta.First().FormaPago);
+            return ConDescuento(venta).Select(p => p with { Formas = formas });
+        }).ToList();
         var (empresa, _) = await NombreEmpresaAsync();
         return new PrendasDiaDto(empresa, dia, prendas, await EliminadasAsync(inicio, fin, cancelacion));
     }
 
+    /// <summary>Con qué se pagó la venta; si no movió plata (ej. un cambio por el mismo valor), su forma de pago.</summary>
+    private static IReadOnlyList<FormaPago> FormasDe(IReadOnlyDictionary<int, IReadOnlyList<PagoDto>> pagos, int ventaId, FormaPago formaPago) =>
+        pagos.GetValueOrDefault(ventaId)?.Select(p => p.FormaPago).ToList() ?? [formaPago];
+
     /// <param name="Llevado">Lo que valía todo lo que se llevó, antes del descuento.</param>
     /// <param name="DeCambio">Parte de un cambio: su total no es el de sus prendas (la plata está repartida entre los dos tiquetes).</param>
-    private sealed record LineaVendida(PrendaVendidaDto Prenda, decimal Descuento, decimal Total, decimal Llevado, bool DeCambio);
+    private sealed record LineaVendida(PrendaVendidaDto Prenda, decimal Descuento, decimal Total, decimal Llevado, bool DeCambio,
+        FormaPago FormaPago);
 
     /// <summary>
     /// Reparte el descuento de una venta entre sus prendas según lo que vale cada una. Lo que sobra al redondear va en la
@@ -321,9 +331,10 @@ public class PuntoVentaServicio : IPuntoVentaServicio
         var ids = ventas.Select(v => v.UsuarioAnulacionId).Distinct().ToList();
         var personas = await _contexto.Usuarios.AsNoTracking().Where(u => ids.Contains(u.Id))
             .ToDictionaryAsync(u => u.Id, u => u.Nombres + " " + u.Apellidos, cancelacion);
+        var pagos = await _caja.PagosAsync(ventas.Select(v => v.Id).ToList(), cancelacion);
         return ventas.Select(v => new VentaEliminadaDto(v.Id, v.FechaVenta,
             v.Lineas.Select(l => $"{Formatos.Numero(l.Cantidad)} × {Tallas.ConNombre(l.Nombre, l.Talla, l.Color)}").ToList(),
-            v.Lineas.Sum(l => l.Cantidad), v.Total, v.FormaPago, v.Vendedor,
+            v.Lineas.Sum(l => l.Cantidad), v.Total, FormasDe(pagos, v.Id, v.FormaPago), v.Vendedor,
             personas.GetValueOrDefault(v.UsuarioAnulacionId ?? 0, "—"), v.FechaAnulacion ?? v.FechaVenta, v.MotivoAnulacion)).ToList();
     }
 

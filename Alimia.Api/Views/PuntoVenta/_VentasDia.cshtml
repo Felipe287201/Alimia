@@ -1,12 +1,12 @@
 @model PrendasDiaVista
-@* Ventas del día: cada prenda vendida ese día y quién la vendió (sin anuladas ni lo devuelto), agrupadas por turno de
+@* Ventas del día: cada prenda vendida ese día, quién la vendió y con qué se pagó su tiquete (sin anuladas ni lo devuelto), agrupadas por turno de
    caja con una fila que dice quién tenía la caja, cuántas prendas y por cuánto; de a una página (el turno se repite al empezar
    una página). Los turnos que cerraron sin vender salen solo con su fila.
    Quien puede (el administrador, si su empresa lo tiene activado) elimina la venta: el tiquete completo,
    que queda tachado con quién lo quitó, cuándo y por qué. *@
 @{
     var filas = Model.Filas;
-    var columnas = Model.PuedeEliminar ? 8 : 7;
+    var columnas = Model.PuedeEliminar ? 9 : 8;
 }
 @if (filas.TotalRegistros == 0)
 {
@@ -15,8 +15,8 @@
 else
 {
   <div class="table-responsive">
-    <table class="table table-hover align-middle mb-0 tabla-datos tabla-apilable">
-      <thead><tr><th>Prenda</th><th>Hora</th><th>Tiquete</th><th>Vendió</th><th class="celda-numero">Cantidad</th><th class="celda-numero">Precio</th><th class="celda-numero">Valor</th>
+    <table class="table table-hover align-middle mb-0 tabla-datos tabla-apilable table-sm">
+      <thead><tr><th>Prenda</th><th>Hora</th><th>Tiquete</th><th>Vendió</th><th>Pago</th><th class="celda-numero">Cantidad</th><th class="celda-numero">Precio</th><th class="celda-numero">Valor</th>
         @if (Model.PuedeEliminar)
         {
           <th><span class="visually-hidden">Eliminar</span></th>
@@ -52,6 +52,7 @@ else
               <td data-label="Hora" class="text-nowrap">@Formatos.Hora(eliminada.Fecha)</td>
               <td data-label="Tiquete">N.º @eliminada.VentaId</td>
               <td data-label="Vendió">@eliminada.Vendedor</td>
+              <td data-label="Pago">@ReglasVentas.Nombres(eliminada.Formas)</td>
               <td data-label="Cantidad" class="celda-numero text-decoration-line-through">@Formatos.Numero(eliminada.Cantidad)</td>
               <td class="celda-vacia"></td>
               <td data-label="Valor" class="celda-numero text-decoration-line-through">@Formatos.Pesos(eliminada.Valor)</td>
@@ -67,6 +68,7 @@ else
             <td data-label="Hora" class="text-nowrap">@Formatos.Hora(p.Fecha)</td>
             <td data-label="Tiquete">N.º @p.VentaId</td>
             <td data-label="Vendió">@p.Vendedor</td>
+            <td data-label="Pago">@ReglasVentas.Nombres(p.Formas)</td>
             <td data-label="Cantidad" class="celda-numero">@Formatos.Numero(p.Cantidad)</td>
             <td data-label="Precio" class="celda-numero">@Formatos.Pesos(p.Precio)</td>
             <td data-label="Valor" class="celda-numero"><span>@Formatos.Pesos(p.Valor)

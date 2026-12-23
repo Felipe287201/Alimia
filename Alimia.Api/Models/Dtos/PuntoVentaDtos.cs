@@ -373,6 +373,9 @@ public record TiqueteCierreDto(string Empresa, CierreCajaDto Cierre, IReadOnlyLi
 /// <param name="Descuento">Su parte del descuento de la venta.</param>
 public record PrendaVendidaDto(int VentaId, DateTime Fecha, string Prenda, decimal Cantidad, decimal Precio, string Vendedor, decimal Descuento)
 {
+    /// <summary>Con qué se pagó su tiquete (varias, si pagó una parte con cada una).</summary>
+    public IReadOnlyList<FormaPago> Formas { get; init; } = [];
+
     /// <summary>Lo que de verdad se cobró por ella.</summary>
     public decimal Valor => Cantidad * Precio - Descuento;
 }
@@ -380,8 +383,9 @@ public record PrendaVendidaDto(int VentaId, DateTime Fecha, string Prenda, decim
 /// <summary>Una venta de ese día que se eliminó: ya no suma, pero queda en el historial con quién la quitó y cuándo.</summary>
 /// <param name="Prendas">Cada prenda con cuántas eran.</param>
 /// <param name="Valor">Lo que salió de la caja al eliminarla.</param>
+/// <param name="Formas">Con qué se había pagado (varias, si pagó una parte con cada una).</param>
 /// <param name="Motivo">La observación de quien la eliminó.</param>
-public record VentaEliminadaDto(int VentaId, DateTime Fecha, IReadOnlyList<string> Prendas, decimal Cantidad, decimal Valor, FormaPago FormaPago,
+public record VentaEliminadaDto(int VentaId, DateTime Fecha, IReadOnlyList<string> Prendas, decimal Cantidad, decimal Valor, IReadOnlyList<FormaPago> Formas,
     string Vendedor, string Elimino, DateTime FechaEliminada, string? Motivo);
 
 /// <summary>Las prendas vendidas en un día y las ventas que se eliminaron de ese día.</summary>

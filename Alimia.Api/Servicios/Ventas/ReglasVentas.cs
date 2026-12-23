@@ -28,6 +28,9 @@ public static class ReglasVentas
         _ => forma.ToString()
     };
 
+    /// <summary>«Transferencia» o, si fueron varias, «Efectivo + Transferencia».</summary>
+    public static string Nombres(IReadOnlyList<FormaPago> formas) => string.Join(" + ", formas.Select(Nombre));
+
     /// <summary>«Efectivo» o, si fueron varias, cada una con su valor: «Efectivo $ 50.000 + Transferencia $ 30.000».</summary>
     public static string Detalle(IReadOnlyList<PagoDto> pagos) => pagos is [var unico]
         ? Nombre(unico.FormaPago)
