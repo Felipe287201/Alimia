@@ -9,9 +9,10 @@ public enum TipoMovimientoCaja { Ingreso, Egreso }
 /// De dónde sale el movimiento. Manual: lo escribe la persona, con su categoría. Abono: un cliente paga parte de una
 /// venta a crédito. PagoPedido: se le paga al proveedor un pedido recibido. Vale: adelanto a un vendedor (se descuenta
 /// de su quincena). Comision: pago de la quincena del vendedor. Los demás los crea el sistema (Apertura: saldo
-/// inicial; Reverso: venta anulada o planilla reabierta; Devolucion: lo que se le devolvió al cliente de una venta).
+/// inicial; Reverso: venta o retiro anulado, o planilla reabierta; Devolucion: lo que se le devolvió al cliente de una venta).
+/// Retiro: el efectivo que alguien saca de la caja del Punto de venta, con su justificación.
 /// </summary>
-public enum MotivoMovimientoCaja { Apertura, Manual, Venta, Planilla, Transferencia, Cuadre, Reverso, Abono, PagoPedido, Vale, Comision, Devolucion }
+public enum MotivoMovimientoCaja { Apertura, Manual, Venta, Planilla, Transferencia, Cuadre, Reverso, Abono, PagoPedido, Vale, Comision, Devolucion, Retiro }
 
 /// <summary>Área de la empresa a la que se carga una categoría (para el estado de resultados).</summary>
 public enum AreaCaja { Produccion, Distribucion, Administracion, Ventas }
@@ -70,9 +71,11 @@ public class MovimientoCaja : IDeEmpresa
     public int? CajaRelacionadaId { get; set; }
     public int? CuadreCajaId { get; set; }
     public int? PedidoId { get; set; }
-    /// <summary>Vale: a qué vendedor se le dio.</summary>
+    /// <summary>Vale: a qué vendedor se le dio. Retiro: quién se llevó la plata.</summary>
     public int? UsuarioVendedorId { get; set; }
     public int? LiquidacionComisionId { get; set; }
+    /// <summary>Reverso de un retiro: el retiro que anula.</summary>
+    public int? MovimientoAnuladoId { get; set; }
     public DateTime FechaRegistro { get; set; }
     public int UsuarioRegistroId { get; set; }
 

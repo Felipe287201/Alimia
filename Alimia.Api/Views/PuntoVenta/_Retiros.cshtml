@@ -1,0 +1,43 @@
+@model RetirosCajaVista
+@* Lo retirado de la caja abierta, dentro de la ventana «Retirar plata»: para qué, quién y a qué hora. El administrador
+   anula uno mal escrito (pide el motivo); queda tachado con quién lo anuló y por qué, y deja de restar. *@
+@if (Model.Retiros.Count > 0)
+{
+  <h3 class="h6 fw-semibold border-top pt-3 mt-3 mb-2">Plata retirada</h3>
+  <ul class="list-group">
+    @foreach (var r in Model.Retiros)
+    {
+      var tachado = r.Anulacion is null ? "" : "text-decoration-line-through text-body-secondary";
+      <li class="list-group-item">
+        <div class="d-flex justify-content-between align-items-start gap-3">
+          <div class="text-break">
+            <div class="@tachado">@r.Motivo</div>
+            <div class="small text-body-secondary">@r.Persona · @Formatos.Hora(r.Fecha)</div>
+            @if (r.Anulacion is { } anulacion)
+            {
+              <div class="small"><span class="badge bg-danger-subtle text-danger-emphasis">Anulado</span> por @anulacion.Persona · @Formatos.Hora(anulacion.Fecha): @anulacion.Motivo</div>
+            }
+          </div>
+          <div class="text-end">
+            <div class="celda-numero fw-semibold @tachado">@Formatos.Pesos(r.Valor)</div>
+            @if (Model.PuedeAnular && r.Anulacion is null)
+            {
+              <button class="btn btn-sm btn-outline-danger mt-1" type="button" data-bs-toggle="collapse" data-bs-target="#anular-@r.Id"
+                      aria-expanded="false" aria-controls="anular-@r.Id">Anular</button>
+            }
+          </div>
+        </div>
+        @if (Model.PuedeAnular && r.Anulacion is null)
+        {
+          <form class="collapse" id="anular-@r.Id" data-id="@r.Id" novalidate data-validar="retiroMensaje">
+            <div class="input-group input-group-sm pt-2">
+              <input class="form-control" maxlength="250" autocomplete="off" required placeholder="¿Por qué se anula?"
+                     aria-label="Por qué se anula el retiro de @Formatos.Pesos(r.Valor)" data-error="Escribe por qué se anula.">
+              <button class="btn btn-danger" type="submit">Confirmar</button>
+            </div>
+          </form>
+        }
+      </li>
+    }
+  </ul>
+}

@@ -3,6 +3,7 @@ using Alimia.Api.Data;
 using Alimia.Api.Excepciones;
 using Alimia.Api.Models;
 using Alimia.Api.Seguridad;
+using Alimia.Api.Views.Ayudantes;
 using Microsoft.EntityFrameworkCore;
 
 namespace Alimia.Api.Servicios.PuntoVenta;
@@ -10,7 +11,7 @@ namespace Alimia.Api.Servicios.PuntoVenta;
 /// <summary>
 /// La caja del Punto de venta. No lleva cuentas propias: lee lo que cada cobro, devolución y anulación ya movió en Caja
 /// desde el último cierre de hoy (o desde el comienzo del día), por forma de pago. Lo único que alguien escribe es la
-/// base (el efectivo con que se abre) y quién tiene la caja. Cerrar guarda eso y esas cuentas para imprimirlas y la caja
+/// base (el efectivo con que se abre), quién tiene la caja y los retiros (quién sacó plata y para qué). Cerrar guarda eso y esas cuentas para imprimirlas y la caja
 /// vuelve a empezar. Si un día nadie la cerró, ese turno queda pendiente y se cierra aparte, hasta el final de su día.
 /// </summary>
 public class CierreCajaServicio : ICierreCajaServicio
@@ -22,12 +23,14 @@ public class CierreCajaServicio : ICierreCajaServicio
     private readonly AlimiaDbContext _contexto;
     private readonly IHttpContextAccessor _http;
     private readonly IVentaServicio _ventas;
+    private readonly ICajaVentas _caja;
 
-    public CierreCajaServicio(AlimiaDbContext contexto, IHttpContextAccessor http, IVentaServicio ventas)
+    public CierreCajaServicio(AlimiaDbContext contexto, IHttpContextAccessor http, IVentaServicio ventas, ICajaVentas caja)
     {
         _contexto = contexto;
         _http = http;
         _ventas = ventas;
+        _caja = caja;
     }
 
     private int UsuarioId => (_http.HttpContext ?? throw new InvalidOperationException("Sin petición HTTP.")).User.UsuarioId();
@@ -57,10 +60,42 @@ public class CierreCajaServicio : ICierreCajaServicio
         await _contexto.SaveChangesAsync();
     }
 
-    private async Task ValidarEncargadoAsync(int encargadoId)
+    public async Task RetirarAsync(RetirarCajaDto datos)
     {
-        if ((await _ventas.ListarVendedoresAsync(CancellationToken.None)).All(p => p.Id != encargadoId))
-            throw new ReglaNegocioException("Esa persona ya no está activa. Recarga la página y elige quién tiene la caja.");
+        await ValidarPersonaAsync(datos.PersonaId, "quién retira la plata");
+        var ahora = DateTime.Now;
+        var cuentas = await CuentasAsync(await DesdeAsync(ahora.Date, CancellationToken.None), ahora, CancellationToken.None);
+        if (datos.Valor > cuentas.EfectivoEnCaja)
+            throw new ReglaNegocioException($"No alcanza: en la caja hay {Formatos.Pesos(Math.Max(cuentas.EfectivoEnCaja, 0))} en efectivo.");
+        await _caja.RegistrarRetiroAsync(datos.Valor, datos.PersonaId, datos.Motivo);
+        await _contexto.SaveChangesAsync();
+    }
+
+    public async Task<IReadOnlyList<RetiroCajaDto>> RetirosAsync(CancellationToken cancelacion)
+    {
+        var ahora = DateTime.Now;
+        return await RetirosAsync(await DesdeAsync(ahora.Date, cancelacion), ahora, cancelacion);
+    }
+
+    // Lo de un turno cerrado no se anula: ya se imprimió su resumen.
+    public async Task AnularRetiroAsync(int id, string motivo)
+    {
+        var retiro = await _contexto.MovimientosCaja.AsNoTracking().FirstOrDefaultAsync(m => m.Id == id && m.Motivo == MotivoMovimientoCaja.Retiro)
+                     ?? throw new RecursoNoEncontradoException("El retiro", id);
+        if (retiro.FechaRegistro < await DesdeAsync(DateTime.Today, CancellationToken.None))
+            throw new ReglaNegocioException("Ese retiro es de una caja que ya se cerró: no se puede anular.");
+        if (await _contexto.MovimientosCaja.AnyAsync(m => m.MovimientoAnuladoId == id))
+            throw new ConflictoException("Ese retiro ya estaba anulado.");
+        _caja.AnularRetiro(retiro, motivo);
+        await _contexto.SaveChangesAsync();
+    }
+
+    private Task ValidarEncargadoAsync(int encargadoId) => ValidarPersonaAsync(encargadoId, "quién tiene la caja");
+
+    private async Task ValidarPersonaAsync(int personaId, string queElegir)
+    {
+        if ((await _ventas.ListarVendedoresAsync(CancellationToken.None)).All(p => p.Id != personaId))
+            throw new ReglaNegocioException($"Esa persona ya no está activa. Recarga la página y elige {queElegir}.");
     }
 
     public async Task<int> CerrarAsync()
@@ -143,6 +178,7 @@ public class CierreCajaServicio : ICierreCajaServicio
     {
         var cierre = await _contexto.CierresCaja.AsNoTracking().Where(c => c.Id == id).Select(ADto).FirstOrDefaultAsync(cancelacion)
                      ?? throw new RecursoNoEncontradoException(Recurso, id);
+        cierre = cierre with { Cuentas = cierre.Cuentas with { Retiros = await RetirosAsync(cierre.Desde, cierre.FechaCierre, cancelacion) } };
         var reversos = ReversadoDespues(cierre);
         var eliminado = await reversos.GroupBy(m => m.FormaPago ?? m.Venta!.FormaPago)
             .Select(g => new EliminadoCierreDto(g.Key, g.Sum(m => m.Tipo == TipoMovimientoCaja.Egreso ? m.Valor : -m.Valor)))
@@ -196,6 +232,19 @@ public class CierreCajaServicio : ICierreCajaServicio
         var ventas = await periodo.Where(m => m.Motivo == MotivoMovimientoCaja.Venta && !m.Venta!.Anulada).Select(m => m.VentaId).Distinct().CountAsync(cancelacion);
         var baseCaja = await BasesDesde(desde).Where(b => b.FechaRegistro < hasta).Select(b => (decimal?)b.Valor).FirstOrDefaultAsync(cancelacion) ?? 0;
         return new CuentasCajaDto(ventas, baseCaja, porForma.GetValueOrDefault(FormaPago.Efectivo),
-            porForma.GetValueOrDefault(FormaPago.Transferencia), porForma.GetValueOrDefault(FormaPago.Tarjeta));
+            porForma.GetValueOrDefault(FormaPago.Transferencia), porForma.GetValueOrDefault(FormaPago.Tarjeta))
+        {
+            Retiros = await RetirosAsync(desde, hasta, cancelacion)
+        };
     }
+
+    private async Task<IReadOnlyList<RetiroCajaDto>> RetirosAsync(DateTime desde, DateTime hasta, CancellationToken cancelacion) =>
+        await _contexto.MovimientosCaja.AsNoTracking()
+            .Where(m => m.Motivo == MotivoMovimientoCaja.Retiro && m.FechaRegistro >= desde && m.FechaRegistro < hasta)
+            .OrderBy(m => m.FechaRegistro)
+            .Select(m => new RetiroCajaDto(m.Id, m.FechaRegistro, m.Vendedor!.Nombres + " " + m.Vendedor.Apellidos, m.Descripcion, m.Valor,
+                _contexto.MovimientosCaja.Where(a => a.MovimientoAnuladoId == m.Id)
+                    .Select(a => new AnulacionRetiroDto(a.FechaRegistro, a.Registro!.Nombres + " " + a.Registro.Apellidos, a.Descripcion))
+                    .FirstOrDefault()))
+            .ToListAsync(cancelacion);
 }

@@ -88,6 +88,7 @@ tono se escoge primero en la paleta de `Colores.Sugeridos` (círculos `circulo-e
 |---|---|
 | Fondo de páginas internas | `fondo-pagina` en `<body>` (`#eef0f3` claro / `#17191c` oscuro: más gris que las tarjetas) |
 | Tablas de datos | `table table-hover align-middle tabla-datos` (encabezado sombreado, títulos pequeños en mayúscula) |
+| Filas de un mismo tiquete (Ventas del día) | `tiquete-agrupado` y, en el siguiente grupo, además `tiquete-alterno` (franja y fondo suave, azul o naranja) |
 | Columnas numéricas (cantidades, precios) | `celda-numero` en `<th>` y `<td>` (a la derecha, dígitos de ancho fijo) |
 | Tarjetas, encabezado, menú | `bg-body` (por defecto en `.card`) |
 | Recuadros dentro de tarjetas | `bg-body-tertiary border rounded` |

@@ -2,6 +2,7 @@
 @* Ventas del día: cada prenda vendida ese día, quién la vendió y con qué se pagó su tiquete (sin anuladas ni lo devuelto), agrupadas por turno de
    caja con una fila que dice quién tenía la caja, cuántas prendas y por cuánto; de a una página (el turno se repite al empezar
    una página). Los turnos que cerraron sin vender salen solo con su fila.
+   Las prendas de un mismo tiquete van seguidas y con el mismo color.
    Quien puede (el administrador, si su empresa lo tiene activado) elimina la venta: el tiquete completo,
    que queda tachado con quién lo quitó, cuándo y por qué. *@
 @{
@@ -63,7 +64,7 @@ else
             </tr>
           }
           if (p is null) continue;
-          <tr>
+          <tr class="@Model.ClaseTiquete(p.VentaId)">
             <td class="fw-semibold">@p.Prenda</td>
             <td data-label="Hora" class="text-nowrap">@Formatos.Hora(p.Fecha)</td>
             <td data-label="Tiquete">N.º @p.VentaId</td>

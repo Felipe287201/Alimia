@@ -60,6 +60,25 @@ public class PuntoVentaApiController : ControllerBase
         return NoContent();
     }
 
+    /// <summary>Caja: alguien saca efectivo de lo del día; queda quién y para qué.</summary>
+    [HttpPost("caja/retiros")]
+    [VistaPuntoVenta(VistasPuntoVenta.Caja)]
+    public async Task<IActionResult> Retirar(RetirarCajaDto datos)
+    {
+        await _cierreCajaServicio.RetirarAsync(datos);
+        return NoContent();
+    }
+
+    /// <summary>Caja: anula un retiro mal escrito (solo el administrador), con el motivo.</summary>
+    [HttpPost("caja/retiros/{id:int}/anular")]
+    [VistaPuntoVenta(VistasPuntoVenta.Caja)]
+    [Authorize(Policy = Politicas.Administrador)]
+    public async Task<IActionResult> AnularRetiro(int id, AnularVentaDto datos)
+    {
+        await _cierreCajaServicio.AnularRetiroAsync(id, datos.Motivo);
+        return NoContent();
+    }
+
     /// <summary>Caja: guarda la base y lo vendido hasta ahora (nadie escribe valores) y devuelve el cierre para imprimirlo.</summary>
     [HttpPost("caja/cierres")]
     [VistaPuntoVenta(VistasPuntoVenta.Caja)]

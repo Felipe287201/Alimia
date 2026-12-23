@@ -183,6 +183,13 @@ public class PuntoVentaController : PaginaInternaController
     public async Task<IActionResult> Caja(CancellationToken cancelacion) =>
         PartialView("_Caja", await _cierreCajaServicio.CajaAbiertaAsync(cancelacion));
 
+    /// <summary>Caja › Retirar plata: lo retirado de la caja abierta.</summary>
+    [HttpGet("caja/retiros")]
+    [VistaPuntoVenta(VistasPuntoVenta.Caja)]
+    public async Task<IActionResult> Retiros(CancellationToken cancelacion) =>
+        PartialView("_Retiros", new RetirosCajaVista(await _cierreCajaServicio.RetirosAsync(cancelacion),
+            (await _autorizacion.AuthorizeAsync(User, Politicas.Administrador)).Succeeded));
+
     [HttpGet("cierre/{id:int}")]
     [VistaPuntoVenta(VistasPuntoVenta.Caja)]
     public async Task<IActionResult> Cierre(int id, CancellationToken cancelacion) =>

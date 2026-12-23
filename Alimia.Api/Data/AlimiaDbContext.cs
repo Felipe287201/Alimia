@@ -377,6 +377,7 @@ public class AlimiaDbContext : DbContext
             entidad.HasOne(m => m.Pedido).WithMany().HasForeignKey(m => m.PedidoId);
             entidad.HasOne(m => m.Vendedor).WithMany().HasForeignKey(m => m.UsuarioVendedorId);
             entidad.HasOne(m => m.Liquidacion).WithMany().HasForeignKey(m => m.LiquidacionComisionId);
+            entidad.HasOne<MovimientoCaja>().WithMany().HasForeignKey(m => m.MovimientoAnuladoId);
             entidad.HasOne(m => m.Registro).WithMany().HasForeignKey(m => m.UsuarioRegistroId);
         });
 

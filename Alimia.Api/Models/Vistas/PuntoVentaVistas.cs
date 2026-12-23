@@ -55,6 +55,17 @@ public record PrendasDiaVista(PrendasDiaDto Dia, IReadOnlyList<TurnoCajaDto> Tur
     private static TurnoCajaDto? TurnoDe(DateTime fecha, IReadOnlyList<TurnoCajaDto> turnos) =>
         turnos.FirstOrDefault(t => fecha >= t.Desde && fecha < t.Hasta);
 
+    /// <summary>Los tiquetes con varias prendas, numerados en el orden en que salen.</summary>
+    private readonly Dictionary<int, int> _tiquetesAgrupados = Dia.Prendas.GroupBy(p => p.VentaId).Where(g => g.Count() > 1)
+        .Select((g, indice) => (g.Key, indice)).ToDictionary(t => t.Key, t => t.indice);
+
+    /// <summary>
+    /// La clase que marca con un mismo color las prendas de un tiquete (se alternan dos, para que no se confundan dos
+    /// tiquetes seguidos); vacía si el tiquete lleva una sola.
+    /// </summary>
+    public string ClaseTiquete(int ventaId) => !_tiquetesAgrupados.TryGetValue(ventaId, out var indice) ? ""
+        : indice % 2 == 0 ? "tiquete-agrupado" : "tiquete-agrupado tiquete-alterno";
+
     /// <summary>Cuántas prendas lleva el tiquete: al eliminarlo se van todas.</summary>
     public decimal PrendasDelTiquete(int ventaId) => Dia.Prendas.Where(p => p.VentaId == ventaId).Sum(p => p.Cantidad);
 
@@ -82,6 +93,9 @@ public record PrendasDiaVista(PrendasDiaDto Dia, IReadOnlyList<TurnoCajaDto> Tur
         return (prendas.Sum(p => p.Cantidad), prendas.Sum(p => p.Valor));
     }
 }
+
+/// <summary>Los retiros de la caja abierta y si quien los ve puede anular uno mal escrito (el administrador).</summary>
+public record RetirosCajaVista(IReadOnlyList<RetiroCajaDto> Retiros, bool PuedeAnular);
 
 /// <summary>Lo que se hace con la prenda que lee la pistola.</summary>
 public enum ModoPuntoVenta { Vender, Consultar }

@@ -214,6 +214,14 @@ button.tarjeta-usuario { cursor: pointer; }
   /* Celdas que solo rellenan columnas (ej. en la fila de totales): como tarjeta no dejan renglones en blanco. */
   .tabla-apilable td.celda-vacia { display: none; }
 }
+/* Ventas del día: las prendas de un mismo tiquete llevan el mismo color (franja a la izquierda y fondo suave). */
+.tiquete-agrupado { --color-tiquete: var(--alimia-azul); --bs-table-bg: color-mix(in srgb, var(--color-tiquete) 14%, var(--bs-body-bg)); }
+.tiquete-alterno { --color-tiquete: var(--bs-primary); }
+.tiquete-agrupado > td:first-child { border-left: 4px solid var(--color-tiquete); }
+@container tabla (max-width: 40rem) {
+  .tabla-apilable tr.tiquete-agrupado { background: var(--bs-table-bg); border-left: 4px solid var(--color-tiquete); }
+  .tiquete-agrupado > td:first-child { border-left: 0; }
+}
 /* Primera columna de un grupo (ej. una sección en Meta de vendedores): una línea la separa del grupo anterior; como
    tarjeta, la línea va arriba. */
 .inicio-grupo { border-left: 1px solid var(--bs-border-color); }

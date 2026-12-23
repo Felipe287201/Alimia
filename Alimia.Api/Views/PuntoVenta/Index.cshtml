@@ -107,7 +107,8 @@
 <section class="card shadow-sm" data-seccion="caja" hidden>
   <div class="card-body">
     <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-      <h2 class="h6 fw-semibold card-title mb-0 me-auto text-nowrap">Caja de hoy</h2>
+      <h2 class="col-12 col-sm-auto h6 fw-semibold card-title mb-0 me-auto text-nowrap">Caja de hoy</h2>
+      <button class="btn btn-sm btn-outline-primary" type="button" id="retirarCaja"><icono nombre="billete" /> Retirar plata</button>
       <button class="btn btn-sm btn-primary" type="button" id="cerrarCaja"><icono nombre="caja" /> Cerrar caja</button>
     </div>
     <div id="cajaMensaje" class="alert d-none" role="alert"></div>
@@ -494,6 +495,47 @@ var hoy = FormularioInvarianteFactory.ParaCampo(Model.VentasVendedor.Desde);
     </form>
     <div id="ventaDevolucion"></div>
     <div id="devolucionMensaje" class="alert d-none mt-3" role="alert"></div>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
+  </div>
+</ventana>
+}
+
+@* Caja › Retirar plata: el efectivo que alguien saca de lo del día, con quién y para qué. Debajo, lo ya
+   retirado (_Retiros), donde el administrador anula uno mal escrito. *@
+@if (Model.Caja is not null)
+{
+<ventana id="modalRetiro" titulo="Retirar plata de la caja" titulo-id="tituloRetiro" desplazable="true">
+  <div class="modal-body">
+    <form id="formRetiro" novalidate data-validar="retiroMensaje">
+      <div class="mb-3">
+        <label class="form-label small fw-semibold mb-1" for="valorRetiro">¿Cuánto se retira? *</label>
+        <div class="input-group">
+          <span class="input-group-text">$</span>
+          <input id="valorRetiro" class="form-control" type="text" inputmode="numeric" data-pesos autocomplete="off" required
+                 data-minimo="1" data-enfocar data-error="Escribe cuánto se retira.">
+        </div>
+      </div>
+      <div class="mb-3">
+        <label class="form-label small fw-semibold mb-1" for="personaRetiro">¿Quién la retira? *</label>
+        <select id="personaRetiro" class="form-select" required data-error="Elige quién retira la plata.">
+          <option value="">Elige…</option>
+          @foreach (var p in Model.Caja.Personas)
+          {
+            <option value="@p.Id">@p.Nombre</option>
+          }
+        </select>
+      </div>
+      <div class="mb-3">
+        <label class="form-label small fw-semibold mb-1" for="motivoRetiro">¿Para qué? *</label>
+        <input id="motivoRetiro" class="form-control" maxlength="250" autocomplete="off" required placeholder="Ej. Compra de bolsas"
+               data-error="Escribe para qué se retira.">
+      </div>
+      <button type="submit" class="btn btn-primary w-100" id="guardarRetiro">Retirar</button>
+    </form>
+    <div id="listaRetiros"></div>
+    <div id="retiroMensaje" class="alert d-none mt-3" role="alert"></div>
   </div>
   <div class="modal-footer">
     <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>

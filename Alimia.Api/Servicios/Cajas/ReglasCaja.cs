@@ -60,7 +60,9 @@ public static class ReglasCaja
             MotivoMovimientoCaja.Vale => $"Vale a {m.Vendedor}",
             MotivoMovimientoCaja.Comision => $"Comisión de {m.Vendedor}",
             MotivoMovimientoCaja.Devolucion => $"Devolución de la venta #{m.VentaId}",
+            MotivoMovimientoCaja.Retiro => $"Retiro de {m.Vendedor}",
             MotivoMovimientoCaja.Reverso when m.VentaId is not null => $"Venta #{m.VentaId} anulada",
+            MotivoMovimientoCaja.Reverso when m.Vendedor is not null => $"Retiro de {m.Vendedor} anulado",
             MotivoMovimientoCaja.Reverso => $"Planilla de ruta del {Dia(m.FechaPlanilla)} reabierta",
             _ => m.Motivo.ToString()
         };

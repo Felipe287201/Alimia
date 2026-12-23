@@ -326,6 +326,35 @@ if (el("cajaAbierta")) {
     }, { mensaje: "cajaMensaje" });
   });
 
+  // Retirar plata: queda quién la sacó y para qué, y se resta del efectivo que debe haber. La ventana trae debajo lo ya
+  // retirado; el administrador anula ahí uno mal escrito.
+  const cargarRetiros = async () => { el("listaRetiros").innerHTML = await html("/puntoventa/caja/retiros"); };
+
+  el("retirarCaja").addEventListener("click", () => abrirVentana("modalRetiro", () => {
+    el("formRetiro").reset();
+    el("listaRetiros").innerHTML = "";
+    intentar(cargarRetiros, "retiroMensaje");
+  }));
+  el("listaRetiros").addEventListener("submit", async e => {
+    e.preventDefault();
+    const motivo = e.target.querySelector("input").value.trim();
+    await enviando(e.submitter, async () => {
+      await api(`/api/puntoventa/caja/retiros/${e.target.dataset.id}/anular`, { method: "POST", body: JSON.stringify({ motivo }) });
+      await Promise.all([cargarRetiros(), cargarCaja()]);
+      notificar("La plata vuelve a contar en la caja.", "ok", "Retiro anulado");
+    }, { mensaje: "retiroMensaje" });
+  });
+  el("formRetiro").addEventListener("submit", async e => {
+    e.preventDefault();
+    const retiro = { valor: valorPesos(el("valorRetiro")), personaId: Number(el("personaRetiro").value), motivo: el("motivoRetiro").value.trim() };
+    await enviando(el("guardarRetiro"), async () => {
+      await api("/api/puntoventa/caja/retiros", { method: "POST", body: JSON.stringify(retiro) });
+      dialogo("modalRetiro").hide();
+      await cargarCaja();
+      notificar(`Se retiraron ${pesos(retiro.valor)} de la caja.`, "ok", "Retiro guardado");
+    }, { mensaje: "retiroMensaje" });
+  });
+
   el("cerrarCaja").addEventListener("click", async () => {
     if (!await preguntar({ titulo: "¿Cerrar la caja?", confirmar: "Cerrar e imprimir",
       texto: "Se imprime el resumen de lo vendido hasta ahora y la caja vuelve a empezar desde este momento." })) return;

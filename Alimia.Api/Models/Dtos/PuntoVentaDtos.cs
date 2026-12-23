@@ -312,11 +312,41 @@ public record MasVendidaDto(string Nombre, decimal Unidades);
 
 /// <summary>
 /// La caja del Punto de venta en un periodo: la base con que empezó y lo vendido por forma de pago, sin lo devuelto. El
-/// total es lo vendido: efectivo, transferencias y tarjeta, sin contar la base.
+/// total es lo vendido: efectivo, transferencias y tarjeta, sin contar la base ni restar los retiros.
 /// </summary>
 public record CuentasCajaDto(int CantidadVentas, decimal Base, decimal Efectivo, decimal Transferencias, decimal Tarjetas)
 {
     public decimal Total => Efectivo + Transferencias + Tarjetas;
+
+    /// <summary>El efectivo que alguien sacó en el periodo, en orden (también lo anulado, que no resta).</summary>
+    public IReadOnlyList<RetiroCajaDto> Retiros { get; init; } = [];
+
+    public decimal Retirado => Retiros.Where(r => r.Anulacion is null).Sum(r => r.Valor);
+
+    /// <summary>El efectivo que debe haber: la base y lo vendido en efectivo, menos lo retirado.</summary>
+    public decimal EfectivoEnCaja => Base + Efectivo - Retirado;
+}
+
+/// <summary>Plata que se sacó de la caja: cuándo, quién se la llevó y para qué.</summary>
+/// <param name="Anulacion">Si estaba mal escrito y se anuló; null si vale.</param>
+public record RetiroCajaDto(int Id, DateTime Fecha, string Persona, string? Motivo, decimal Valor, AnulacionRetiroDto? Anulacion);
+
+/// <summary>Quién anuló un retiro, cuándo y por qué.</summary>
+public record AnulacionRetiroDto(DateTime Fecha, string Persona, string? Motivo);
+
+/// <summary>Sacar efectivo de la caja abierta.</summary>
+public class RetirarCajaDto
+{
+    [Range(typeof(decimal), "1", "9999999999", ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true,
+        ErrorMessage = "Escribe cuánto se retira.")]
+    public decimal Valor { get; set; }
+
+    /// <summary>Quién se lleva la plata: el equipo es de todos, así que no se toma de la sesión.</summary>
+    [Range(1, int.MaxValue, ErrorMessage = "Elige quién retira la plata.")]
+    public int PersonaId { get; set; }
+
+    [Required(ErrorMessage = "Escribe para qué se retira."), StringLength(250, ErrorMessage = "El motivo admite hasta 250 caracteres.")]
+    public string Motivo { get; set; } = string.Empty;
 }
 
 /// <summary>La base de la caja abierta: el efectivo con que se abre y quién tiene la caja.</summary>

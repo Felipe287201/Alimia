@@ -196,6 +196,22 @@ public class CajaVentas : ICajaVentas
             .OrderBy(d => d.Gasto).ThenBy(d => d.Concepto).ToList();
     }
 
+    public async Task RegistrarRetiroAsync(decimal valor, int personaId, string motivo) =>
+        _contexto.MovimientosCaja.Add(Nuevo(await CajaEfectivoAsync(_acceso.UsuarioId), TipoMovimientoCaja.Egreso, MotivoMovimientoCaja.Retiro,
+            valor, m =>
+            {
+                m.UsuarioVendedorId = personaId;
+                m.Descripcion = motivo.Trim();
+            }));
+
+    public void AnularRetiro(MovimientoCaja retiro, string motivo) =>
+        _contexto.MovimientosCaja.Add(Nuevo(retiro.CajaId, TipoMovimientoCaja.Ingreso, MotivoMovimientoCaja.Reverso, retiro.Valor, m =>
+        {
+            m.MovimientoAnuladoId = retiro.Id;
+            m.UsuarioVendedorId = retiro.UsuarioVendedorId;
+            m.Descripcion = motivo.Trim();
+        }));
+
     public async Task ReversarVentaAsync(int ventaId) =>
         await ReversarAsync(_contexto.MovimientosCaja.Where(m => m.VentaId == ventaId), m => m.VentaId = ventaId);
 

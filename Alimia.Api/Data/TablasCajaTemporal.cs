@@ -5,7 +5,8 @@ namespace Alimia.Api.Data;
 /// <summary>
 /// TEMPORAL (dic-2026): crea CierresCaja y BasesCaja (BaseDatos/cierres_caja.sql), Empresas.PermiteEliminarVentas
 /// (BaseDatos/eliminar_ventas.sql) y las vistas del Punto de venta de cada empresa (BaseDatos/vistas_punto_venta.sql), Ventas.ClaveCobro
-/// (BaseDatos/clave_cobro.sql), Empresas.MembresiaHasta (BaseDatos/membresia_empresas.sql) y MovimientosCaja.FormaPago (BaseDatos/pagos_venta.sql) al arrancar, porque tras la restauración del hosting no hay cómo ejecutar los scripts
+/// (BaseDatos/clave_cobro.sql), Empresas.MembresiaHasta (BaseDatos/membresia_empresas.sql), MovimientosCaja.FormaPago (BaseDatos/pagos_venta.sql) y
+/// el motivo Retiro y MovimientoAnuladoId de MovimientosCaja (BaseDatos/retiros_caja.sql) al arrancar, porque tras la restauración del hosting no hay cómo ejecutar los scripts
 /// desde fuera. Si ya existen no hace nada. Quitar esta clase y
 /// su llamada en Program.cs en cuanto las tablas estén en producción.
 /// </summary>
@@ -87,6 +88,24 @@ END;
 IF COL_LENGTH('dbo.MovimientosCaja', 'FormaPago') IS NULL
     ALTER TABLE dbo.MovimientosCaja ADD FormaPago VARCHAR(15) NULL
         CONSTRAINT CK_MovimientosCaja_FormaPago CHECK (FormaPago IN ('Efectivo', 'Transferencia', 'Tarjeta', 'Credito'));
+
+IF NOT EXISTS (SELECT 1 FROM sys.check_constraints
+               WHERE name = 'CK_MovimientosCaja_Motivo' AND definition LIKE '%Retiro%')
+BEGIN
+    IF OBJECT_ID('dbo.CK_MovimientosCaja_Motivo') IS NOT NULL
+        ALTER TABLE dbo.MovimientosCaja DROP CONSTRAINT CK_MovimientosCaja_Motivo;
+    ALTER TABLE dbo.MovimientosCaja ADD CONSTRAINT CK_MovimientosCaja_Motivo CHECK (Motivo IN
+        ('Apertura', 'Manual', 'Venta', 'Planilla', 'Transferencia', 'Cuadre', 'Reverso', 'Abono', 'PagoPedido', 'Vale', 'Comision', 'Devolucion', 'Retiro'));
+END;
+
+IF COL_LENGTH('dbo.MovimientosCaja', 'MovimientoAnuladoId') IS NULL
+    ALTER TABLE dbo.MovimientosCaja ADD MovimientoAnuladoId INT NULL;
+IF OBJECT_ID('dbo.FK_MovimientosCaja_MovimientosAnulado') IS NULL
+    EXEC (N'ALTER TABLE dbo.MovimientosCaja ADD CONSTRAINT FK_MovimientosCaja_MovimientosAnulado
+        FOREIGN KEY (EmpresaId, MovimientoAnuladoId) REFERENCES dbo.MovimientosCaja (EmpresaId, Id);');
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UQ_MovimientosCaja_Empresa_MovimientoAnuladoId' AND object_id = OBJECT_ID('dbo.MovimientosCaja'))
+    EXEC (N'CREATE UNIQUE INDEX UQ_MovimientosCaja_Empresa_MovimientoAnuladoId ON dbo.MovimientosCaja (EmpresaId, MovimientoAnuladoId)
+        WHERE MovimientoAnuladoId IS NOT NULL;');
 """;
 
     public static async Task CrearAsync(string? cadenaConexion, ILogger registro)

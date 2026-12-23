@@ -1,7 +1,7 @@
 @model CajaAbiertaDto
 @* La caja de hoy: quién la tiene y la base (el efectivo con que se abre; es lo único que se llena), lo vendido por forma
    de pago (sin lo devuelto) y el total vendido hoy (sin la base). punto-venta.js la vuelve a pedir al abrir la pestaña y
-   al guardar la base. Arriba avisa si un día anterior quedó sin cerrar. *@
+   al guardar la base o un retiro. Si se sacó plata, cuánto y el efectivo que debe quedar (cada retiro se ve en «Retirar plata»). Arriba avisa si un día anterior quedó sin cerrar. *@
 @{
     var c = Model.Cuentas;
     var desde = Model.Desde == DateTime.Today ? "Desde el comienzo del día" : $"Desde el cierre de las {Formatos.Hora(Model.Desde)}";
@@ -59,5 +59,10 @@
     <dt class="col-7 fw-normal">Transferencia</dt><dd class="col-5 text-end celda-numero mb-1">@Formatos.Pesos(c.Transferencias)</dd>
     <dt class="col-7 fw-normal">Tarjeta</dt><dd class="col-5 text-end celda-numero mb-1">@Formatos.Pesos(c.Tarjetas)</dd>
     <dt class="col-7 border-top pt-2">Total vendido hoy</dt><dd class="col-5 text-end celda-numero border-top pt-2 mb-0 fs-5 fw-semibold">@Formatos.Pesos(c.Total)</dd>
+    @if (c.Retirado > 0)
+    {
+      <dt class="col-7 fw-normal border-top pt-2 mt-2">Retiros</dt><dd class="col-5 text-end celda-numero border-top pt-2 mt-2 mb-1">@Formatos.Pesos(-c.Retirado)</dd>
+      <dt class="col-7">Efectivo que debe haber</dt><dd class="col-5 text-end celda-numero mb-0 fw-semibold">@Formatos.Pesos(c.EfectivoEnCaja)</dd>
+    }
   </dl>
 </div>

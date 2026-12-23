@@ -29,6 +29,10 @@ public interface ICajaVentas
         IReadOnlyList<GastoRutaDto> gastos);
     /// <summary>A dónde fue la plata de la planilla (lo vigente: sin lo ya reversado).</summary>
     Task<IReadOnlyList<DineroPlanillaDto>> DineroDePlanillaAsync(int planillaId, CancellationToken cancelacion);
+    /// <summary>Efectivo que alguien saca de la caja de quien tiene la sesión (sin caja propia, de la principal), con su justificación.</summary>
+    Task RegistrarRetiroAsync(decimal valor, int personaId, string motivo);
+    /// <summary>Devuelve a la misma caja lo de un retiro mal escrito, con el motivo.</summary>
+    void AnularRetiro(MovimientoCaja retiro, string motivo);
     Task ReversarVentaAsync(int ventaId);
     Task ReversarPlanillaAsync(int planillaId);
 }
