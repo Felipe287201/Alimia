@@ -176,7 +176,7 @@ public record FilaPrendaDto(int Id, string Codigo, string Nombre, string? Color,
     decimal? Precio, decimal Hay)
 {
     /// <summary>Con estas o menos sale en el filtro «Solo las que se acaban».</summary>
-    public const int UmbralPocas = 2;
+    public const int UmbralPocas = 5;
 
     /// <summary>Lo que se espera recibir al vender lo que hay, a su precio de venta.</summary>
     public decimal Valor => Hay * (Precio ?? 0);
