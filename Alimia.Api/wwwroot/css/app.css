@@ -247,6 +247,7 @@ button.tarjeta-usuario { cursor: pointer; }
 .texto-estado { color: var(--estado); font-weight: 600; }
 .tarjeta-estado { border-left: 4px solid var(--estado); }
 .tarjeta-estado .punto { background: var(--estado); }
+.progress-bar.barra-estado { background: var(--estado); }
 .insignia-estado { background: color-mix(in srgb, var(--estado) 15%, transparent); color: var(--estado); }
 
 /* Acción destructiva: neutra en reposo, roja solo al pasar el mouse o con el foco. */

@@ -45,7 +45,7 @@ public class PuntoVentaController : PaginaInternaController
         bool Ve(string vista) => vistas.Contains(vista);
         var hoy = DateOnly.FromDateTime(DateTime.Today);
         return View(new PuntoVentaVista(vistas,
-            Ve(VistasPuntoVenta.Resumen) ? await _puntoVentaServicio.ResumenAsync(cancelacion) : null,
+            Ve(VistasPuntoVenta.Resumen) ? new ResumenVista(await _puntoVentaServicio.ResumenAsync(cancelacion), await PorComprarAsync(1, cancelacion)) : null,
             Ve(VistasPuntoVenta.Metas) ? new MetaVendedoresVista(await _puntoVentaServicio.ListarMetasAsync(cancelacion)) : null,
             Ve(VistasPuntoVenta.VentasVendedor) ? await _puntoVentaServicio.MetasVendedoresAsync(hoy, hoy, cancelacion) : null,
             Ve(VistasPuntoVenta.Caja) ? await _cierreCajaServicio.CajaAbiertaAsync(cancelacion) : null,
@@ -76,6 +76,9 @@ public class PuntoVentaController : PaginaInternaController
     private async Task<InventarioPrendasVista> InventarioAsync(InventarioFiltro filtro, CancellationToken cancelacion) =>
         new(await _inventarioServicio.ListarAsync(filtro, cancelacion), EsAdministrador);
 
+    private async Task<PrendasPorComprarVista> PorComprarAsync(int pagina, CancellationToken cancelacion) =>
+        new((await _inventarioServicio.ListarAsync(new InventarioFiltro { Pocas = true, Orden = OrdenInventario.Hay }, cancelacion)).Filas, pagina);
+
     /// <summary>La tabla de inventario con el filtro y el orden pedidos.</summary>
     [HttpGet("inventario")]
     [VistaPuntoVenta(VistasPuntoVenta.Inventario)]
@@ -83,12 +86,19 @@ public class PuntoVentaController : PaginaInternaController
     public async Task<IActionResult> Inventario([FromQuery] InventarioFiltro filtro, CancellationToken cancelacion) =>
         PartialView("_Inventario", await InventarioAsync(filtro, cancelacion));
 
-    /// <summary>Resumen (solo el administrador): quién vende más y qué se vende más entre dos fechas.</summary>
+    /// <summary>Resumen (solo el administrador): cuánto se vendió, quién vende más y qué se vende más entre dos fechas.</summary>
     [HttpGet("resumen")]
     [VistaPuntoVenta(VistasPuntoVenta.Resumen)]
     [Authorize(Policy = Politicas.Administrador)]
     public async Task<IActionResult> Resumen(DateOnly desde, DateOnly hasta, CancellationToken cancelacion) =>
-        PartialView("_ResumenPeriodo", await _puntoVentaServicio.VendidoEntreAsync(desde, hasta, cancelacion));
+        PartialView("_ResumenPartes", await _puntoVentaServicio.VendidoEntreAsync(desde, hasta, cancelacion));
+
+    /// <summary>Resumen (solo el administrador): las prendas agotadas y las que se están acabando, por páginas.</summary>
+    [HttpGet("resumen/por-comprar")]
+    [VistaPuntoVenta(VistasPuntoVenta.Resumen)]
+    [Authorize(Policy = Politicas.Administrador)]
+    public async Task<IActionResult> PorComprar(CancellationToken cancelacion, int pagina = 1) =>
+        PartialView("_PorComprar", await PorComprarAsync(pagina, cancelacion));
 
     /// <summary>Ventas por vendedor (lo ven todos los del Punto de venta): lo que vendió cada uno entre dos fechas del mismo año, por sección, frente a las metas.</summary>
     [HttpGet("metas")]

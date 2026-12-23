@@ -214,19 +214,15 @@ public class PuntoVentaServicio : IPuntoVentaServicio
     {
         var hoy = DateTime.Today;
         var desde = hoy.AddDays(1 - DiasResumen);
-        var inicioMes = new DateTime(hoy.Year, hoy.Month, 1);
-        var ventas = _contexto.Ventas.AsNoTracking().Where(v => !v.Anulada);
-
-        var porDia = await ventas.Where(v => v.FechaVenta >= desde)
+        var porDia = await _contexto.Ventas.AsNoTracking().Where(v => !v.Anulada && v.FechaVenta >= desde)
             .GroupBy(v => v.FechaVenta.Date)
             .Select(g => new { Dia = g.Key, Total = g.Sum(v => v.Total) })
             .ToDictionaryAsync(d => d.Dia, d => d.Total, cancelacion);
         var dias = Enumerable.Range(0, DiasResumen).Select(i => desde.AddDays(i))
             .Select(d => new VentaDiaDto(DateOnly.FromDateTime(d), porDia.GetValueOrDefault(d))).ToList();
 
-        var totalMes = await ventas.Where(v => v.FechaVenta >= inicioMes).SumAsync(v => v.Total, cancelacion);
         var dia = DateOnly.FromDateTime(hoy);
-        return new ResumenPuntoDto(dias, await VendidoEntreAsync(dia, dia, cancelacion), porDia.GetValueOrDefault(hoy), totalMes);
+        return new ResumenPuntoDto(dias, await VendidoEntreAsync(dia, dia, cancelacion));
     }
 
     /// <summary>Solo ventas no anuladas, sin lo devuelto (el Total de la venta ya lo descuenta). Quien no vendió no sale.</summary>

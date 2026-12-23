@@ -106,7 +106,7 @@ public enum ModoPuntoVenta { Vender, Consultar }
 /// tallas y colores de la tienda (filtros de la tabla, sugerencias y lista para escoger al crear o editar una prenda, y
 /// Entrada › Colores) y la tabla de inventario.
 /// </summary>
-public record PuntoVentaVista(IReadOnlyList<string> Vistas, ResumenPuntoDto? Resumen, MetaVendedoresVista? Metas, MetasVendedoresDto? VentasVendedor,
+public record PuntoVentaVista(IReadOnlyList<string> Vistas, ResumenVista? Resumen, MetaVendedoresVista? Metas, MetasVendedoresDto? VentasVendedor,
     CajaAbiertaDto? Caja, PrendasDiaVista? PrendasDia,
     IReadOnlyList<CajaOpcionDto> Cuentas, IReadOnlyList<OpcionVendedorDto> Vendedores, IReadOnlyList<OpcionCategoriaDto> Categorias,
     IReadOnlyList<string> Tallas, IReadOnlyList<ColorTiendaDto> Colores, InventarioPrendasVista? Inventario)
@@ -158,7 +158,33 @@ public record PuntoVentaVista(IReadOnlyList<string> Vistas, ResumenPuntoDto? Res
         $"/puntoventa#{(PestanasRegreso.Contains(pestana) ? pestana : predeterminada)}";
 }
 
+/// <summary>El Resumen: lo vendido y las prendas que hay que comprar.</summary>
+public record ResumenVista(ResumenPuntoDto Ventas, PrendasPorComprarVista PorComprar);
+
+/// <summary>Resumen › Prendas por comprar: las agotadas y las que se están acabando (<see cref="FilaPrendaDto.UmbralPocas"/> o menos).</summary>
+/// <param name="Prendas">De la que menos tiene a la que más.</param>
+public record PrendasPorComprarVista(IReadOnlyList<FilaPrendaDto> Prendas, int Pagina)
+{
+    private const int PrendasPorPagina = 6;
+
+    public int Agotadas => Prendas.Count(p => p.Agotada);
+    public int PorAcabarse => Prendas.Count - Agotadas;
+    public PaginaResultado<FilaPrendaDto> Filas => PaginaResultado<FilaPrendaDto>.DeLista(Prendas, Pagina, PrendasPorPagina);
+
+    /// <summary>Entre menos quedan, más llena la barra: agotada, completa.</summary>
+    public IReadOnlyList<Barra> Barras => Filas.Elementos.Select(p =>
+    {
+        var quedan = p.Agotada ? "Agotada" : $"{(p.Hay == 1 ? "Queda" : "Quedan")} {Formatos.Numero(p.Hay)}";
+        return new Barra(Tallas.ConNombre(p.Nombre, p.Talla, p.Color), Lleno - Math.Max(p.Hay, 0), quedan, quedan,
+            p.Agotada ? "estado-agotado" : "estado-agotarse", Lleno);
+    }).ToList();
+
+    private const decimal Lleno = FilaPrendaDto.UmbralPocas + 1;
+}
+
 /// <summary>Una fila de las gráficas de barras horizontales del Resumen (_Barras).</summary>
 /// <param name="Descripcion">Lo que leen los lectores de pantalla después del texto («3 vendidas»).</param>
 /// <param name="ValorTexto">Lo que se ve al lado del texto.</param>
-public record Barra(string Texto, decimal Valor, string Descripcion, string ValorTexto);
+/// <param name="Estado">Clase de estado que da el color (estado-agotado…); sin ella, el de siempre.</param>
+/// <param name="Maximo">El valor de la barra completa; sin él, el mayor de la gráfica.</param>
+public record Barra(string Texto, decimal Valor, string Descripcion, string ValorTexto, string? Estado = null, decimal? Maximo = null);

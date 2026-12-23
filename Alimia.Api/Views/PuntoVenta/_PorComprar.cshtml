@@ -1,0 +1,22 @@
+@model PrendasPorComprarVista
+@* Resumen › Prendas por comprar: cuántas se agotaron y cuántas se acaban, y una barra por prenda (roja y llena: agotada;
+   amarilla: quedan pocas). Primero las agotadas; por páginas. *@
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+  <h2 class="h6 fw-semibold card-title mb-0 w-100">Prendas por comprar</h2>
+  @if (Model.Agotadas > 0)
+  {
+    <span class="badge rounded-pill insignia-estado estado-agotado">@Formatos.Plural(Model.Agotadas, "agotada")</span>
+  }
+  @if (Model.PorAcabarse > 0)
+  {
+    <span class="badge rounded-pill insignia-estado estado-agotarse">@Model.PorAcabarse por acabarse</span>
+  }
+</div>
+@if (Model.Prendas.Count == 0)
+{
+  <p class="small text-body-secondary mb-0">Ninguna prenda se está acabando.</p>
+}
+<partial name="_Barras" model="Model.Barras" />
+<nav class="d-flex justify-content-end mt-auto pt-2" aria-label="Páginas de las prendas por comprar" hidden="@(Model.Filas.TotalPaginas <= 1)">
+  <ul class="pagination pagination-sm mb-0"><partial name="_Paginacion" model="new Paginacion(Model.Filas.Pagina, Model.Filas.TotalPaginas)" /></ul>
+</nav>

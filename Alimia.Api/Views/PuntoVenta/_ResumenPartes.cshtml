@@ -1,0 +1,4 @@
+@model VendidoPeriodoDto
+@* Al cambiar las fechas del Resumen: cada parte va a su lugar en la página (repartirPartes en punto-venta.js). *@
+<template data-parte="total">@Formatos.Pesos(Model.Total)</template>
+<template data-parte="periodo"><partial name="_ResumenPeriodo" /></template>

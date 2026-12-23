@@ -225,11 +225,15 @@ public record TiqueteDto(string Empresa, string? Nit, VentaDetalleDto Venta, dec
         && recibido >= efectivo.Valor ? recibido - efectivo.Valor : null;
 }
 
-/// <summary>Ventas de cada uno de los últimos días, lo vendido hoy y en el mes, y quién y qué vende más (hoy, al abrir).</summary>
-public record ResumenPuntoDto(IReadOnlyList<VentaDiaDto> Dias, VendidoPeriodoDto Periodo, decimal TotalHoy, decimal TotalMes);
+/// <summary>Ventas de cada uno de los últimos días, y cuánto, quién y qué se vendió en un periodo (hoy, al abrir).</summary>
+public record ResumenPuntoDto(IReadOnlyList<VentaDiaDto> Dias, VendidoPeriodoDto Periodo);
 
 /// <summary>Entre dos fechas (incluidas): lo que vendió cada vendedor, de mayor a menor, y lo que más se vendió.</summary>
-public record VendidoPeriodoDto(DateOnly Desde, DateOnly Hasta, IReadOnlyList<VendedorPuntoDto> Vendedores, IReadOnlyList<MasVendidaDto> MasVendidas);
+public record VendidoPeriodoDto(DateOnly Desde, DateOnly Hasta, IReadOnlyList<VendedorPuntoDto> Vendedores, IReadOnlyList<MasVendidaDto> MasVendidas)
+{
+    /// <summary>Todo lo vendido, en pesos.</summary>
+    public decimal Total => Vendedores.Sum(v => v.Total);
+}
 
 /// <param name="Total">Lo que vendió, en pesos.</param>
 public record VendedorPuntoDto(string Nombre, decimal Total);
