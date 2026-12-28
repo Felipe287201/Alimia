@@ -128,6 +128,7 @@ var diaVentas = FormularioInvarianteFactory.ParaCampo(Model.PrendasDia.Dia.Dia);
       <h2 class="h6 fw-semibold card-title mb-0 me-auto text-nowrap">Prendas vendidas</h2>
       <label class="small text-body-secondary" for="diaVentas">Día</label>
       <input id="diaVentas" class="form-control form-control-sm w-auto" type="date" max="@diaVentas" value="@diaVentas">
+      <button class="btn btn-sm btn-outline-primary" type="button" id="abrirSalidasPrenda"><icono nombre="buscar" /> Buscar por prenda</button>
       <a class="btn btn-sm btn-outline-primary" href="/puntoventa/ventas-dia/imprimir?dia=@diaVentas&volver=ventas-dia" id="imprimirVentasDia"><icono nombre="recibo" /> Imprimir</a>
     </div>
     <div id="tablaVentasDia"><partial name="_VentasDia" model="Model.PrendasDia" /></div>
@@ -180,6 +181,7 @@ var diaVentas = FormularioInvarianteFactory.ParaCampo(Model.PrendasDia.Dia.Dia);
       </div>
     </form>
     <div class="d-flex flex-wrap gap-2 justify-content-end mb-2">
+      <button class="btn btn-sm btn-outline-danger" type="button" id="eliminarMarcadas"><icono nombre="papelera" /> Eliminar marcadas</button>
       <button class="btn btn-sm btn-outline-secondary" type="button" id="abrirCategorias"><icono nombre="filtros" /> Categorías</button>
       <a class="btn btn-sm btn-outline-secondary" href="/puntoventa/inventario/descargar" id="descargarInventario"><icono nombre="flecha-abajo" /> Descargar para Excel</a>
       <button class="btn btn-sm btn-primary" type="button" id="etiquetasLote"><icono nombre="codigo-barras" /> Imprimir etiquetas</button>
@@ -479,6 +481,27 @@ var hoy = FormularioInvarianteFactory.ParaCampo(Model.VentasVendedor.Desde);
 </ventana>
 }
 
+@* Ventas del día › Buscar por prenda: en qué fechas se vendió (_SalidasPrenda). *@
+@if (Model.PrendasDia is not null)
+{
+<ventana id="modalSalidasPrenda" titulo="¿Cuándo se vendió una prenda?" titulo-id="tituloSalidasPrenda" desplazable="true" grande="true">
+  <div class="modal-body">
+    <form class="mb-3" id="buscarSalidasPrenda" novalidate>
+      <label class="form-label small fw-semibold mb-1" for="textoSalidasPrenda">Escanea la etiqueta o escribe el nombre</label>
+      <div class="input-group">
+        <input id="textoSalidasPrenda" class="form-control" type="search" maxlength="120" placeholder="Ej. Pantalón" autocomplete="off" data-enfocar>
+        <button class="btn btn-primary" type="submit"><icono nombre="buscar" /> Buscar</button>
+      </div>
+    </form>
+    <div id="salidasPrenda"></div>
+    <div id="salidasPrendaMensaje" class="alert d-none mt-3" role="alert"></div>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
+  </div>
+</ventana>
+}
+
 @* Entrada › Devoluciones: lo que devuelve un cliente con su tiquete (se le devuelve la plata o se pasa a Vender como
    cambio). Sin formulario propio: adentro van el lector del tiquete y el de la devolución (_Devolucion). *@
 @if (Model.Ve(VistasPuntoVenta.Entrada))
@@ -502,7 +525,7 @@ var hoy = FormularioInvarianteFactory.ParaCampo(Model.VentasVendedor.Desde);
 </ventana>
 }
 
-@* Caja › Retirar plata: el efectivo que alguien saca de lo del día, con quién y para qué. Debajo, lo ya
+@* Caja › Retirar plata: lo que alguien saca de lo del día (en efectivo o por transferencia), con quién y para qué. Debajo, lo ya
    retirado (_Retiros), donde el administrador anula uno mal escrito. *@
 @if (Model.Caja is not null)
 {
@@ -517,6 +540,29 @@ var hoy = FormularioInvarianteFactory.ParaCampo(Model.VentasVendedor.Desde);
                  data-minimo="1" data-enfocar data-error="Escribe cuánto se retira.">
         </div>
       </div>
+      <span class="form-label small fw-semibold d-block mb-1">¿Cómo se retira? *</span>
+      <div class="d-flex flex-wrap column-gap-3 row-gap-2 mb-3" role="radiogroup" aria-label="Cómo se retira">
+        @foreach (var forma in PuntoVentaVista.FormasRetiro)
+        {
+          <div class="form-check mb-0">
+            <input type="radio" class="form-check-input" name="formaRetiro" id="retiro-@forma" value="@forma" checked="@(forma == FormaPago.Efectivo)">
+            <label class="form-check-label" for="retiro-@forma">@ReglasVentas.Nombre(forma)</label>
+          </div>
+        }
+      </div>
+      @if (Model.Cuentas.Count > 0)
+      {
+        <div class="mb-3" id="grupoCuentaRetiro" hidden>
+          <label class="form-label small fw-semibold mb-1" for="cuentaRetiro">¿De qué cuenta sale? *</label>
+          <select id="cuentaRetiro" class="form-select" required data-error="Elige de qué cuenta sale la plata.">
+            <option value="">Elige…</option>
+            @foreach (var c in Model.Cuentas)
+            {
+              <option value="@c.Id">@c.Nombre</option>
+            }
+          </select>
+        </div>
+      }
       <div class="mb-3">
         <label class="form-label small fw-semibold mb-1" for="personaRetiro">¿Quién la retira? *</label>
         <select id="personaRetiro" class="form-select" required data-error="Elige quién retira la plata.">
@@ -620,6 +666,8 @@ var hoy = FormularioInvarianteFactory.ParaCampo(Model.VentasVendedor.Desde);
   </div>
   <div class="modal-footer">
     <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
-    <button type="submit" class="btn btn-sm btn-primary" id="cobrarBoton">Cobrar e imprimir tiquete</button>
+    @* Enter envía con el primer botón: cobrar e imprimir. *@
+    <button type="submit" class="btn btn-sm btn-primary" id="cobrarBoton">Cobrar e imprimir</button>
+    <button type="submit" class="btn btn-sm btn-outline-primary" id="soloCobrarBoton">Solo cobrar</button>
   </div>
 </ventana>

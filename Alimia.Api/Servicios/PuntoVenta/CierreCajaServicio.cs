@@ -65,9 +65,11 @@ public class CierreCajaServicio : ICierreCajaServicio
         await ValidarPersonaAsync(datos.PersonaId, "quién retira la plata");
         var ahora = DateTime.Now;
         var cuentas = await CuentasAsync(await DesdeAsync(ahora.Date, CancellationToken.None), ahora, CancellationToken.None);
-        if (datos.Valor > cuentas.EfectivoEnCaja)
-            throw new ReglaNegocioException($"No alcanza: en la caja hay {Formatos.Pesos(Math.Max(cuentas.EfectivoEnCaja, 0))} en efectivo.");
-        await _caja.RegistrarRetiroAsync(datos.Valor, datos.PersonaId, datos.Motivo);
+        var (hay, donde) = datos.FormaPago == FormaPago.Transferencia
+            ? (cuentas.TransferenciasQueQuedan, "de lo vendido por transferencia quedan")
+            : (cuentas.EfectivoEnCaja, "en efectivo hay");
+        if (datos.Valor > hay) throw new ReglaNegocioException($"No alcanza: {donde} {Formatos.Pesos(Math.Max(hay, 0))}.");
+        await _caja.RegistrarRetiroAsync(datos);
         await _contexto.SaveChangesAsync();
     }
 
@@ -243,6 +245,7 @@ public class CierreCajaServicio : ICierreCajaServicio
             .Where(m => m.Motivo == MotivoMovimientoCaja.Retiro && m.FechaRegistro >= desde && m.FechaRegistro < hasta)
             .OrderBy(m => m.FechaRegistro)
             .Select(m => new RetiroCajaDto(m.Id, m.FechaRegistro, m.Vendedor!.Nombres + " " + m.Vendedor.Apellidos, m.Descripcion, m.Valor,
+                m.FormaPago ?? FormaPago.Efectivo,
                 _contexto.MovimientosCaja.Where(a => a.MovimientoAnuladoId == m.Id)
                     .Select(a => new AnulacionRetiroDto(a.FechaRegistro, a.Registro!.Nombres + " " + a.Registro.Apellidos, a.Descripcion))
                     .FirstOrDefault()))

@@ -34,11 +34,15 @@
     @foreach (var r in cuentas.Retiros)
     {
       <div class="d-flex justify-content-between"><span>@Formatos.Hora(r.Fecha) · @r.Persona</span><span class="@(r.Anulacion is null ? "" : "text-decoration-line-through")">@Formatos.Pesos(-r.Valor)</span></div>
-      <div>@r.Motivo</div>
+      <div>@(r.FormaPago == FormaPago.Transferencia ? "Transferencia · " : "")@r.Motivo</div>
       @if (r.Anulacion is { } anulacion)
       {
         <div>ANULADO por @anulacion.Persona: @anulacion.Motivo</div>
       }
+    }
+    @if (cuentas.RetiradoTransferencia > 0)
+    {
+      <div class="d-flex justify-content-between fw-bold"><span>Transferencias que quedan</span><span>@Formatos.Pesos(cuentas.TransferenciasQueQuedan)</span></div>
     }
     <div class="d-flex justify-content-between fw-bold"><span>Efectivo que debe haber</span><span>@Formatos.Pesos(cuentas.EfectivoEnCaja)</span></div>
   }

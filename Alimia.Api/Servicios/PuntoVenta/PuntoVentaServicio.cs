@@ -17,6 +17,7 @@ public class PuntoVentaServicio : IPuntoVentaServicio
     private const int CoincidenciasMaximas = 8;
     private const int DiasResumen = 7;
     private const int MasVendidasResumen = 5;
+    private const int SalidasPorPagina = 15;
 
     private readonly AlimiaDbContext _contexto;
     private readonly IVentaServicio _ventas;
@@ -280,6 +281,29 @@ public class PuntoVentaServicio : IPuntoVentaServicio
         }).ToList();
         var (empresa, _) = await NombreEmpresaAsync();
         return new PrendasDiaDto(empresa, dia, prendas, await EliminadasAsync(inicio, fin, cancelacion));
+    }
+
+    /// <summary>
+    /// Lo mismo que cuenta Ventas del día (sin anuladas ni lo devuelto), pero de una prenda en todas las fechas. También
+    /// salen las prendas que ya se eliminaron del inventario: sus ventas se conservan.
+    /// </summary>
+    public async Task<SalidasPrendaDto> SalidasDePrendaAsync(string texto, int pagina, CancellationToken cancelacion)
+    {
+        var limpio = texto.Trim();
+        if (limpio.Length == 0) throw new ReglaNegocioException("Escanea la etiqueta o escribe el nombre de la prenda.");
+        var lineas = _contexto.VentasProductos.AsNoTracking()
+            .Where(l => !l.Venta!.Anulada && l.Seccion != null && l.Cantidad > l.CantidadDevuelta
+                        && (l.Producto!.CodigoBarras == limpio || l.Producto.Codigo == limpio || l.Producto.Nombre.Contains(limpio)));
+        var total = await lineas.CountAsync(cancelacion);
+        var unidades = await lineas.SumAsync(l => l.Cantidad - l.CantidadDevuelta, cancelacion);
+        var actual = Math.Max(pagina, 1);
+        var salidas = await lineas
+            .OrderByDescending(l => l.Venta!.FechaVenta).ThenByDescending(l => l.VentaId).ThenBy(l => l.ProductoId)
+            .Skip((actual - 1) * SalidasPorPagina).Take(SalidasPorPagina)
+            .Select(l => new SalidaPrendaDto(l.VentaId, l.Venta!.FechaVenta, Tallas.ConNombre(l.Producto!.Nombre, l.Producto.Talla, l.Producto.Color),
+                l.Cantidad - l.CantidadDevuelta, l.Venta.Vendedor!.Nombres + " " + l.Venta.Vendedor.Apellidos))
+            .ToListAsync(cancelacion);
+        return new SalidasPrendaDto(limpio, new PaginaResultado<SalidaPrendaDto>(salidas, total, actual, SalidasPorPagina), unidades);
     }
 
     /// <summary>Con qué se pagó la venta; si no movió plata (ej. un cambio por el mismo valor), su forma de pago.</summary>

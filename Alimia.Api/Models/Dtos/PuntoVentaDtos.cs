@@ -191,6 +191,19 @@ public record InventarioPrendasDto(IReadOnlyList<FilaPrendaDto> Filas, Inventari
     public decimal TotalHay => Filas.Sum(f => f.Hay);
     public decimal TotalValor => Filas.Sum(f => f.Valor);
     public decimal TotalCosto => Filas.Sum(f => f.ValorCosto);
+
+    /// <summary>Cuántas prendas hay de cada categoría (ej. Pantalones: 30), por nombre.</summary>
+    public IReadOnlyList<ConteoCategoriaDto> PorCategoria => Filas.GroupBy(f => f.Categoria).OrderBy(g => g.Key)
+        .Select(g => new ConteoCategoriaDto(g.Key, g.Sum(f => f.Hay))).ToList();
+}
+
+public record ConteoCategoriaDto(string Categoria, decimal Hay);
+
+/// <summary>Las prendas marcadas en la tabla para eliminarlas juntas.</summary>
+public class EliminarPrendasDto
+{
+    [MinLength(1, ErrorMessage = "Marca al menos una prenda.")]
+    public List<int> Ids { get; set; } = [];
 }
 
 /// <summary>Lo que se cambia de una prenda desde la tabla (✏️). Sus existencias cambian con ventas y entradas.</summary>
@@ -322,28 +335,41 @@ public record CuentasCajaDto(int CantidadVentas, decimal Base, decimal Efectivo,
 {
     public decimal Total => Efectivo + Transferencias + Tarjetas;
 
-    /// <summary>El efectivo que alguien sacó en el periodo, en orden (también lo anulado, que no resta).</summary>
+    /// <summary>La plata que alguien sacó en el periodo, en orden (también lo anulado, que no resta).</summary>
     public IReadOnlyList<RetiroCajaDto> Retiros { get; init; } = [];
 
-    public decimal Retirado => Retiros.Where(r => r.Anulacion is null).Sum(r => r.Valor);
+    public decimal RetiradoEfectivo => Retirado(FormaPago.Efectivo);
+    public decimal RetiradoTransferencia => Retirado(FormaPago.Transferencia);
 
-    /// <summary>El efectivo que debe haber: la base y lo vendido en efectivo, menos lo retirado.</summary>
-    public decimal EfectivoEnCaja => Base + Efectivo - Retirado;
+    /// <summary>El efectivo que debe haber: la base y lo vendido en efectivo, menos lo retirado en efectivo.</summary>
+    public decimal EfectivoEnCaja => Base + Efectivo - RetiradoEfectivo;
+
+    /// <summary>Lo que queda en la cuenta de lo vendido por transferencia.</summary>
+    public decimal TransferenciasQueQuedan => Transferencias - RetiradoTransferencia;
+
+    private decimal Retirado(FormaPago forma) => Retiros.Where(r => r.Anulacion is null && r.FormaPago == forma).Sum(r => r.Valor);
 }
 
 /// <summary>Plata que se sacó de la caja: cuándo, quién se la llevó y para qué.</summary>
+/// <param name="FormaPago">Si salió del efectivo o por transferencia.</param>
 /// <param name="Anulacion">Si estaba mal escrito y se anuló; null si vale.</param>
-public record RetiroCajaDto(int Id, DateTime Fecha, string Persona, string? Motivo, decimal Valor, AnulacionRetiroDto? Anulacion);
+public record RetiroCajaDto(int Id, DateTime Fecha, string Persona, string? Motivo, decimal Valor, FormaPago FormaPago, AnulacionRetiroDto? Anulacion);
 
 /// <summary>Quién anuló un retiro, cuándo y por qué.</summary>
 public record AnulacionRetiroDto(DateTime Fecha, string Persona, string? Motivo);
 
-/// <summary>Sacar efectivo de la caja abierta.</summary>
+/// <summary>Sacar plata de la caja abierta: del efectivo o por transferencia.</summary>
 public class RetirarCajaDto
 {
     [Range(typeof(decimal), "1", "9999999999", ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true,
         ErrorMessage = "Escribe cuánto se retira.")]
     public decimal Valor { get; set; }
+
+    [AllowedValues(FormaPago.Efectivo, FormaPago.Transferencia, ErrorMessage = "Elige si sale en efectivo o por transferencia.")]
+    public FormaPago FormaPago { get; set; } = FormaPago.Efectivo;
+
+    /// <summary>Por transferencia: de qué cuenta sale.</summary>
+    public int? CuentaId { get; set; }
 
     /// <summary>Quién se lleva la plata: el equipo es de todos, así que no se toma de la sesión.</summary>
     [Range(1, int.MaxValue, ErrorMessage = "Elige quién retira la plata.")]
@@ -413,6 +439,14 @@ public record PrendaVendidaDto(int VentaId, DateTime Fecha, string Prenda, decim
     /// <summary>Lo que de verdad se cobró por ella.</summary>
     public decimal Valor => Cantidad * Precio - Descuento;
 }
+
+/// <summary>Una vez que se vendió la prenda buscada: qué día, en qué tiquete, cuántas quedaron vendidas y quién la vendió.</summary>
+/// <param name="Prenda">Con su color y talla, si tiene.</param>
+public record SalidaPrendaDto(int VentaId, DateTime Fecha, string Prenda, decimal Cantidad, string Vendedor);
+
+/// <summary>Las fechas en que se vendió lo buscado, de a una página, la más reciente primero.</summary>
+/// <param name="Unidades">Cuántas se vendieron en total (no solo en esta página).</param>
+public record SalidasPrendaDto(string Texto, PaginaResultado<SalidaPrendaDto> Salidas, decimal Unidades);
 
 /// <summary>Una venta de ese día que se eliminó: ya no suma, pero queda en el historial con quién la quitó y cuándo.</summary>
 /// <param name="Prendas">Cada prenda con cuántas eran.</param>

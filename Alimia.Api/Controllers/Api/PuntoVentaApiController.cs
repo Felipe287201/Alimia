@@ -139,6 +139,16 @@ public class PuntoVentaApiController : ControllerBase
         return NoContent();
     }
 
+    /// <summary>Elimina de una vez las prendas marcadas en la tabla del Inventario.</summary>
+    [HttpPost("prendas/eliminar")]
+    [VistaPuntoVenta(VistasPuntoVenta.Inventario)]
+    [Authorize(Policy = Politicas.InventarioPuntoVenta)]
+    public async Task<IActionResult> EliminarPrendas(EliminarPrendasDto datos)
+    {
+        await _inventarioServicio.EliminarAsync(datos.Ids);
+        return NoContent();
+    }
+
     /// <summary>Meta de vendedores: la meta de cada sección (prendas y cuánto se gana). Solo el administrador.</summary>
     [HttpPut("metas")]
     [VistaPuntoVenta(VistasPuntoVenta.Metas)]

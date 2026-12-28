@@ -121,6 +121,9 @@ public record PuntoVentaVista(IReadOnlyList<string> Vistas, ResumenVista? Resume
 
     public PaginaResultado<ColorTiendaDto> PrimerosColores => PaginaResultado<ColorTiendaDto>.DeLista(Colores, 1, ColoresPorPagina);
 
+    /// <summary>De dónde puede salir un retiro de la caja.</summary>
+    public static readonly FormaPago[] FormasRetiro = [FormaPago.Efectivo, FormaPago.Transferencia];
+
     /// <summary>Formas de pago del mostrador (a crédito no: no hay cliente).</summary>
     public static readonly FormaPago[] FormasPago = [FormaPago.Efectivo, FormaPago.Transferencia, FormaPago.Tarjeta];
 

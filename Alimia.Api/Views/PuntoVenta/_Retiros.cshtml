@@ -1,5 +1,6 @@
 @model RetirosCajaVista
-@* Lo retirado de la caja abierta, dentro de la ventana «Retirar plata»: para qué, quién y a qué hora. El administrador
+@* Lo retirado de la caja abierta, dentro de la ventana «Retirar plata»: para qué, quién, a qué hora y si fue en efectivo o por
+   transferencia. El administrador
    anula uno mal escrito (pide el motivo); queda tachado con quién lo anuló y por qué, y deja de restar. *@
 @if (Model.Retiros.Count > 0)
 {
@@ -12,7 +13,7 @@
         <div class="d-flex justify-content-between align-items-start gap-3">
           <div class="text-break">
             <div class="@tachado">@r.Motivo</div>
-            <div class="small text-body-secondary">@r.Persona · @Formatos.Hora(r.Fecha)</div>
+            <div class="small text-body-secondary">@r.Persona · @Formatos.Hora(r.Fecha) · @ReglasVentas.Nombre(r.FormaPago)</div>
             @if (r.Anulacion is { } anulacion)
             {
               <div class="small"><span class="badge bg-danger-subtle text-danger-emphasis">Anulado</span> por @anulacion.Persona · @Formatos.Hora(anulacion.Fecha): @anulacion.Motivo</div>

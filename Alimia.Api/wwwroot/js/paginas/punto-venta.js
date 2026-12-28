@@ -111,14 +111,19 @@ el("lineasVenta").addEventListener("click", e => {
   lectorAbierto()?.focus();
 });
 
-el("vaciarVenta").addEventListener("click", async () => {
-  const texto = cambio ? "Se quitan todas las prendas escaneadas y el cambio." : "Se quitan todas las prendas escaneadas.";
-  if (!await preguntar({ titulo: "¿Vaciar la venta?", texto, confirmar: "Vaciar", peligro: true })) return;
+// Deja Vender como recién abierto, para el próximo cliente.
+function empezarVenta() {
   el("lineasVenta").innerHTML = "";
   el("preciosCobrar").innerHTML = "";
   cambio = null;
   claveCobro = crypto.randomUUID();
   recalcular();
+}
+
+el("vaciarVenta").addEventListener("click", async () => {
+  const texto = cambio ? "Se quitan todas las prendas escaneadas y el cambio." : "Se quitan todas las prendas escaneadas.";
+  if (!await preguntar({ titulo: "¿Vaciar la venta?", texto, confirmar: "Vaciar", peligro: true })) return;
+  empezarVenta();
   lectorAbierto()?.focus();
 });
 
@@ -225,11 +230,23 @@ el("formCobrar").addEventListener("submit", async e => {
     descuento: descuento(),
     clave: claveCobro
   };
-  await enviando(el("cobrarBoton"), async () => {
+  // Mientras se cobra, ninguno de los dos botones responde.
+  const boton = e.submitter ?? el("cobrarBoton");
+  const otro = boton === el("soloCobrarBoton") ? el("cobrarBoton") : el("soloCobrarBoton");
+  otro.disabled = true;
+  await enviando(boton, async () => {
     const venta = await api("/api/puntoventa/ventas", { method: "POST", body: JSON.stringify(datos) });
+    if (boton === el("soloCobrarBoton")) {
+      empezarVenta();
+      el("modalCobrar").addEventListener("hidden.bs.modal", () => lectorAbierto()?.focus(), { once: true });
+      dialogo("modalCobrar").hide();
+      notificar(`Tiquete N.º ${venta.id}, sin imprimir.`, "ok", "Venta cobrada");
+      return;
+    }
     // El tiquete se imprime solo al abrir; su botón «Nueva venta» vuelve aquí con la venta vacía.
     location.href = `/puntoventa/tiquete/${venta.id}?volver=vender${recibido ? `&recibido=${recibido}` : ""}`;
   }, { mensaje: "cobrarMensaje" });
+  otro.disabled = false;
 });
 
 // ---------------------------------------------------------------- Entrada › Devoluciones (ventana)
@@ -326,12 +343,19 @@ if (el("cajaAbierta")) {
     }, { mensaje: "cajaMensaje" });
   });
 
-  // Retirar plata: queda quién la sacó y para qué, y se resta del efectivo que debe haber. La ventana trae debajo lo ya
-  // retirado; el administrador anula ahí uno mal escrito.
+  // Retirar plata: queda quién la sacó y para qué, y se resta del efectivo o de las transferencias. Por transferencia
+  // se elige la cuenta (si hay cuentas creadas). La ventana trae debajo lo ya retirado; el administrador anula ahí uno mal escrito.
   const cargarRetiros = async () => { el("listaRetiros").innerHTML = await html("/puntoventa/caja/retiros"); };
+
+  const formaRetiro = () => el("formRetiro").querySelector('[name="formaRetiro"]:checked').value;
+  const mostrarCuentaRetiro = () => {
+    if (el("grupoCuentaRetiro")) el("grupoCuentaRetiro").hidden = formaRetiro() !== "Transferencia";
+  };
+  el("formRetiro").addEventListener("change", mostrarCuentaRetiro);
 
   el("retirarCaja").addEventListener("click", () => abrirVentana("modalRetiro", () => {
     el("formRetiro").reset();
+    mostrarCuentaRetiro();
     el("listaRetiros").innerHTML = "";
     intentar(cargarRetiros, "retiroMensaje");
   }));
@@ -346,12 +370,16 @@ if (el("cajaAbierta")) {
   });
   el("formRetiro").addEventListener("submit", async e => {
     e.preventDefault();
-    const retiro = { valor: valorPesos(el("valorRetiro")), personaId: Number(el("personaRetiro").value), motivo: el("motivoRetiro").value.trim() };
+    const porTransferencia = formaRetiro() === "Transferencia";
+    const retiro = {
+      valor: valorPesos(el("valorRetiro")), formaPago: formaRetiro(), cuentaId: porTransferencia ? Number(el("cuentaRetiro")?.value) || null : null,
+      personaId: Number(el("personaRetiro").value), motivo: el("motivoRetiro").value.trim()
+    };
     await enviando(el("guardarRetiro"), async () => {
       await api("/api/puntoventa/caja/retiros", { method: "POST", body: JSON.stringify(retiro) });
       dialogo("modalRetiro").hide();
       await cargarCaja();
-      notificar(`Se retiraron ${pesos(retiro.valor)} de la caja.`, "ok", "Retiro guardado");
+      notificar(`Se retiraron ${pesos(retiro.valor)} ${porTransferencia ? "por transferencia" : "en efectivo"}.`, "ok", "Retiro guardado");
     }, { mensaje: "retiroMensaje" });
   });
 
@@ -381,6 +409,25 @@ if (el("tablaVentasDia")) {
   el("diaVentas").addEventListener("change", () => intentar(cargarVentasDia));
   el("pestanas").addEventListener("click", e => {
     if (e.target.closest('[data-pestana="ventas-dia"]')) intentar(recargarVentasDia);
+  });
+
+  // Buscar por prenda: en qué fechas se vendió, por páginas. Cada página pide lo último que se buscó.
+  let prendaBuscada = "";
+  const rutaSalidas = (pagina = 1) => `/puntoventa/ventas-dia/prenda?${new URLSearchParams({ texto: prendaBuscada, pagina })}`;
+  paginarParcial(el("salidasPrenda"), rutaSalidas, "salidasPrendaMensaje");
+
+  el("abrirSalidasPrenda").addEventListener("click", () => abrirVentana("modalSalidasPrenda", () => {
+    el("textoSalidasPrenda").value = "";
+    el("salidasPrenda").innerHTML = "";
+  }));
+
+  el("buscarSalidasPrenda").addEventListener("submit", e => {
+    e.preventDefault();
+    const texto = el("textoSalidasPrenda").value.trim();
+    if (!texto) return;
+    prendaBuscada = texto;
+    intentar(async () => { el("salidasPrenda").innerHTML = await html(rutaSalidas()); }, "salidasPrendaMensaje");
+    el("textoSalidasPrenda").select();
   });
 
   // Eliminar una venta: la ventana solo está para quien puede. Se va el tiquete completo (para una sola prenda está
@@ -811,6 +858,23 @@ if (el("tablaInventario")) {
       dialogo("modalEliminarPrenda").hide();
       await cargarInventario();
     }, { mensaje: "eliminarPrendaMensaje" });
+  });
+
+  // Varias a la vez: las marcadas en la tabla (la casilla del encabezado marca todas las que se ven).
+  el("eliminarMarcadas").addEventListener("click", async () => {
+    const ids = marcadas().map(Number);
+    if (ids.length === 0) {
+      notificar("Marca en la tabla las prendas que quieres eliminar.", "aviso");
+      return;
+    }
+    const cuantas = ids.length === 1 ? "1 prenda" : `${numero(ids.length)} prendas`;
+    if (!await preguntar({ titulo: `¿Eliminar ${cuantas}?`, confirmar: "Eliminar", peligro: true,
+      texto: "Salen del inventario con todas sus unidades y ya no se pueden vender. Sus ventas pasadas se conservan." })) return;
+    await enviando(el("eliminarMarcadas"), async () => {
+      await api("/api/puntoventa/prendas/eliminar", { method: "POST", body: JSON.stringify({ ids }) });
+      notificar(`${cuantas} menos en el inventario.`, "ok", "Prendas eliminadas");
+      await cargarInventario();
+    });
   });
 
   el("formSumarUnidades").addEventListener("submit", async e => {

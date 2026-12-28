@@ -1,9 +1,19 @@
 @model InventarioPrendasVista
-@* La hoja de cálculo de la tienda: cada encabezado ordena (otro toque invierte), las marcadas se etiquetan, + suma lo que llegó, ✏️ edita y 🗑️ elimina.
-   El administrador corrige las unidades ahí mismo. Los totales son de lo que se ve con el filtro. *@
+@* La hoja de cálculo de la tienda: cada encabezado ordena (otro toque invierte), las marcadas se etiquetan o se eliminan juntas, + suma lo que llegó, ✏️ edita y 🗑️ elimina.
+   El administrador corrige las unidades ahí mismo. Arriba, cuántas prendas hay en total y de cada categoría. Los totales son de lo que se ve con el filtro. *@
 @{
     var datos = Model.Datos;
     var filtro = datos.Filtro;
+}
+@if (datos.Filas.Count > 0)
+{
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+    <span class="fw-semibold me-1">Total de prendas: @Formatos.Numero(datos.TotalHay)</span>
+    @foreach (var c in datos.PorCategoria)
+    {
+      <span class="badge rounded-pill bg-body-tertiary text-body border fw-normal">@c.Categoria: <strong>@Formatos.Numero(c.Hay)</strong></span>
+    }
+  </div>
 }
 <div class="table-responsive">
   <table class="table table-hover table-sm align-middle mb-0 tabla-datos tabla-apilable tabla-inventario-pos">

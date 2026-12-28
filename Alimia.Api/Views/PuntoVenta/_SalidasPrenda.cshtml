@@ -1,0 +1,35 @@
+@model SalidasPrendaDto
+@* Ventas del día › Buscar por prenda: cada vez que se vendió lo buscado (sin anuladas ni lo devuelto), lo más reciente primero. *@
+@{
+    var salidas = Model.Salidas;
+}
+@if (salidas.TotalRegistros == 0)
+{
+  <p class="small text-body-secondary text-center py-4 mb-0">No hay ventas de «@Model.Texto».</p>
+}
+else
+{
+  <div class="table-responsive">
+    <table class="table table-hover table-sm align-middle mb-0 tabla-datos tabla-apilable">
+      <thead><tr><th>Prenda</th><th>Fecha</th><th>Tiquete</th><th>Vendió</th><th class="celda-numero">Cantidad</th></tr></thead>
+      <tbody>
+        @foreach (var s in salidas.Elementos)
+        {
+          <tr>
+            <td class="fw-semibold">@s.Prenda</td>
+            <td data-label="Fecha" class="text-nowrap">@Formatos.Fecha(s.Fecha)</td>
+            <td data-label="Tiquete">N.º @s.VentaId</td>
+            <td data-label="Vendió">@s.Vendedor</td>
+            <td data-label="Cantidad" class="celda-numero">@Formatos.Numero(s.Cantidad)</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2">
+    <span class="small fw-semibold">Vendidas en total: @Formatos.Numero(Model.Unidades)</span>
+    <nav aria-label="Páginas de las ventas de la prenda" hidden="@(salidas.TotalPaginas <= 1)">
+      <ul class="pagination pagination-sm mb-0"><partial name="_Paginacion" model="new Paginacion(salidas.Pagina, salidas.TotalPaginas)" /></ul>
+    </nav>
+  </div>
+}

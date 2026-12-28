@@ -107,6 +107,19 @@ public class InventarioPrendasServicio : IInventarioPrendasServicio
         await _contexto.SaveChangesAsync();
     }
 
+    /// <summary>Varias a la vez, todas o ninguna: salen del inventario y sus ventas pasadas se conservan. Las que ya no estaban se pasan por alto.</summary>
+    public async Task EliminarAsync(IReadOnlyList<int> ids)
+    {
+        var productos = await _contexto.Productos.Where(p => p.Activo && ids.Contains(p.Id)).ToListAsync();
+        var ahora = DateTime.Now;
+        foreach (var producto in productos)
+        {
+            producto.Activo = false;
+            producto.FechaModificacion = ahora;
+        }
+        await _contexto.SaveChangesAsync();
+    }
+
     public async Task<IReadOnlyList<OpcionCategoriaDto>> ListarCategoriasAsync(CancellationToken cancelacion) =>
         await _contexto.Categorias.AsNoTracking().Where(c => c.Activo).OrderBy(c => c.Nombre)
             .Select(c => new OpcionCategoriaDto(c.Id, c.Nombre)).ToListAsync(cancelacion);

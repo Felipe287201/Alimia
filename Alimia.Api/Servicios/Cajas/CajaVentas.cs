@@ -135,7 +135,7 @@ public class CajaVentas : ICajaVentas
 
     /// <summary>Efectivo: la caja de quien cobra; transferencia o tarjeta: la cuenta elegida.</summary>
     private async Task<int> CajaDeCobroAsync(FormaPago formaPago, int usuarioId, int? cuentaId) =>
-        formaPago == FormaPago.Efectivo ? await CajaEfectivoAsync(usuarioId) : await CuentaAsync(cuentaId);
+        formaPago == FormaPago.Efectivo ? await CajaEfectivoAsync(usuarioId) : await CuentaAsync(cuentaId, "Elige a qué cuenta llegó la plata.");
 
     public async Task RegistrarPlanillaAsync(PlanillaRuta planilla, IReadOnlyList<PagoCuentaPlanillaDto> transferencias,
         IReadOnlyList<GastoRutaDto> gastos)
@@ -196,18 +196,24 @@ public class CajaVentas : ICajaVentas
             .OrderBy(d => d.Gasto).ThenBy(d => d.Concepto).ToList();
     }
 
-    public async Task RegistrarRetiroAsync(decimal valor, int personaId, string motivo) =>
-        _contexto.MovimientosCaja.Add(Nuevo(await CajaEfectivoAsync(_acceso.UsuarioId), TipoMovimientoCaja.Egreso, MotivoMovimientoCaja.Retiro,
-            valor, m =>
-            {
-                m.UsuarioVendedorId = personaId;
-                m.Descripcion = motivo.Trim();
-            }));
+    public async Task RegistrarRetiroAsync(RetirarCajaDto datos)
+    {
+        var cajaId = datos.FormaPago == FormaPago.Efectivo
+            ? await CajaEfectivoAsync(_acceso.UsuarioId)
+            : await CuentaAsync(datos.CuentaId, "Elige de qué cuenta sale la plata.");
+        _contexto.MovimientosCaja.Add(Nuevo(cajaId, TipoMovimientoCaja.Egreso, MotivoMovimientoCaja.Retiro, datos.Valor, m =>
+        {
+            m.FormaPago = datos.FormaPago;
+            m.UsuarioVendedorId = datos.PersonaId;
+            m.Descripcion = datos.Motivo.Trim();
+        }));
+    }
 
     public void AnularRetiro(MovimientoCaja retiro, string motivo) =>
         _contexto.MovimientosCaja.Add(Nuevo(retiro.CajaId, TipoMovimientoCaja.Ingreso, MotivoMovimientoCaja.Reverso, retiro.Valor, m =>
         {
             m.MovimientoAnuladoId = retiro.Id;
+            m.FormaPago = retiro.FormaPago;
             m.UsuarioVendedorId = retiro.UsuarioVendedorId;
             m.Descripcion = motivo.Trim();
         }));
@@ -247,15 +253,15 @@ public class CajaVentas : ICajaVentas
             .Select(c => (int?)c.Id).FirstOrDefaultAsync()
         ?? await PrincipalAsync();
 
-    /// <summary>La cuenta elegida. Si no hay ninguna cuenta creada, entra a la principal.</summary>
-    private async Task<int> CuentaAsync(int? cuentaId)
+    /// <summary>La cuenta elegida. Si no hay ninguna cuenta creada, la principal.</summary>
+    private async Task<int> CuentaAsync(int? cuentaId, string siFalta)
     {
         if (cuentaId is { } id)
             return await _contexto.Cajas.AnyAsync(c => c.Id == id && c.Activo && c.Tipo == TipoCaja.Cuenta)
                 ? id
                 : throw new ReglaNegocioException("Esa cuenta ya no existe. Recarga la página y elige otra.");
         if (await _contexto.Cajas.AnyAsync(c => c.Activo && c.Tipo == TipoCaja.Cuenta))
-            throw new ReglaNegocioException("Elige a qué cuenta llegó la plata.");
+            throw new ReglaNegocioException(siFalta);
         return await PrincipalAsync();
     }
 

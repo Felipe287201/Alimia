@@ -292,7 +292,8 @@
       paso("Vender", [
         ["Lector", "Escanea cada prenda con la pistola (o escribe su nombre y pulsa Enter). Si la escaneas otra vez, suma una más."],
         ["Cantidad · 🗑️", "Cambia cuántas lleva o quita la prenda de la venta."],
-        ["Cobrar", "Marca cómo pagó. Si pagó una parte con cada forma (ej. efectivo y transferencia), marca las dos y escribe cuánto fue en una: la otra se llena con lo que falta. En efectivo, escribe con cuánto paga y verás el cambio. Al cobrar se descuenta del inventario, entra a Caja y se imprime el tiquete."],
+        ["Cobrar", "Marca cómo pagó. Si pagó una parte con cada forma (ej. efectivo y transferencia), marca las dos y escribe cuánto fue en una: la otra se llena con lo que falta. En efectivo, escribe con cuánto paga y verás el cambio. Al cobrar se descuenta del inventario y entra a Caja."],
+        ["Cobrar e imprimir · Solo cobrar", "Las dos guardan la venta igual. «Cobrar e imprimir» (también con Enter) saca el tiquete; «Solo cobrar» no imprime y deja Vender listo para el próximo cliente. El aviso te dice el número del tiquete."],
         ["Vaciar", "Quita todas las prendas (y el cambio, si hay uno) para empezar de nuevo."],
         ["Quitar cambio", "Aparece en un cambio: lo deja sin descontar si el cliente se arrepiente."],
         ["¿Quién vendió? (al cobrar)", "El equipo es de todos: escoge en cada venta a la persona que atendió. La venta, el tiquete («Atendió») y la gráfica de Ventas por vendedor quedan a su nombre, no al de quien abrió la sesión."],
@@ -313,7 +314,7 @@
       ...siHay("caja", paso("Caja", [
         ["¿Quién tiene la caja? · Base · Guardar base", "Elige la persona que va a estar en la caja, escribe el efectivo con que abre y pulsa «Guardar base». El turno queda a nombre de esa persona, sin importar con qué usuario se entró. Si te equivocaste, corrige y guarda otra vez. Después de cerrar, la caja nueva empieza sin persona y sin base."],
         ["Caja de hoy", "La ven todos y lo vendido se llena solo con las ventas. Cuenta desde el comienzo del día o, si ya se cerró hoy, desde el último cierre. Muestra la base, lo vendido en efectivo, por transferencia y con tarjeta (sin lo devuelto) y el total vendido hoy, sin contar la base."],
-        ["Retirar plata", "Para cuando alguien saca efectivo de lo vendido en el día: escribe cuánto, quién lo retira y para qué. Queda anotado con la hora en esa misma ventana («Plata retirada») y en el resumen que se imprime al cerrar, y se resta en «Efectivo que debe haber» (la base más lo vendido en efectivo, menos lo retirado). El total vendido no cambia. No deja retirar más de lo que hay en la caja: si abriste con base, guárdala primero."],
+        ["Retirar plata", "Para cuando alguien saca plata de lo vendido en el día: escribe cuánto, si fue en efectivo o por transferencia (y de qué cuenta sale), quién la retira y para qué. Queda anotado con la hora en esa misma ventana («Plata retirada») y en el resumen que se imprime al cerrar, y se resta en «Efectivo que debe haber» (la base más lo vendido en efectivo, menos lo retirado) o, si fue por transferencia, en «Transferencias que quedan». El total vendido no cambia. No deja retirar más de lo que hay: en efectivo, lo que hay en la caja; por transferencia, lo vendido por transferencia desde el último cierre. Si abriste con base, guárdala primero."],
         ["Retirar plata · Anular", "Solo el administrador: si un retiro quedó mal escrito, pulsa «Anular» al lado, escribe por qué y «Confirmar». La plata vuelve a contar en la caja y el retiro queda tachado, con quién lo anuló y el motivo. Solo se puede antes de cerrar la caja."],
         ["Cerrar caja", "Al terminar el día, o cuando alguien entrega la caja antes de irse: guarda la base y lo vendido hasta ese momento a nombre de quien tiene la caja (si no se ha elegido, la pide), imprime el resumen y la caja vuelve a empezar."],
         ["Cerrar ese turno", "Sale solo si un día anterior (de los últimos 7) quedó sin cerrar: elige quién tenía la caja y se cierra hasta el final de ese día. No toca la caja de hoy. Si faltan varios días, salen de a uno."]
@@ -324,11 +325,13 @@
         ["Turnos", "Las prendas salen agrupadas por turno: lo que va de un cierre de caja al siguiente. Cada turno tiene una fila gris con quién tenía la caja, el número del cierre, de qué hora a qué hora, cuántas prendas y por cuánto. Los turnos que cerraron sin vender también salen, en 0. Lo vendido después del último cierre sale en «Sin cerrar»."],
         ["🗑️ Eliminar", "Solo el administrador, y si Alimia se lo activó a tu empresa: para una venta registrada por error. Pide una observación (por qué se elimina). Quita el tiquete completo, las prendas vuelven al inventario y la plata sale de la caja. Para una sola prenda, o si fue un cambio, usa Devoluciones. Sirve para cualquier fecha: se corrige el día en que se vendió y la caja de hoy no cambia. Si ese turno ya se había cerrado, dice cuánto se eliminó después."],
         ["Día", "Llega en hoy. Escoge otro día para ver lo que pasó ese día. Se ve un día a la vez."],
+        ["Buscar por prenda", "Escanea la etiqueta o escribe el nombre (ej. Pantalón) y verás en qué fechas se vendió, en qué tiquete, cuántas y quién la vendió. Busca en todas las fechas; no cuenta lo devuelto ni las ventas eliminadas."],
         ["Imprimir", "Imprime en el rollo de la impresora POS las prendas del día escogido."]
       ])),
       ...siHay("inventario", paso("Inventario", [
         ["Quién la ve", "Los administradores y quien tenga «Puede ver el inventario» en su usuario (Administración › Usuarios)."],
         ["Buscar · Categoría · Talla · Color · Solo las que se acaban", "Filtra la tabla. Los totales de abajo son de lo que se ve: escoge un color para saber cuántas tienes de él."],
+        ["Total de prendas", "Arriba de la tabla: cuántas prendas hay en total y cuántas de cada categoría (ej. Pantalones: 30). Cambia con el filtro."],
         ["Títulos de las columnas", "Ordenan la tabla; otro toque invierte el orden."],
         ["+ Sumar", "Llegaron más de esa prenda: escribe cuántas (y su costo, si lo sabes) y se suman a la misma fila, con su mismo código. Escoge si imprimes una etiqueta por cada una, una sola o ninguna."],
         ["✏️", "Cambia el nombre, el color (de la lista de Entrada › Colores), la talla, la categoría, el precio o el costo de la prenda. Las existencias cambian solas con ventas y entradas."],
@@ -336,6 +339,7 @@
         ["Cantidad actual (solo el administrador)", "Si no cuadra con lo que tienes (ej. dice 10 y son 5, o dice 5 y son 15), toca el número, escribe cuántas hay de verdad y da Enter. La diferencia queda como ajuste, con tu nombre."],
         ["🗑️ · Quitar unidades", "Si registraste de más (ej. 11 y eran 10), escribe cuántas sobran y se restan de «Cantidad actual». Queda como ajuste, con tu nombre."],
         ["🗑️ · Eliminar toda la prenda", "Sale del inventario y ya no se puede vender, pero sus ventas pasadas se conservan. Si no le quedan unidades, es la única opción."],
+        ["Eliminar marcadas", "Elimina varias prendas a la vez: marca sus casillas (la del encabezado marca todas las que se ven) y tócalo. Salen con todas sus unidades; sus ventas pasadas se conservan."],
         ["Categorías", "Agrega las categorías de tu tienda, cámbiales el nombre o desactiva las que no uses."],
         ["Descargar para Excel", "Baja la tabla tal como se ve, en un archivo que Excel abre directo."],
         ["Imprimir etiquetas", "Primero escoge solo un código por prenda (sirve para todas sus unidades: al vender lo escaneas y pones la cantidad) o una por cada unidad que hay; luego, de las que marcaste en la tabla o de todas las del inventario. Para un grupo (ej. Camisas talla S), filtra la tabla, marca la casilla del encabezado y escoge «Solo las que marqué». Salen una por etiqueta en el rollo de la impresora POS, o todas juntas en hojas carta para recortar."]

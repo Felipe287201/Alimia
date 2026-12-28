@@ -5,6 +5,7 @@ public interface IInventarioPrendasServicio
     Task<InventarioPrendasDto> ListarAsync(InventarioFiltro filtro, CancellationToken cancelacion);
     Task<byte[]> DescargarAsync(InventarioFiltro filtro, CancellationToken cancelacion);
     Task EditarAsync(int id, EditarPrendaDto datos);
+    Task EliminarAsync(IReadOnlyList<int> ids);
     Task<IReadOnlyList<OpcionCategoriaDto>> ListarCategoriasAsync(CancellationToken cancelacion);
     Task<IReadOnlyList<CategoriaPrendasDto>> ListarCategoriasConPrendasAsync(CancellationToken cancelacion);
     Task CrearCategoriaAsync(NombreCategoriaDto datos);

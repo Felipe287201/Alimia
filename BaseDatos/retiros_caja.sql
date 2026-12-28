@@ -1,7 +1,7 @@
 /* =============================================================================
    Alimia · Retiros de la caja del Punto de venta
-   - MovimientosCaja.Motivo acepta 'Retiro': la plata en efectivo que alguien saca de la caja en el día. Descripcion lleva
-     para qué fue y UsuarioVendedorId quién la retiró.
+   - MovimientosCaja.Motivo acepta 'Retiro': la plata que alguien saca de la caja en el día (FormaPago: Efectivo o
+     Transferencia; vacía es efectivo). Descripcion lleva para qué fue y UsuarioVendedorId quién la retiró.
    - MovimientosCaja.MovimientoAnuladoId: en el reverso de un retiro mal escrito, cuál anula (a lo sumo uno por retiro).
      Descripcion lleva por qué y UsuarioRegistroId quién lo anuló.
    Va después de pagos_venta.sql y ANTES de publicar la versión que la usa. Se puede volver a ejecutar sin riesgo.
