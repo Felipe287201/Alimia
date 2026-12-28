@@ -117,11 +117,11 @@ public class PuntoVentaController : PaginaInternaController
     public async Task<IActionResult> VentasDia(DateOnly dia, CancellationToken cancelacion, int pagina = 1) =>
         PartialView("_VentasDia", await VentasDelDiaAsync(dia, pagina, cancelacion));
 
-    /// <summary>Ventas del día › Buscar por prenda: las fechas en que se vendió, de a una página.</summary>
+    /// <summary>Ventas del día › Buscar por prenda: las fechas en que se vendió (todas, o solo entre «Desde» y «Hasta»), de a una página.</summary>
     [HttpGet("ventas-dia/prenda")]
     [VistaPuntoVenta(VistasPuntoVenta.VentasDia)]
-    public async Task<IActionResult> SalidasDePrenda(string? texto, CancellationToken cancelacion, int pagina = 1) =>
-        PartialView("_SalidasPrenda", await _puntoVentaServicio.SalidasDePrendaAsync(texto ?? "", pagina, cancelacion));
+    public async Task<IActionResult> SalidasDePrenda(string? texto, DateOnly? desde, DateOnly? hasta, CancellationToken cancelacion, int pagina = 1) =>
+        PartialView("_SalidasPrenda", await _puntoVentaServicio.SalidasDePrendaAsync(texto ?? "", desde, hasta, pagina, cancelacion));
 
     /// <summary>Las prendas vendidas de un solo día, en el rollo de la impresora POS.</summary>
     [HttpGet("ventas-dia/imprimir")]

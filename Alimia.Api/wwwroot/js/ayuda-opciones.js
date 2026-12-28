@@ -325,7 +325,7 @@
         ["Turnos", "Las prendas salen agrupadas por turno: lo que va de un cierre de caja al siguiente. Cada turno tiene una fila gris con quién tenía la caja, el número del cierre, de qué hora a qué hora, cuántas prendas y por cuánto. Los turnos que cerraron sin vender también salen, en 0. Lo vendido después del último cierre sale en «Sin cerrar»."],
         ["🗑️ Eliminar", "Solo el administrador, y si Alimia se lo activó a tu empresa: para una venta registrada por error. Pide una observación (por qué se elimina). Quita el tiquete completo, las prendas vuelven al inventario y la plata sale de la caja. Para una sola prenda, o si fue un cambio, usa Devoluciones. Sirve para cualquier fecha: se corrige el día en que se vendió y la caja de hoy no cambia. Si ese turno ya se había cerrado, dice cuánto se eliminó después."],
         ["Día", "Llega en hoy. Escoge otro día para ver lo que pasó ese día. Se ve un día a la vez."],
-        ["Buscar por prenda", "Escanea la etiqueta o escribe el nombre (ej. Pantalón) y verás en qué fechas se vendió, en qué tiquete, cuántas y quién la vendió. Busca en todas las fechas; no cuenta lo devuelto ni las ventas eliminadas."],
+        ["Buscar por prenda", "Escanea la etiqueta o escribe el nombre (ej. Pantalón) y verás en qué fechas se vendió, en qué tiquete, cuántas y quién la vendió. Sin fechas busca en todas; con «Desde» y «Hasta» (o una sola) busca solo en esos días. No cuenta lo devuelto ni las ventas eliminadas."],
         ["Imprimir", "Imprime en el rollo de la impresora POS las prendas del día escogido."]
       ])),
       ...siHay("inventario", paso("Inventario", [

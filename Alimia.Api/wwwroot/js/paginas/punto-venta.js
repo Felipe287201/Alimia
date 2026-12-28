@@ -411,23 +411,39 @@ if (el("tablaVentasDia")) {
     if (e.target.closest('[data-pestana="ventas-dia"]')) intentar(recargarVentasDia);
   });
 
-  // Buscar por prenda: en qué fechas se vendió, por páginas. Cada página pide lo último que se buscó.
-  let prendaBuscada = "";
-  const rutaSalidas = (pagina = 1) => `/puntoventa/ventas-dia/prenda?${new URLSearchParams({ texto: prendaBuscada, pagina })}`;
+  // Buscar por prenda: en qué fechas se vendió, por páginas. Cada página pide lo último que se buscó. «Desde» y «Hasta»
+  // son opcionales: vacías, busca en todas las fechas; al cambiarlas se vuelve a buscar.
+  let salidasBuscadas = {};
+  const rutaSalidas = (pagina = 1) => `/puntoventa/ventas-dia/prenda?${new URLSearchParams({ ...salidasBuscadas, pagina })}`;
   paginarParcial(el("salidasPrenda"), rutaSalidas, "salidasPrendaMensaje");
 
   el("abrirSalidasPrenda").addEventListener("click", () => abrirVentana("modalSalidasPrenda", () => {
-    el("textoSalidasPrenda").value = "";
+    el("buscarSalidasPrenda").reset();
+    el("hastaSalidasPrenda").min = "";
     el("salidasPrenda").innerHTML = "";
   }));
 
+  function buscarSalidas() {
+    const texto = el("textoSalidasPrenda").value.trim();
+    const desde = el("desdeSalidasPrenda").value, hasta = el("hastaSalidasPrenda").value;
+    if (!texto) return;
+    if (desde && hasta && hasta < desde) {
+      notificar("La fecha «Hasta» no puede ser antes de «Desde».", "error");
+      return;
+    }
+    salidasBuscadas = { texto, desde, hasta };
+    intentar(async () => { el("salidasPrenda").innerHTML = await html(rutaSalidas()); }, "salidasPrendaMensaje");
+  }
+
   el("buscarSalidasPrenda").addEventListener("submit", e => {
     e.preventDefault();
-    const texto = el("textoSalidasPrenda").value.trim();
-    if (!texto) return;
-    prendaBuscada = texto;
-    intentar(async () => { el("salidasPrenda").innerHTML = await html(rutaSalidas()); }, "salidasPrendaMensaje");
+    buscarSalidas();
     el("textoSalidasPrenda").select();
+  });
+
+  el("fechasSalidasPrenda").addEventListener("change", () => {
+    el("hastaSalidasPrenda").min = el("desdeSalidasPrenda").value;
+    buscarSalidas();
   });
 
   // Eliminar una venta: la ventana solo está para quien puede. Se va el tiquete completo (para una sola prenda está

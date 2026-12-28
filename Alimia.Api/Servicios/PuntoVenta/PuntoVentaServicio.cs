@@ -229,7 +229,7 @@ public class PuntoVentaServicio : IPuntoVentaServicio
     /// <summary>Solo ventas no anuladas, sin lo devuelto (el Total de la venta ya lo descuenta). Quien no vendió no sale.</summary>
     public async Task<VendidoPeriodoDto> VendidoEntreAsync(DateOnly desde, DateOnly hasta, CancellationToken cancelacion)
     {
-        if (hasta < desde) throw new ReglaNegocioException("La fecha «Hasta» no puede ser antes de «Desde».");
+        ExigirFechasEnOrden(desde, hasta);
         var inicio = desde.ToDateTime(TimeOnly.MinValue);
         var fin = hasta.ToDateTime(TimeOnly.MinValue).AddDays(1);
 
@@ -284,16 +284,27 @@ public class PuntoVentaServicio : IPuntoVentaServicio
     }
 
     /// <summary>
-    /// Lo mismo que cuenta Ventas del día (sin anuladas ni lo devuelto), pero de una prenda en todas las fechas. También
-    /// salen las prendas que ya se eliminaron del inventario: sus ventas se conservan.
+    /// Lo mismo que cuenta Ventas del día (sin anuladas ni lo devuelto), pero de una prenda en todas las fechas, o solo
+    /// entre «desde» y «hasta» (incluidas; se puede dar una sola). También salen las prendas que ya se eliminaron del inventario: sus ventas se conservan.
     /// </summary>
-    public async Task<SalidasPrendaDto> SalidasDePrendaAsync(string texto, int pagina, CancellationToken cancelacion)
+    public async Task<SalidasPrendaDto> SalidasDePrendaAsync(string texto, DateOnly? desde, DateOnly? hasta, int pagina, CancellationToken cancelacion)
     {
         var limpio = texto.Trim();
         if (limpio.Length == 0) throw new ReglaNegocioException("Escanea la etiqueta o escribe el nombre de la prenda.");
+        ExigirFechasEnOrden(desde, hasta);
         var lineas = _contexto.VentasProductos.AsNoTracking()
             .Where(l => !l.Venta!.Anulada && l.Seccion != null && l.Cantidad > l.CantidadDevuelta
                         && (l.Producto!.CodigoBarras == limpio || l.Producto.Codigo == limpio || l.Producto.Nombre.Contains(limpio)));
+        if (desde is { } primerDia)
+        {
+            var inicio = primerDia.ToDateTime(TimeOnly.MinValue);
+            lineas = lineas.Where(l => l.Venta!.FechaVenta >= inicio);
+        }
+        if (hasta is { } ultimoDia)
+        {
+            var fin = ultimoDia.ToDateTime(TimeOnly.MinValue).AddDays(1);
+            lineas = lineas.Where(l => l.Venta!.FechaVenta < fin);
+        }
         var total = await lineas.CountAsync(cancelacion);
         var unidades = await lineas.SumAsync(l => l.Cantidad - l.CantidadDevuelta, cancelacion);
         var actual = Math.Max(pagina, 1);
@@ -303,7 +314,13 @@ public class PuntoVentaServicio : IPuntoVentaServicio
             .Select(l => new SalidaPrendaDto(l.VentaId, l.Venta!.FechaVenta, Tallas.ConNombre(l.Producto!.Nombre, l.Producto.Talla, l.Producto.Color),
                 l.Cantidad - l.CantidadDevuelta, l.Venta.Vendedor!.Nombres + " " + l.Venta.Vendedor.Apellidos))
             .ToListAsync(cancelacion);
-        return new SalidasPrendaDto(limpio, new PaginaResultado<SalidaPrendaDto>(salidas, total, actual, SalidasPorPagina), unidades);
+        return new SalidasPrendaDto(limpio, new PaginaResultado<SalidaPrendaDto>(salidas, total, actual, SalidasPorPagina), unidades,
+            PorFechas: desde is not null || hasta is not null);
+    }
+
+    private static void ExigirFechasEnOrden(DateOnly? desde, DateOnly? hasta)
+    {
+        if (hasta < desde) throw new ReglaNegocioException("La fecha «Hasta» no puede ser antes de «Desde».");
     }
 
     /// <summary>Con qué se pagó la venta; si no movió plata (ej. un cambio por el mismo valor), su forma de pago.</summary>
@@ -366,7 +383,7 @@ public class PuntoVentaServicio : IPuntoVentaServicio
     /// </summary>
     public async Task<MetasVendedoresDto> MetasVendedoresAsync(DateOnly desde, DateOnly hasta, CancellationToken cancelacion)
     {
-        if (hasta < desde) throw new ReglaNegocioException("La fecha «Hasta» no puede ser antes de «Desde».");
+        ExigirFechasEnOrden(desde, hasta);
         if (hasta.Year != desde.Year)
             throw new ReglaNegocioException("Consulta un año a la vez: «Desde» y «Hasta» deben ser del mismo año.");
         var inicio = desde.ToDateTime(TimeOnly.MinValue);

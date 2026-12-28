@@ -21,8 +21,8 @@ public interface IPuntoVentaServicio
     Task<MetasVendedoresDto> MetasVendedoresAsync(DateOnly desde, DateOnly hasta, CancellationToken cancelacion);
     /// <summary>Ventas del día: cada prenda vendida ese día y quién la vendió, la más reciente primero.</summary>
     Task<PrendasDiaDto> PrendasDelDiaAsync(DateOnly dia, CancellationToken cancelacion);
-    /// <summary>Ventas del día › Buscar por prenda: en qué fechas se vendió, por su código o parte de su nombre.</summary>
-    Task<SalidasPrendaDto> SalidasDePrendaAsync(string texto, int pagina, CancellationToken cancelacion);
+    /// <summary>Ventas del día › Buscar por prenda: en qué fechas se vendió, por su código o parte de su nombre. Sin fechas busca en todas.</summary>
+    Task<SalidasPrendaDto> SalidasDePrendaAsync(string texto, DateOnly? desde, DateOnly? hasta, int pagina, CancellationToken cancelacion);
     Task<IReadOnlyList<MetaVentaDto>> ListarMetasAsync(CancellationToken cancelacion);
     Task GuardarMetasAsync(IReadOnlyList<MetaVentaDto> metas);
     Task<IReadOnlyList<CajaOpcionDto>> ListarCuentasAsync(CancellationToken cancelacion);

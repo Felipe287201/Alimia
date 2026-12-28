@@ -446,7 +446,8 @@ public record SalidaPrendaDto(int VentaId, DateTime Fecha, string Prenda, decima
 
 /// <summary>Las fechas en que se vendió lo buscado, de a una página, la más reciente primero.</summary>
 /// <param name="Unidades">Cuántas se vendieron en total (no solo en esta página).</param>
-public record SalidasPrendaDto(string Texto, PaginaResultado<SalidaPrendaDto> Salidas, decimal Unidades);
+/// <param name="PorFechas">Se buscó solo entre unas fechas, no en todas.</param>
+public record SalidasPrendaDto(string Texto, PaginaResultado<SalidaPrendaDto> Salidas, decimal Unidades, bool PorFechas);
 
 /// <summary>Una venta de ese día que se eliminó: ya no suma, pero queda en el historial con quién la quitó y cuándo.</summary>
 /// <param name="Prendas">Cada prenda con cuántas eran.</param>

@@ -5,7 +5,7 @@
 }
 @if (salidas.TotalRegistros == 0)
 {
-  <p class="small text-body-secondary text-center py-4 mb-0">No hay ventas de «@Model.Texto».</p>
+  <p class="small text-body-secondary text-center py-4 mb-0">No hay ventas de «@Model.Texto»@(Model.PorFechas ? " en esas fechas" : "").</p>
 }
 else
 {
