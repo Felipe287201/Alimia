@@ -17,7 +17,7 @@ public class PuntoVentaServicio : IPuntoVentaServicio
     private const int CoincidenciasMaximas = 8;
     private const int DiasResumen = 7;
     private const int MasVendidasResumen = 5;
-    private const int SalidasPorPagina = 15;
+    private const int ReferenciasPorPagina = 10;
 
     private readonly AlimiaDbContext _contexto;
     private readonly IVentaServicio _ventas;
@@ -286,6 +286,7 @@ public class PuntoVentaServicio : IPuntoVentaServicio
     /// <summary>
     /// Lo mismo que cuenta Ventas del día (sin anuladas ni lo devuelto), pero de una prenda en todas las fechas, o solo
     /// entre «desde» y «hasta» (incluidas; se puede dar una sola). También salen las prendas que ya se eliminaron del inventario: sus ventas se conservan.
+    /// Se agrupa por referencia (el nombre, con todos sus colores y tallas) y se pagina por referencias: cada una trae todas sus ventas.
     /// </summary>
     public async Task<SalidasPrendaDto> SalidasDePrendaAsync(string texto, DateOnly? desde, DateOnly? hasta, int pagina, CancellationToken cancelacion)
     {
@@ -305,16 +306,29 @@ public class PuntoVentaServicio : IPuntoVentaServicio
             var fin = ultimoDia.ToDateTime(TimeOnly.MinValue).AddDays(1);
             lineas = lineas.Where(l => l.Venta!.FechaVenta < fin);
         }
-        var total = await lineas.CountAsync(cancelacion);
-        var unidades = await lineas.SumAsync(l => l.Cantidad - l.CantidadDevuelta, cancelacion);
+        var totales = lineas.GroupBy(l => l.Producto!.Nombre)
+            .Select(g => new { Nombre = g.Key, Unidades = g.Sum(l => l.Cantidad - l.CantidadDevuelta) });
+        var total = await totales.CountAsync(cancelacion);
         var actual = Math.Max(pagina, 1);
-        var salidas = await lineas
-            .OrderByDescending(l => l.Venta!.FechaVenta).ThenByDescending(l => l.VentaId).ThenBy(l => l.ProductoId)
-            .Skip((actual - 1) * SalidasPorPagina).Take(SalidasPorPagina)
-            .Select(l => new SalidaPrendaDto(l.VentaId, l.Venta!.FechaVenta, Tallas.ConNombre(l.Producto!.Nombre, l.Producto.Talla, l.Producto.Color),
-                l.Cantidad - l.CantidadDevuelta, l.Venta.Vendedor!.Nombres + " " + l.Venta.Vendedor.Apellidos))
+        var deLaPagina = await totales
+            .OrderByDescending(r => r.Unidades).ThenBy(r => r.Nombre)
+            .Skip((actual - 1) * ReferenciasPorPagina).Take(ReferenciasPorPagina)
             .ToListAsync(cancelacion);
-        return new SalidasPrendaDto(limpio, new PaginaResultado<SalidaPrendaDto>(salidas, total, actual, SalidasPorPagina), unidades,
+
+        var nombres = deLaPagina.Select(r => r.Nombre).ToList();
+        var ventas = await lineas.Where(l => nombres.Contains(l.Producto!.Nombre))
+            .OrderByDescending(l => l.Venta!.FechaVenta).ThenByDescending(l => l.VentaId).ThenBy(l => l.ProductoId)
+            .Select(l => new
+            {
+                l.Producto!.Nombre,
+                Salida = new SalidaPrendaDto(l.VentaId, l.Venta!.FechaVenta, l.Producto.Color, l.Producto.Talla,
+                    l.Cantidad - l.CantidadDevuelta, l.Venta.Vendedor!.Nombres + " " + l.Venta.Vendedor.Apellidos)
+            })
+            .ToListAsync(cancelacion);
+        // SQL Server agrupa «Buzo» y «BUZO» como el mismo nombre: aquí se juntan igual.
+        var porNombre = ventas.ToLookup(v => v.Nombre.Trim(), v => v.Salida, StringComparer.OrdinalIgnoreCase);
+        var referencias = deLaPagina.Select(r => new ReferenciaVendidaDto(r.Nombre, r.Unidades, porNombre[r.Nombre.Trim()].ToList())).ToList();
+        return new SalidasPrendaDto(limpio, new PaginaResultado<ReferenciaVendidaDto>(referencias, total, actual, ReferenciasPorPagina),
             PorFechas: desde is not null || hasta is not null);
     }
 

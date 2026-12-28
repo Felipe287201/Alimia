@@ -441,13 +441,15 @@ public record PrendaVendidaDto(int VentaId, DateTime Fecha, string Prenda, decim
 }
 
 /// <summary>Una vez que se vendió la prenda buscada: qué día, en qué tiquete, cuántas quedaron vendidas y quién la vendió.</summary>
-/// <param name="Prenda">Con su color y talla, si tiene.</param>
-public record SalidaPrendaDto(int VentaId, DateTime Fecha, string Prenda, decimal Cantidad, string Vendedor);
+public record SalidaPrendaDto(int VentaId, DateTime Fecha, string? Color, string? Talla, decimal Cantidad, string Vendedor);
 
-/// <summary>Las fechas en que se vendió lo buscado, de a una página, la más reciente primero.</summary>
-/// <param name="Unidades">Cuántas se vendieron en total (no solo en esta página).</param>
+/// <summary>Una referencia (el nombre de la prenda, con todos sus colores y tallas) y cada vez que se vendió, la más reciente primero.</summary>
+/// <param name="Unidades">Cuántas se vendieron entre todas sus ventas.</param>
+public record ReferenciaVendidaDto(string Nombre, decimal Unidades, IReadOnlyList<SalidaPrendaDto> Salidas);
+
+/// <summary>Las referencias vendidas de lo buscado, de a una página, la más vendida primero.</summary>
 /// <param name="PorFechas">Se buscó solo entre unas fechas, no en todas.</param>
-public record SalidasPrendaDto(string Texto, PaginaResultado<SalidaPrendaDto> Salidas, decimal Unidades, bool PorFechas);
+public record SalidasPrendaDto(string Texto, PaginaResultado<ReferenciaVendidaDto> Referencias, bool PorFechas);
 
 /// <summary>Una venta de ese día que se eliminó: ya no suma, pero queda en el historial con quién la quitó y cuándo.</summary>
 /// <param name="Prendas">Cada prenda con cuántas eran.</param>

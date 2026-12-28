@@ -488,12 +488,7 @@ var hoy = FormularioInvarianteFactory.ParaCampo(Model.PrendasDia.Dia.Dia);
 <ventana id="modalSalidasPrenda" titulo="¿Cuándo se vendió una prenda?" titulo-id="tituloSalidasPrenda" desplazable="true" grande="true">
   <div class="modal-body">
     <form class="mb-3" id="buscarSalidasPrenda" novalidate>
-      <label class="form-label small fw-semibold mb-1" for="textoSalidasPrenda">Escanea la etiqueta o escribe el nombre</label>
-      <div class="input-group">
-        <input id="textoSalidasPrenda" class="form-control" type="search" maxlength="120" placeholder="Ej. Pantalón" autocomplete="off" data-enfocar>
-        <button class="btn btn-primary" type="submit"><icono nombre="buscar" /> Buscar</button>
-      </div>
-      <div class="row g-2 mt-1" id="fechasSalidasPrenda">
+      <div class="row g-2 mb-2" id="fechasSalidasPrenda">
         <div class="col-6">
           <label class="form-label small mb-1" for="desdeSalidasPrenda">Desde (opcional)</label>
           <input id="desdeSalidasPrenda" class="form-control form-control-sm" type="date" max="@hoy">
@@ -502,6 +497,11 @@ var hoy = FormularioInvarianteFactory.ParaCampo(Model.PrendasDia.Dia.Dia);
           <label class="form-label small mb-1" for="hastaSalidasPrenda">Hasta (opcional)</label>
           <input id="hastaSalidasPrenda" class="form-control form-control-sm" type="date" max="@hoy">
         </div>
+      </div>
+      <label class="form-label small fw-semibold mb-1" for="textoSalidasPrenda">Escanea la etiqueta o escribe el nombre</label>
+      <div class="input-group">
+        <input id="textoSalidasPrenda" class="form-control" type="search" maxlength="120" placeholder="Ej. Pantalón" autocomplete="off" data-enfocar>
+        <button class="btn btn-primary" type="submit"><icono nombre="buscar" /> Buscar</button>
       </div>
     </form>
     <div id="salidasPrenda"></div>
