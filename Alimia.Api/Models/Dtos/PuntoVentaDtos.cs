@@ -149,7 +149,7 @@ public record EtiquetasDto(string Empresa, IReadOnlyList<EtiquetaPrendaDto> Pren
 public record EtiquetaPrendaDto(string Nombre, string CodigoBarras, decimal? PrecioVenta, int Cantidad);
 
 /// <summary>Columnas de la tabla de inventario por las que se puede ordenar.</summary>
-public enum OrdenInventario { Prenda, Color, Talla, Categoria, Costo, Precio, Hay, ValorCosto, Valor }
+public enum OrdenInventario { Prenda, Color, Talla, Costo, Precio, Hay, ValorCosto, Valor }
 
 public class InventarioFiltro
 {
@@ -192,12 +192,16 @@ public record InventarioPrendasDto(IReadOnlyList<FilaPrendaDto> Filas, Inventari
     public decimal TotalValor => Filas.Sum(f => f.Valor);
     public decimal TotalCosto => Filas.Sum(f => f.ValorCosto);
 
-    /// <summary>Cuántas prendas hay de cada categoría (ej. Pantalones: 30), por nombre.</summary>
-    public IReadOnlyList<ConteoCategoriaDto> PorCategoria => Filas.GroupBy(f => f.Categoria).OrderBy(g => g.Key)
-        .Select(g => new ConteoCategoriaDto(g.Key, g.Sum(f => f.Hay))).ToList();
+    /// <summary>Las prendas de cada categoría, por nombre de categoría y en el orden de la tabla.</summary>
+    public IReadOnlyList<CategoriaInventarioDto> PorCategoria => Filas.GroupBy(f => new { f.CategoriaId, f.Categoria }).OrderBy(g => g.Key.Categoria)
+        .Select(g => new CategoriaInventarioDto(g.Key.CategoriaId, g.Key.Categoria, g.ToList())).ToList();
 }
 
-public record ConteoCategoriaDto(string Categoria, decimal Hay);
+/// <summary>Una categoría del inventario con sus prendas (cada color y talla es una fila).</summary>
+public record CategoriaInventarioDto(int Id, string Nombre, IReadOnlyList<FilaPrendaDto> Filas)
+{
+    public decimal Hay => Filas.Sum(f => f.Hay);
+}
 
 /// <summary>Las prendas marcadas en la tabla para eliminarlas juntas.</summary>
 public class EliminarPrendasDto

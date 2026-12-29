@@ -61,8 +61,7 @@ public class InventarioPrendasServicio : IInventarioPrendasServicio
         Func<FilaPrendaDto, object?> clave = filtro.Orden switch
         {
             OrdenInventario.Color => f => f.Color,
-            OrdenInventario.Talla => f => f.Talla,
-            OrdenInventario.Categoria => f => f.Categoria,
+            OrdenInventario.Talla => f => Tallas.Posicion(f.Talla),
             OrdenInventario.Costo => f => f.Costo,
             OrdenInventario.Precio => f => f.Precio,
             OrdenInventario.Hay => f => f.Hay,
@@ -71,7 +70,7 @@ public class InventarioPrendasServicio : IInventarioPrendasServicio
             _ => f => f.Nombre
         };
         var ordenadas = filtro.Descendente ? filas.OrderByDescending(clave) : filas.OrderBy(clave);
-        return ordenadas.ThenBy(f => f.Nombre).ToList();
+        return ordenadas.ThenBy(f => f.Nombre).ThenBy(f => f.Color).ThenBy(f => Tallas.Posicion(f.Talla)).ToList();
     }
 
     /// <summary>La misma tabla en un archivo que Excel abre directo (CSV con tildes y separador de Excel en español).</summary>

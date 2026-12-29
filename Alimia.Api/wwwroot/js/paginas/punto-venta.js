@@ -745,9 +745,20 @@ if (el("tablaInventario")) {
     return new URLSearchParams(Object.entries(filtro).filter(([, valor]) => valor !== "" && valor !== false));
   }
 
+  // Al corregir, sumar u ordenar, la tabla se vuelve a pedir: las categorías que estaban desplegadas siguen así.
+  function dejarAbierta(id) {
+    const boton = el("tablaInventario").querySelector(`[data-bs-target="#${id}"]`);
+    if (!boton) return;
+    boton.classList.remove("collapsed");
+    boton.setAttribute("aria-expanded", "true");
+    el(id).classList.add("show");
+  }
+
   async function cargarInventario() {
     const parametros = filtroInventario();
+    const abiertas = [...el("tablaInventario").querySelectorAll(".accordion-collapse.show")].map(c => c.id);
     el("tablaInventario").innerHTML = await html(`/puntoventa/inventario?${parametros}`);
+    abiertas.forEach(dejarAbierta);
     el("descargarInventario").href = `/puntoventa/inventario/descargar?${parametros}`;
   }
 
@@ -769,8 +780,9 @@ if (el("tablaInventario")) {
   const marcadas = () => [...el("tablaInventario").querySelectorAll(".marcar-prenda:checked")].map(c => c.value);
 
   el("tablaInventario").addEventListener("change", e => {
-    if (e.target.id === "marcarTodas")
-      el("tablaInventario").querySelectorAll(".marcar-prenda").forEach(c => { c.checked = e.target.checked; });
+    // «Marcar todas» es de todo lo que deja ver el filtro; la del encabezado, solo de su categoría.
+    const grupo = e.target.id === "marcarTodas" ? el("tablaInventario") : e.target.closest(".marcar-categoria")?.closest("table");
+    grupo?.querySelectorAll(".marcar-prenda, .marcar-categoria").forEach(c => { c.checked = e.target.checked; });
   });
 
   el("tablaInventario").addEventListener("click", e => {
@@ -876,7 +888,7 @@ if (el("tablaInventario")) {
     }, { mensaje: "eliminarPrendaMensaje" });
   });
 
-  // Varias a la vez: las marcadas en la tabla (la casilla del encabezado marca todas las que se ven).
+  // Varias a la vez: las marcadas en la tabla («Marcar todas» marca las de todas las categorías).
   el("eliminarMarcadas").addEventListener("click", async () => {
     const ids = marcadas().map(Number);
     if (ids.length === 0) {

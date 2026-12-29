@@ -136,7 +136,7 @@ public record PuntoVentaVista(IReadOnlyList<string> Vistas, ResumenVista? Resume
     /// <summary>Encabezados de la tabla de inventario: texto, orden que aplica y si es número (va a la derecha).</summary>
     public static readonly (string Texto, OrdenInventario Orden, bool Numero)[] Columnas =
     [
-        ("Prenda", OrdenInventario.Prenda, false), ("Color", OrdenInventario.Color, false), ("Talla", OrdenInventario.Talla, false), ("Categoría", OrdenInventario.Categoria, false), ("Costo", OrdenInventario.Costo, true),
+        ("Prenda", OrdenInventario.Prenda, false), ("Color", OrdenInventario.Color, false), ("Talla", OrdenInventario.Talla, false), ("Costo", OrdenInventario.Costo, true),
         ("Precio", OrdenInventario.Precio, true), ("Cantidad actual", OrdenInventario.Hay, true), ("Total costo", OrdenInventario.ValorCosto, true),
         ("Total venta", OrdenInventario.Valor, true)
     ];

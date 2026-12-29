@@ -331,7 +331,7 @@
       ...siHay("inventario", paso("Inventario", [
         ["Quién la ve", "Los administradores y quien tenga «Puede ver el inventario» en su usuario (Administración › Usuarios)."],
         ["Buscar · Categoría · Talla · Color · Solo las que se acaban", "Filtra la tabla. Los totales de abajo son de lo que se ve: escoge un color para saber cuántas tienes de él."],
-        ["Total de prendas", "Arriba de la tabla: cuántas prendas hay en total y cuántas de cada categoría (ej. Pantalones: 30). Cambia con el filtro."],
+        ["Categorías desplegables", "Cada fila es una categoría con cuántas prendas hay de ella (ej. Pantalones: 30). Tócala para desplegar sus prendas con cada color y talla; otro toque la recoge. Arriba, el total de prendas. Cambia con el filtro."],
         ["Títulos de las columnas", "Ordenan la tabla; otro toque invierte el orden."],
         ["+ Sumar", "Llegaron más de esa prenda: escribe cuántas (y su costo, si lo sabes) y se suman a la misma fila, con su mismo código. Escoge si imprimes una etiqueta por cada una, una sola o ninguna."],
         ["✏️", "Cambia el nombre, el color (de la lista de Entrada › Colores), la talla, la categoría, el precio o el costo de la prenda. Las existencias cambian solas con ventas y entradas."],
@@ -339,10 +339,10 @@
         ["Cantidad actual (solo el administrador)", "Si no cuadra con lo que tienes (ej. dice 10 y son 5, o dice 5 y son 15), toca el número, escribe cuántas hay de verdad y da Enter. La diferencia queda como ajuste, con tu nombre."],
         ["🗑️ · Quitar unidades", "Si registraste de más (ej. 11 y eran 10), escribe cuántas sobran y se restan de «Cantidad actual». Queda como ajuste, con tu nombre."],
         ["🗑️ · Eliminar toda la prenda", "Sale del inventario y ya no se puede vender, pero sus ventas pasadas se conservan. Si no le quedan unidades, es la única opción."],
-        ["Eliminar marcadas", "Elimina varias prendas a la vez: marca sus casillas (la del encabezado marca todas las que se ven) y tócalo. Salen con todas sus unidades; sus ventas pasadas se conservan."],
+        ["Eliminar marcadas", "Elimina varias prendas a la vez: marca sus casillas (la del encabezado marca su categoría; «Marcar todas», todas las categorías) y tócalo. Salen con todas sus unidades; sus ventas pasadas se conservan."],
         ["Categorías", "Agrega las categorías de tu tienda, cámbiales el nombre o desactiva las que no uses."],
         ["Descargar para Excel", "Baja la tabla tal como se ve, en un archivo que Excel abre directo."],
-        ["Imprimir etiquetas", "Primero escoge solo un código por prenda (sirve para todas sus unidades: al vender lo escaneas y pones la cantidad) o una por cada unidad que hay; luego, de las que marcaste en la tabla o de todas las del inventario. Para un grupo (ej. Camisas talla S), filtra la tabla, marca la casilla del encabezado y escoge «Solo las que marqué». Salen una por etiqueta en el rollo de la impresora POS, o todas juntas en hojas carta para recortar."]
+        ["Imprimir etiquetas", "Primero escoge solo un código por prenda (sirve para todas sus unidades: al vender lo escaneas y pones la cantidad) o una por cada unidad que hay; luego, de las que marcaste en la tabla o de todas las del inventario. Para un grupo (ej. Camisas talla S), filtra la tabla, toca «Marcar todas» y escoge «Solo las que marqué». Salen una por etiqueta en el rollo de la impresora POS, o todas juntas en hojas carta para recortar."]
       ], "En «Cantidad actual», en rojo = agotada. «Solo las que se acaban» muestra las que tienen 5 o menos.")),
       ...siHay("consultar", paso("Consultar", [
         ["Consultar", "Escanea una prenda para ver su precio y cuántas quedan, sin cambiar nada. Si tiene colores, en la misma fila ves un círculo de cada color (de esa misma talla) con cuántas hay arriba, y «Quedan» es la suma de todos los colores. Desde ahí puedes reimprimir su etiqueta."]
