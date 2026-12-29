@@ -503,8 +503,50 @@ function terminarLlegada({ ventana, prefijo, id, cantidad, aviso, titulo }) {
 const sumarUnidades = (id, datos) => api(`/api/puntoventa/prendas/${id}/unidades`, { method: "POST", body: JSON.stringify(datos) });
 const avisoExistencias = r => `${r.nombre}: ahora hay ${numero(r.hay)}.`;
 
+// La ventana «Sumar unidades» la abren Entrada (al escoger la prenda) y el Inventario (+), que después vuelve a pedir su tabla.
+let alSumarUnidades = null;
+function abrirSumarUnidades({ id, nombre, hay }, alTerminar = null) {
+  alSumarUnidades = alTerminar;
+  abrirVentana("modalSumarUnidades", () => {
+    el("formSumarUnidades").dataset.id = id;
+    el("tituloSumarUnidades").textContent = `Sumar a ${nombre}`;
+    el("sHay").textContent = hay;
+  });
+}
+
+el("formSumarUnidades")?.addEventListener("submit", async e => {
+  e.preventDefault();
+  const id = el("formSumarUnidades").dataset.id;
+  const cantidad = Number(el("sCantidad").value);
+  await enviando(el("sumarUnidadesBoton"), async () => {
+    const r = await sumarUnidades(id, { cantidad, costo: valorPesos(el("sCosto")) });
+    if (!terminarLlegada({ ventana: "modalSumarUnidades", prefijo: "s", id, cantidad, aviso: avisoExistencias(r), titulo: "Unidades sumadas" }))
+      await alSumarUnidades?.();
+  }, { mensaje: "sumarUnidadesMensaje" });
+});
+
 if (el("formPrenda")) {
   el("nuevaPrenda").addEventListener("click", () => abrirVentana("modalPrenda"));
+
+  // Prenda que ya tienes: al escogerla se abre «Sumar unidades»; el campo queda vacío para la siguiente.
+  const limpiarExistente = () => { el("prendaExistente").value = ""; };
+  let prendasExistentes = [];
+  crearBuscadorInsumos({
+    entrada: el("prendaExistente"),
+    lista: el("prendaExistenteLista"),
+    buscar: async texto => {
+      const r = await api(`/api/puntoventa/prendas?${new URLSearchParams({ buscar: texto })}`);
+      prendasExistentes = r.elementos;
+      // Al lado del nombre, cuántas hay (en vez del código, que en las prendas es el de barras).
+      return { elementos: r.elementos.map(p => ({ id: p.id, nombre: p.nombre, codigo: `Hay ${numero(p.hay)}`, unidadMedida: "" })), total: r.totalCoincidencias };
+    },
+    alElegir: ({ id, nombre }) => {
+      limpiarExistente();
+      abrirSumarUnidades({ id, nombre, hay: numero(prendasExistentes.find(p => p.id === id).hay) });
+    },
+    alSalir: limpiarExistente,
+    alFallar: error => mostrarMensaje("prendaExistenteMensaje", error.message)
+  });
 
   // Si ya hay una prenda con ese nombre, color y talla, se pregunta y lo que llegó se le suma (mismo código, sin otra fila).
   async function sumarAExistente(existente, datos) {
@@ -795,11 +837,7 @@ if (el("tablaInventario")) {
     }
     const sumar = e.target.closest(".sumar-prenda");
     if (sumar) {
-      abrirVentana("modalSumarUnidades", () => {
-        el("formSumarUnidades").dataset.id = sumar.dataset.id;
-        el("tituloSumarUnidades").textContent = `Sumar a ${sumar.dataset.nombre}`;
-        el("sHay").textContent = sumar.dataset.hay;
-      });
+      abrirSumarUnidades(sumar.dataset, cargarInventario);
       return;
     }
     const editar = e.target.closest(".editar-prenda");
@@ -903,17 +941,6 @@ if (el("tablaInventario")) {
       notificar(`${cuantas} menos en el inventario.`, "ok", "Prendas eliminadas");
       await cargarInventario();
     });
-  });
-
-  el("formSumarUnidades").addEventListener("submit", async e => {
-    e.preventDefault();
-    const id = el("formSumarUnidades").dataset.id;
-    const cantidad = Number(el("sCantidad").value);
-    await enviando(el("sumarUnidadesBoton"), async () => {
-      const r = await sumarUnidades(id, { cantidad, costo: valorPesos(el("sCosto")) });
-      if (!terminarLlegada({ ventana: "modalSumarUnidades", prefijo: "s", id, cantidad, aviso: avisoExistencias(r), titulo: "Unidades sumadas" }))
-        await cargarInventario();
-    }, { mensaje: "sumarUnidadesMensaje" });
   });
 
   el("etiquetasLote").addEventListener("click",() => abrirVentana("modalEtiquetasLote", () => {

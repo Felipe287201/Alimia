@@ -84,6 +84,9 @@ public record PrendaCreadaDto(int Id, int Cantidad);
 /// <param name="Nombre">Con su color y talla, si tiene.</param>
 public record PrendaExistenteDto(int Id, string Nombre, decimal Hay, decimal? PrecioVenta);
 
+/// <summary>Entrada › Prenda que ya tienes: las primeras que coinciden y cuántas son en total.</summary>
+public record PrendasExistentesDto(IReadOnlyList<PrendaExistenteDto> Elementos, int TotalCoincidencias);
+
 /// <summary>Llegaron más de una prenda que ya existe: se suman a sus existencias, con el mismo código.</summary>
 public class SumarUnidadesDto
 {

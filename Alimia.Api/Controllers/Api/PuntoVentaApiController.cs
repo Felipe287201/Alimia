@@ -94,6 +94,12 @@ public class PuntoVentaApiController : ControllerBase
     [VistaPuntoVenta(VistasPuntoVenta.Entrada)]
     public async Task<ActionResult<PrendaCreadaDto>> CrearPrenda(PrendaNuevaDto datos) => Ok(await _puntoVentaServicio.CrearPrendaAsync(datos));
 
+    /// <summary>Entrada › Prenda que ya tienes: las que coinciden con lo escrito, para sumarles lo que llegó.</summary>
+    [HttpGet("prendas")]
+    [VistaPuntoVenta(VistasPuntoVenta.Entrada)]
+    public async Task<ActionResult<PrendasExistentesDto>> BuscarExistentes([FromQuery] string? buscar, CancellationToken cancelacion) =>
+        Ok(await _puntoVentaServicio.BuscarExistentesAsync(buscar, cancelacion));
+
     /// <summary>La prenda con ese nombre, talla y color, si ya existe (para sumarle lo que llegó en vez de crearla otra vez); si no, 204.</summary>
     [HttpGet("prendas/existente")]
     [VistaPuntoVenta(VistasPuntoVenta.Entrada)]

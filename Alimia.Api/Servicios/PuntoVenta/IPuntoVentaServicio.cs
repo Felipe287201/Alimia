@@ -9,6 +9,8 @@ public interface IPuntoVentaServicio
     Task<DevolucionRegistradaDto> DevolverAsync(DevolverVentaDto datos);
     Task<PrendaCreadaDto> CrearPrendaAsync(PrendaNuevaDto datos);
     Task<PrendaExistenteDto?> BuscarExistenteAsync(string nombre, string? talla, string? color, CancellationToken cancelacion);
+    /// <summary>Las prendas que ya existen, por nombre, color, talla o código (cada palabra debe coincidir). Sin texto, las primeras por nombre.</summary>
+    Task<PrendasExistentesDto> BuscarExistentesAsync(string? texto, CancellationToken cancelacion);
     Task<IReadOnlyList<ColorPrendaDto>> ColoresAsync(int id, CancellationToken cancelacion);
     Task<ExistenciasPrendaDto> SumarUnidadesAsync(int id, SumarUnidadesDto datos);
     Task<ExistenciasPrendaDto> QuitarUnidadesAsync(int id, QuitarUnidadesDto datos);

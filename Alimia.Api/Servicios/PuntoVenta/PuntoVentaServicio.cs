@@ -139,6 +139,23 @@ public class PuntoVentaServicio : IPuntoVentaServicio
             .FirstOrDefaultAsync(cancelacion);
     }
 
+    public async Task<PrendasExistentesDto> BuscarExistentesAsync(string? texto, CancellationToken cancelacion)
+    {
+        var consulta = _contexto.Productos.AsNoTracking().Where(p => p.Activo);
+        // Del nombre y el color cuenta el comienzo de cada palabra: así «camisa m» deja la talla M y no todo lo que tiene una eme.
+        foreach (var palabra in (texto ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var otraPalabra = $" {palabra}";
+            consulta = consulta.Where(p => p.Nombre.StartsWith(palabra) || p.Nombre.Contains(otraPalabra)
+                || p.Color!.StartsWith(palabra) || p.Color.Contains(otraPalabra)
+                || p.Talla == palabra || p.Codigo == palabra || p.CodigoBarras == palabra);
+        }
+        var prendas = await consulta.OrderBy(p => p.Nombre).ThenBy(p => p.Color).ThenBy(p => p.Talla).Take(CoincidenciasMaximas)
+            .Select(p => new PrendaExistenteDto(p.Id, Tallas.ConNombre(p.Nombre, p.Talla, p.Color), p.StockActual, p.PrecioVenta))
+            .ToListAsync(cancelacion);
+        return new PrendasExistentesDto(prendas, await consulta.CountAsync(cancelacion));
+    }
+
     /// <summary>
     /// Consultar: cuántas hay de cada color de la prenda (mismo nombre y talla), para ver todas juntas. Vacío si la leída no tiene color.
     /// </summary>

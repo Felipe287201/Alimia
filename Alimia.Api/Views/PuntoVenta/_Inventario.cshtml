@@ -14,8 +14,7 @@
 }
 else
 {
-  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-    <span class="fw-semibold">Total de prendas: @Formatos.Numero(datos.TotalHay)</span>
+  <div class="d-flex justify-content-end mb-2">
     <div class="form-check mb-0">
       <input class="form-check-input" type="checkbox" id="marcarTodas">
       <label class="form-check-label small" for="marcarTodas">Marcar todas</label>
@@ -65,7 +64,7 @@ else
                       <td data-label="Cantidad actual" class="celda-numero fw-semibold @(f.Agotada ? "texto-estado estado-agotado" : "")" title="@(f.Agotada ? "Agotada" : null)">
                         @if (Model.CorrigeExistencias)
                         {
-                          <input class="form-control form-control-sm text-end campo-hay corregir-hay" type="number" inputmode="numeric" min="0" max="9999" step="1"
+                          <input class="form-control form-control-sm text-end campo-hay corregir-hay @(f.Agotada ? "texto-estado" : "")" type="number" inputmode="numeric" min="0" max="9999" step="1"
                                  value="@f.Hay.ToString("0", System.Globalization.CultureInfo.InvariantCulture)" data-id="@f.Id" aria-label="Cuántas hay de @Tallas.ConNombre(f.Nombre, f.Talla, f.Color)">
                         }
                         else
@@ -90,14 +89,18 @@ else
                 </tbody>
               </table>
             </div>
+            @if (c.Filas.Any(f => f.Agotada))
+            {
+              <p class="small text-body-secondary mt-2 mb-0">Cantidad en rojo: la prenda está agotada, no queda ninguna.</p>
+            }
           </div>
         </div>
       </div>
     }
   </div>
   <p class="d-flex flex-wrap justify-content-end column-gap-4 fw-semibold mt-2 mb-0">
+    <span>Total de prendas: @Formatos.Numero(datos.TotalHay)</span>
     <span>Total costo: @Formatos.Pesos(datos.TotalCosto)</span>
     <span>Total venta: @Formatos.Pesos(datos.TotalValor)</span>
   </p>
-  <p class="small text-body-secondary mt-2 mb-0">En rojo, las agotadas.</p>
 }

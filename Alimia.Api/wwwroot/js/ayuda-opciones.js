@@ -302,6 +302,7 @@
         ["Billetes $20.000 · $50.000 · $100.000", "Al cobrar en efectivo, toca el billete con que paga en vez de escribirlo y Alimia calcula el cambio."]
       ], "El tiquete no es factura electrónica."),
       ...siHay("entrada", paso("Entrada", [
+        ["Llegó mercancía · Prenda que ya tienes", "Si llegó más de una prenda que ya está en el inventario, no la registres otra vez: toca el campo y escógela, o escribe su nombre, color o talla (ej. camisa azul M). Escribe cuántas llegaron y se suman a la misma prenda, con su mismo código."],
         ["Llegó mercancía · + Prenda nueva", "Crea la prenda con su nombre, su color (escógelo de la lista; los colores se crean abajo, en Colores), su talla, categoría, sección (Venta local o Venta promoción: cada una tiene su meta de venta), precio y cuántas llegaron. Cada color y talla es una prenda distinta, con su propio código. Alimia le da su código e imprime sus etiquetas. Si ya existe una con ese nombre, color y talla, te pregunta y le suma las que llegaron (mismo código, sin otra fila)."],
         ["Etiquetas: una por cada prenda · una sola para todas · no imprimir", "Todas las de una prenda llevan el mismo código. Con «Una sola para todas» no etiquetas cada prenda: al vender escaneas esa etiqueta y pones la cantidad."],
         ["Colores · Agregar", "Primero toca el círculo del tono (o el último cuadro para escoger otro); sin tono no se crea. Luego escribe el nombre (ej. Azul) y Agregar. Es la lista que sale al crear o editar una prenda, y su tono es el círculo que ves en Consultar."],
@@ -331,7 +332,7 @@
       ...siHay("inventario", paso("Inventario", [
         ["Quién la ve", "Los administradores y quien tenga «Puede ver el inventario» en su usuario (Administración › Usuarios)."],
         ["Buscar · Categoría · Talla · Color · Solo las que se acaban", "Filtra la tabla. Los totales de abajo son de lo que se ve: escoge un color para saber cuántas tienes de él."],
-        ["Categorías desplegables", "Cada fila es una categoría con cuántas prendas hay de ella (ej. Pantalones: 30). Tócala para desplegar sus prendas con cada color y talla; otro toque la recoge. Arriba, el total de prendas. Cambia con el filtro."],
+        ["Categorías desplegables", "Cada fila es una categoría con cuántas prendas hay de ella (ej. Pantalones: 30). Tócala para desplegar sus prendas con cada color y talla; otro toque la recoge. Abajo, junto a los totales, el total de prendas. Cambia con el filtro."],
         ["Títulos de las columnas", "Ordenan la tabla; otro toque invierte el orden."],
         ["+ Sumar", "Llegaron más de esa prenda: escribe cuántas (y su costo, si lo sabes) y se suman a la misma fila, con su mismo código. Escoge si imprimes una etiqueta por cada una, una sola o ninguna."],
         ["✏️", "Cambia el nombre, el color (de la lista de Entrada › Colores), la talla, la categoría, el precio o el costo de la prenda. Las existencias cambian solas con ventas y entradas."],
