@@ -18,6 +18,7 @@ public class PuntoVentaServicio : IPuntoVentaServicio
     private const int DiasResumen = 7;
     private const int MasVendidasResumen = 5;
     private const int ReferenciasPorPagina = 10;
+    private const int IngresosPorPagina = 15;
 
     private readonly AlimiaDbContext _contexto;
     private readonly IVentaServicio _ventas;
@@ -183,6 +184,32 @@ public class PuntoVentaServicio : IPuntoVentaServicio
         return await GuardarMovimientoAsync(producto, ReglasInventario.RegistrarLlegada(producto, datos.Cantidad, fechaVencimiento: null,
             MotivoMovimiento.Compra, valorPagado: datos.Costo * datos.Cantidad));
     });
+
+    /// <summary>
+    /// Sale del historial de movimientos. Solo prendas del Punto de venta (las que tienen sección), no insumos de la planta. No
+    /// cuenta lo que vuelve por devoluciones o ventas eliminadas: no es mercancía que llegó.
+    /// </summary>
+    public async Task<PrendasIngresadasDto> IngresadasAsync(DateOnly desde, DateOnly hasta, int pagina, CancellationToken cancelacion)
+    {
+        ExigirFechasEnOrden(desde, hasta);
+        var inicio = desde.ToDateTime(TimeOnly.MinValue);
+        var fin = hasta.ToDateTime(TimeOnly.MinValue).AddDays(1);
+        var movimientos = _contexto.MovimientosInventario.AsNoTracking()
+            .Where(m => m.FechaMovimiento >= inicio && m.FechaMovimiento < fin && m.Producto!.Seccion != null
+                        && (m.Motivo == MotivoMovimiento.Inicial || m.Motivo == MotivoMovimiento.Compra || m.Motivo == MotivoMovimiento.Ajuste));
+        var llegaron = await movimientos.Where(m => m.Motivo != MotivoMovimiento.Ajuste).SumAsync(m => m.Cantidad, cancelacion);
+        var corregidas = await movimientos.Where(m => m.Motivo == MotivoMovimiento.Ajuste)
+            .SumAsync(m => m.Tipo == TipoMovimiento.Salida ? -m.Cantidad : m.Cantidad, cancelacion);
+        var total = await movimientos.CountAsync(cancelacion);
+        var actual = Math.Max(pagina, 1);
+        var filas = await movimientos.OrderByDescending(m => m.FechaMovimiento).ThenByDescending(m => m.Id)
+            .Skip((actual - 1) * IngresosPorPagina).Take(IngresosPorPagina)
+            .Select(m => new PrendaIngresadaDto(m.ProductoId, m.FechaMovimiento, Tallas.ConNombre(m.Producto!.Nombre, m.Producto.Talla, m.Producto.Color),
+                m.Motivo, m.Tipo == TipoMovimiento.Salida ? -m.Cantidad : m.Cantidad,
+                m.UsuarioRegistro!.Nombres + " " + m.UsuarioRegistro.Apellidos, m.Producto.StockActual, m.Producto.Activo))
+            .ToListAsync(cancelacion);
+        return new PrendasIngresadasDto(desde, hasta, new PaginaResultado<PrendaIngresadaDto>(filas, total, actual, IngresosPorPagina), llegaron, corregidas);
+    }
 
     /// <summary>
     /// Sobran unidades (se escribió de más al registrar): se restan como ajuste, al costo de hoy, con quién lo hizo.

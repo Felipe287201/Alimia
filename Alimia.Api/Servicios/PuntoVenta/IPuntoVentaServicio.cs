@@ -13,6 +13,8 @@ public interface IPuntoVentaServicio
     Task<PrendasExistentesDto> BuscarExistentesAsync(string? texto, CancellationToken cancelacion);
     Task<IReadOnlyList<ColorPrendaDto>> ColoresAsync(int id, CancellationToken cancelacion);
     Task<ExistenciasPrendaDto> SumarUnidadesAsync(int id, SumarUnidadesDto datos);
+    /// <summary>Prendas ingresadas: las nuevas, las que se sumaron a una que ya existía y las correcciones, la más reciente primero.</summary>
+    Task<PrendasIngresadasDto> IngresadasAsync(DateOnly desde, DateOnly hasta, int pagina, CancellationToken cancelacion);
     Task<ExistenciasPrendaDto> QuitarUnidadesAsync(int id, QuitarUnidadesDto datos);
     Task<ExistenciasPrendaDto> CorregirExistenciasAsync(int id, CorregirExistenciasDto datos);
     Task<IReadOnlyList<string>> ListarCategoriasAsync(CancellationToken cancelacion);

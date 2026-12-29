@@ -104,6 +104,23 @@ public class SumarUnidadesDto
     public decimal? PrecioVenta { get; set; }
 }
 
+/// <summary>Prendas ingresadas entre dos fechas (incluidas), de a una página.</summary>
+/// <param name="Llegaron">Las unidades que entraron en esas fechas.</param>
+/// <param name="Corregidas">Lo que se quitó (negativo) o se agregó al corregir en esas fechas.</param>
+public record PrendasIngresadasDto(DateOnly Desde, DateOnly Hasta, PaginaResultado<PrendaIngresadaDto> Filas, decimal Llegaron, decimal Corregidas);
+
+/// <param name="Prenda">Con su color y talla, si tiene.</param>
+/// <param name="Motivo">Inicial (prenda nueva), Compra (llegó más de una que ya existía) o Ajuste (corrección).</param>
+/// <param name="Cantidad">Negativa si la corrección quitó unidades.</param>
+/// <param name="Hay">Las que quedan hoy.</param>
+/// <param name="Activa">Falso si la prenda ya se eliminó del inventario.</param>
+public record PrendaIngresadaDto(int ProductoId, DateTime Fecha, string Prenda, MotivoMovimiento Motivo, decimal Cantidad, string Registro,
+    decimal Hay, bool Activa)
+{
+    /// <summary>Lo que llegó y todavía se puede quitar.</summary>
+    public bool SeCorrige => Motivo != MotivoMovimiento.Ajuste && Activa && Hay > 0;
+}
+
 /// <summary>Unidades que sobran de una prenda (ej. se escribieron 11 y eran 10): se restan como ajuste.</summary>
 public class QuitarUnidadesDto
 {

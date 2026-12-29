@@ -799,6 +799,74 @@ el("formMetas")?.addEventListener("submit", e => {
   }, { mensaje: "metasMensaje" });
 });
 
+// ---------------------------------------------------------------- Quitar unidades o eliminar la prenda (ventana)
+// La abren el Inventario (🗑️) y Prendas ingresadas (Corregir, con las que entraron ya escritas). Quitar resta las que sobran
+// como ajuste; eliminar toda la prenda la saca del inventario (sus ventas pasadas se conservan). Sin existencias, solo eliminar toda.
+const quitaUnidades = () => el("eliminarUnidades").checked;
+
+function mostrarCuantoEliminar() {
+  el("grupoQuitar").hidden = !quitaUnidades();
+  el("qCantidad").disabled = !quitaUnidades();
+}
+
+let prendaAEliminar = null;
+function abrirEliminarPrenda({ id, nombre, quedan, cantidad = 1 }, alTerminar) {
+  prendaAEliminar = { id, nombre, alTerminar };
+  abrirVentana("modalEliminarPrenda", () => {
+    el("tituloEliminarPrenda").textContent = `Eliminar ${nombre}`;
+    el("eliminarHay").hidden = !quedan;
+    el("qHay").textContent = quedan ?? "";
+    el("qCantidad").value = cantidad;
+    el("eliminarUnidades").disabled = !quedan;
+    el(quedan ? "eliminarUnidades" : "eliminarToda").checked = true;
+    mostrarCuantoEliminar();
+  });
+}
+
+document.querySelectorAll("input[name=eliminarCuanto]").forEach(opcion => opcion.addEventListener("change", mostrarCuantoEliminar));
+
+el("formEliminarPrenda")?.addEventListener("submit", async e => {
+  e.preventDefault();
+  const { id, nombre, alTerminar } = prendaAEliminar;
+  await enviando(el("eliminarPrendaBoton"), async () => {
+    if (quitaUnidades()) {
+      const r = await api(`/api/puntoventa/prendas/${id}/unidades/quitar`, { method: "POST",
+        body: JSON.stringify({ cantidad: Number(el("qCantidad").value) }) });
+      notificar(avisoExistencias(r), "ok", "Unidades quitadas");
+    } else {
+      await api(`/api/puntoventa/prendas/${id}`, { method: "DELETE" });
+      notificar(nombre, "ok", "Prenda eliminada");
+    }
+    dialogo("modalEliminarPrenda").hide();
+    await alTerminar();
+  }, { mensaje: "eliminarPrendaMensaje" });
+});
+
+// ---------------------------------------------------------------- Prendas ingresadas
+// Lo que llegó entre dos fechas, por páginas. Se vuelve a pedir al cambiar las fechas, al corregir y al abrir la pestaña.
+if (el("tablaIngresadas")) {
+  let paginaIngresadas = 1;
+  const cargarIngresadas = async (pagina = paginaIngresadas) => {
+    const filtro = { desde: el("desdeIngresadas").value, hasta: el("hastaIngresadas").value, pagina };
+    if (!filtro.desde || !filtro.hasta) return;
+    paginaIngresadas = pagina;
+    el("tablaIngresadas").innerHTML = await html(`/puntoventa/ingresadas?${new URLSearchParams(filtro)}`);
+  };
+  paginar(el("tablaIngresadas"), cargarIngresadas);
+
+  el("filtroIngresadas").addEventListener("change", () => {
+    // Al cambiar las fechas se empieza por la primera página; si están al revés, lo avisa el servidor.
+    intentar(() => cargarIngresadas(1));
+  });
+  el("pestanas").addEventListener("click", e => {
+    if (e.target.closest('[data-pestana="ingresadas"]')) intentar(() => cargarIngresadas());
+  });
+  el("tablaIngresadas").addEventListener("click", e => {
+    const boton = e.target.closest(".corregir-ingreso");
+    if (boton) abrirEliminarPrenda(boton.dataset, () => cargarIngresadas());
+  });
+}
+
 // Inventario y categorías.
 if (el("tablaInventario")) {
   // ---------------------------------------------------------------- Inventario (su hoja de cálculo)
@@ -906,48 +974,9 @@ if (el("tablaInventario")) {
     }, { mensaje: "editarPrendaMensaje" });
   });
 
-  // 🗑️: quitar las unidades que sobran (se restan como ajuste) o eliminar toda la prenda (sale del inventario y no se
-  // puede vender; sus ventas pasadas se conservan). Sin existencias solo se puede eliminar toda.
-  const quitaUnidades = () => el("eliminarUnidades").checked;
-
-  function mostrarCuantoEliminar() {
-    el("grupoQuitar").hidden = !quitaUnidades();
-    el("qCantidad").disabled = !quitaUnidades();
-  }
-
-  document.querySelectorAll("input[name=eliminarCuanto]").forEach(opcion => opcion.addEventListener("change", mostrarCuantoEliminar));
-
   el("tablaInventario").addEventListener("click", e => {
     const boton = e.target.closest(".eliminar-prenda");
-    if (!boton) return;
-    const { id, nombre, quedan } = boton.dataset;
-    abrirVentana("modalEliminarPrenda", () => {
-      el("formEliminarPrenda").dataset.id = id;
-      el("formEliminarPrenda").dataset.nombre = nombre;
-      el("tituloEliminarPrenda").textContent = `Eliminar ${nombre}`;
-      el("eliminarHay").hidden = !quedan;
-      el("qHay").textContent = quedan ?? "";
-      el("eliminarUnidades").disabled = !quedan;
-      el(quedan ? "eliminarUnidades" : "eliminarToda").checked = true;
-      mostrarCuantoEliminar();
-    });
-  });
-
-  el("formEliminarPrenda").addEventListener("submit", async e => {
-    e.preventDefault();
-    const { id, nombre } = el("formEliminarPrenda").dataset;
-    await enviando(el("eliminarPrendaBoton"), async () => {
-      if (quitaUnidades()) {
-        const r = await api(`/api/puntoventa/prendas/${id}/unidades/quitar`, { method: "POST",
-          body: JSON.stringify({ cantidad: Number(el("qCantidad").value) }) });
-        notificar(avisoExistencias(r), "ok", "Unidades quitadas");
-      } else {
-        await api(`/api/puntoventa/prendas/${id}`, { method: "DELETE" });
-        notificar(nombre, "ok", "Prenda eliminada");
-      }
-      dialogo("modalEliminarPrenda").hide();
-      await cargarInventario();
-    }, { mensaje: "eliminarPrendaMensaje" });
+    if (boton) abrirEliminarPrenda(boton.dataset, cargarInventario);
   });
 
   // Varias a la vez: las marcadas en la tabla («Marcar todas» marca las de todas las categorías).

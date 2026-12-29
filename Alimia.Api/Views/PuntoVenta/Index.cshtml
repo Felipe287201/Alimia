@@ -91,6 +91,26 @@
 </div>
 }
 
+@* Prendas ingresadas: lo que llegó entre las fechas escogidas (llega en hoy), para revisarlo y corregir lo que se registró dos veces. *@
+@if (Model.Ingresadas is not null)
+{
+var hoyIngresadas = FormularioInvarianteFactory.ParaCampo(Model.Ingresadas.Hasta);
+<section class="card shadow-sm" data-seccion="ingresadas" hidden>
+  <div class="card-body">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+      <h2 class="h6 fw-semibold card-title mb-0 me-auto">Prendas ingresadas</h2>
+      <div class="d-flex flex-wrap align-items-center gap-2" id="filtroIngresadas">
+        <label class="small text-body-secondary" for="desdeIngresadas">Desde</label>
+        <input id="desdeIngresadas" class="form-control form-control-sm w-auto" type="date" max="@hoyIngresadas" value="@hoyIngresadas">
+        <label class="small text-body-secondary" for="hastaIngresadas">Hasta</label>
+        <input id="hastaIngresadas" class="form-control form-control-sm w-auto" type="date" max="@hoyIngresadas" value="@hoyIngresadas">
+      </div>
+    </div>
+    <div id="tablaIngresadas"><partial name="_Ingresadas" model="Model.Ingresadas" /></div>
+  </div>
+</section>
+}
+
 @if (Model.Ve(VistasPuntoVenta.Consultar))
 {
 <section class="card shadow-sm" data-seccion="consultar" hidden>
@@ -364,6 +384,35 @@ var hoy = FormularioInvarianteFactory.ParaCampo(Model.VentasVendedor.Desde);
 </ventana>
 }
 
+@* 🗑️: quitar las que sobran (se escribió de más) o eliminar toda la prenda. Sin existencias, solo lo segundo.
+   Se abre desde el Inventario (🗑️) y desde Prendas ingresadas (Corregir). *@
+@if (Model.Inventario is not null || Model.Ingresadas is not null)
+{
+<ventana id="modalEliminarPrenda" titulo="Eliminar" titulo-id="tituloEliminarPrenda" formulario="formEliminarPrenda">
+  <div class="modal-body">
+    <p class="small text-body-secondary" id="eliminarHay">Hay <strong id="qHay"></strong>.</p>
+    <div class="form-check mb-2">
+      <input class="form-check-input" type="radio" name="eliminarCuanto" id="eliminarUnidades" value="unidades" checked>
+      <label class="form-check-label" for="eliminarUnidades">Quitar unidades <span class="small text-body-secondary">(si registraste de más)</span></label>
+    </div>
+    <div class="ms-4 mb-3" id="grupoQuitar">
+      <label class="form-label small fw-semibold mb-1" for="qCantidad">¿Cuántas quitas? *</label>
+      <input id="qCantidad" class="form-control" type="number" inputmode="numeric" min="1" max="9999" step="1" required value="1"
+             data-error="Escribe cuántas quitas (de 1 a 9999)." data-enfocar>
+    </div>
+    <div class="form-check">
+      <input class="form-check-input" type="radio" name="eliminarCuanto" id="eliminarToda" value="toda">
+      <label class="form-check-label" for="eliminarToda">Eliminar toda la prenda <span class="small text-body-secondary">(sale del inventario y ya no se puede vender; sus ventas pasadas se conservan)</span></label>
+    </div>
+    <div id="eliminarPrendaMensaje" class="alert d-none mt-3" role="alert"></div>
+  </div>
+  <div class="modal-footer">
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+    <button type="submit" class="btn btn-sm btn-danger" id="eliminarPrendaBoton">Eliminar</button>
+  </div>
+</ventana>
+}
+
 @* Lo que se abre desde el Inventario. *@
 @if (Model.Inventario is not null)
 {
@@ -396,30 +445,6 @@ var hoy = FormularioInvarianteFactory.ParaCampo(Model.VentasVendedor.Desde);
   </div>
 </ventana>
 
-@* 🗑️: quitar las que sobran (se escribió de más) o eliminar toda la prenda. Sin existencias, solo lo segundo. *@
-<ventana id="modalEliminarPrenda" titulo="Eliminar" titulo-id="tituloEliminarPrenda" formulario="formEliminarPrenda">
-  <div class="modal-body">
-    <p class="small text-body-secondary" id="eliminarHay">Hay <strong id="qHay"></strong>.</p>
-    <div class="form-check mb-2">
-      <input class="form-check-input" type="radio" name="eliminarCuanto" id="eliminarUnidades" value="unidades" checked>
-      <label class="form-check-label" for="eliminarUnidades">Quitar unidades <span class="small text-body-secondary">(si registraste de más)</span></label>
-    </div>
-    <div class="ms-4 mb-3" id="grupoQuitar">
-      <label class="form-label small fw-semibold mb-1" for="qCantidad">¿Cuántas quitas? *</label>
-      <input id="qCantidad" class="form-control" type="number" inputmode="numeric" min="1" max="9999" step="1" required value="1"
-             data-error="Escribe cuántas quitas (de 1 a 9999)." data-enfocar>
-    </div>
-    <div class="form-check">
-      <input class="form-check-input" type="radio" name="eliminarCuanto" id="eliminarToda" value="toda">
-      <label class="form-check-label" for="eliminarToda">Eliminar toda la prenda <span class="small text-body-secondary">(sale del inventario y ya no se puede vender; sus ventas pasadas se conservan)</span></label>
-    </div>
-    <div id="eliminarPrendaMensaje" class="alert d-none mt-3" role="alert"></div>
-  </div>
-  <div class="modal-footer">
-    <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
-    <button type="submit" class="btn btn-sm btn-danger" id="eliminarPrendaBoton">Eliminar</button>
-  </div>
-</ventana>
 
 @if (Model.PrendasDia is { PuedeEliminar: true })
 {

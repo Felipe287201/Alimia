@@ -104,12 +104,13 @@ public enum ModoPuntoVenta { Vender, Consultar }
 /// Página del Punto de venta, con las vistas que tiene la empresa y puede ver quien entra (lo de las demás viene null): el
 /// resumen (gráficas), las metas, lo que vendió cada vendedor hoy, la caja de hoy, las prendas vendidas hoy, las cuentas a donde llegan transferencias y tarjeta, las categorías,
 /// tallas y colores de la tienda (filtros de la tabla, sugerencias y lista para escoger al crear o editar una prenda, y
-/// Entrada › Colores) y la tabla de inventario.
+/// Entrada › Colores), la tabla de inventario y las prendas ingresadas hoy.
 /// </summary>
 public record PuntoVentaVista(IReadOnlyList<string> Vistas, ResumenVista? Resumen, MetaVendedoresVista? Metas, MetasVendedoresDto? VentasVendedor,
     CajaAbiertaDto? Caja, PrendasDiaVista? PrendasDia,
     IReadOnlyList<CajaOpcionDto> Cuentas, IReadOnlyList<OpcionVendedorDto> Vendedores, IReadOnlyList<OpcionCategoriaDto> Categorias,
-    IReadOnlyList<string> Tallas, IReadOnlyList<ColorTiendaDto> Colores, InventarioPrendasVista? Inventario)
+    IReadOnlyList<string> Tallas, IReadOnlyList<ColorTiendaDto> Colores, InventarioPrendasVista? Inventario,
+    PrendasIngresadasDto? Ingresadas)
 {
     /// <summary>Si la página trae esa vista (VistasPuntoVenta).</summary>
     public bool Ve(string vista) => Vistas.Contains(vista);

@@ -112,9 +112,9 @@ public class PuntoVentaApiController : ControllerBase
     public async Task<ActionResult<ExistenciasPrendaDto>> SumarUnidades(int id, SumarUnidadesDto datos) =>
         Ok(await _puntoVentaServicio.SumarUnidadesAsync(id, datos));
 
-    /// <summary>Resta las que sobran (se escribió de más al registrar). Se hace desde el Inventario.</summary>
+    /// <summary>Resta las que sobran (se escribió de más al registrar). Se hace desde el Inventario o Prendas ingresadas.</summary>
     [HttpPost("prendas/{id:int}/unidades/quitar")]
-    [VistaPuntoVenta(VistasPuntoVenta.Inventario)]
+    [VistaPuntoVenta(VistasPuntoVenta.Inventario, VistasPuntoVenta.Ingresadas)]
     [Authorize(Policy = Politicas.InventarioPuntoVenta)]
     public async Task<ActionResult<ExistenciasPrendaDto>> QuitarUnidades(int id, QuitarUnidadesDto datos) =>
         Ok(await _puntoVentaServicio.QuitarUnidadesAsync(id, datos));
@@ -137,7 +137,7 @@ public class PuntoVentaApiController : ControllerBase
 
     /// <summary>Sale del inventario y no se puede vender; sus ventas y movimientos pasados se conservan.</summary>
     [HttpDelete("prendas/{id:int}")]
-    [VistaPuntoVenta(VistasPuntoVenta.Inventario)]
+    [VistaPuntoVenta(VistasPuntoVenta.Inventario, VistasPuntoVenta.Ingresadas)]
     [Authorize(Policy = Politicas.InventarioPuntoVenta)]
     public async Task<IActionResult> EliminarPrenda(int id)
     {

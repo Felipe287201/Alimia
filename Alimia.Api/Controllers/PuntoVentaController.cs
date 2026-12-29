@@ -54,11 +54,12 @@ public class PuntoVentaController : PaginaInternaController
             await _puntoVentaServicio.ListarVendedoresAsync(cancelacion),
             await _inventarioServicio.ListarCategoriasAsync(cancelacion), await _inventarioServicio.ListarTallasAsync(cancelacion),
             await _inventarioServicio.ListarColoresAsync(cancelacion),
-            Ve(VistasPuntoVenta.Inventario) ? await InventarioAsync(new InventarioFiltro(), cancelacion) : null));
+            Ve(VistasPuntoVenta.Inventario) ? await InventarioAsync(new InventarioFiltro(), cancelacion) : null,
+            Ve(VistasPuntoVenta.Ingresadas) ? await _puntoVentaServicio.IngresadasAsync(hoy, hoy, 1, cancelacion) : null));
     }
 
     /// <summary>
-    /// Las vistas de la empresa que esta persona puede ver: Inventario pide su permiso; Resumen y Meta de vendedores son
+    /// Las vistas de la empresa que esta persona puede ver: Inventario y Prendas ingresadas piden su permiso; Resumen y Meta de vendedores son
     /// del administrador.
     /// </summary>
     private async Task<IReadOnlyList<string>> VistasAsync()
@@ -67,7 +68,7 @@ public class PuntoVentaController : PaginaInternaController
         var veInventario = (await _autorizacion.AuthorizeAsync(User, Politicas.InventarioPuntoVenta)).Succeeded;
         return deLaEmpresa.Where(v => v switch
         {
-            VistasPuntoVenta.Inventario => veInventario,
+            VistasPuntoVenta.Inventario or VistasPuntoVenta.Ingresadas => veInventario,
             VistasPuntoVenta.Resumen or VistasPuntoVenta.Metas => EsAdministrador,
             _ => true
         }).ToList();
@@ -85,6 +86,13 @@ public class PuntoVentaController : PaginaInternaController
     [Authorize(Policy = Politicas.InventarioPuntoVenta)]
     public async Task<IActionResult> Inventario([FromQuery] InventarioFiltro filtro, CancellationToken cancelacion) =>
         PartialView("_Inventario", await InventarioAsync(filtro, cancelacion));
+
+    /// <summary>Prendas ingresadas entre dos fechas, de a una página.</summary>
+    [HttpGet("ingresadas")]
+    [VistaPuntoVenta(VistasPuntoVenta.Ingresadas)]
+    [Authorize(Policy = Politicas.InventarioPuntoVenta)]
+    public async Task<IActionResult> Ingresadas(DateOnly desde, DateOnly hasta, CancellationToken cancelacion, int pagina = 1) =>
+        PartialView("_Ingresadas", await _puntoVentaServicio.IngresadasAsync(desde, hasta, pagina, cancelacion));
 
     /// <summary>Resumen (solo el administrador): cuánto se vendió, quién vende más y qué se vende más entre dos fechas.</summary>
     [HttpGet("resumen")]

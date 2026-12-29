@@ -1,0 +1,65 @@
+@model PrendasIngresadasDto
+@* Prendas ingresadas: lo que llegó entre las fechas (prendas nuevas y las que se sumaron a una que ya existía) y las correcciones, la más
+   reciente primero. «Corregir» abre la ventana de quitar unidades con las que entraron en esa fila. *@
+@{
+    var filas = Model.Filas;
+}
+@if (filas.TotalRegistros == 0)
+{
+  <p class="small text-body-secondary text-center py-4 mb-0">No se ingresaron prendas en esas fechas.</p>
+}
+else
+{
+  <div class="table-responsive">
+    <table class="table table-hover table-sm align-middle mb-0 tabla-datos tabla-apilable">
+      <thead><tr><th>Prenda</th><th>Fecha</th><th>Tipo</th><th class="celda-numero">Cantidad</th><th>Registró</th><th><span class="visually-hidden">Corregir</span></th></tr></thead>
+      <tbody>
+        @foreach (var f in filas.Elementos)
+        {
+          <tr>
+            <td class="fw-semibold">@f.Prenda
+              @if (!f.Activa)
+              {
+                <span class="d-block small fw-normal text-body-secondary">Ya se eliminó del inventario</span>
+              }
+            </td>
+            <td data-label="Fecha">@Formatos.Fecha(f.Fecha)</td>
+            <td data-label="Tipo">
+              @switch (f.Motivo)
+              {
+                case MotivoMovimiento.Inicial:
+                  <span class="badge text-bg-success">Nueva</span>
+                  break;
+                case MotivoMovimiento.Compra:
+                  <span class="badge text-bg-primary">Existente</span>
+                  break;
+                default:
+                  <span class="badge text-bg-secondary">Corrección</span>
+                  break;
+              }
+            </td>
+            <td data-label="Cantidad" class="celda-numero fw-semibold">@Formatos.Numero(f.Cantidad)</td>
+            <td data-label="Registró">@f.Registro</td>
+            @if (f.SeCorrige)
+            {
+              <td class="text-end celda-acciones">
+                <button class="btn btn-sm btn-outline-danger corregir-ingreso" type="button" aria-label="Corregir @f.Prenda" data-id="@f.ProductoId" data-nombre="@f.Prenda"
+                        data-quedan="@Formatos.Numero(f.Hay)" data-cantidad="@((int)Math.Min(f.Cantidad, f.Hay))">Corregir</button>
+              </td>
+            }
+            else
+            {
+              <td class="celda-vacia"></td>
+            }
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2">
+    <span class="small fw-semibold">Llegaron: @Formatos.Numero(Model.Llegaron)@(Model.Corregidas != 0 ? $" · Correcciones: {Formatos.Numero(Model.Corregidas)}" : "")</span>
+    <nav aria-label="Páginas de las prendas ingresadas" hidden="@(filas.TotalPaginas <= 1)">
+      <ul class="pagination pagination-sm mb-0"><partial name="_Paginacion" model="new Paginacion(filas.Pagina, filas.TotalPaginas)" /></ul>
+    </nav>
+  </div>
+}

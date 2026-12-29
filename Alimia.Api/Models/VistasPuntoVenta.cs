@@ -9,6 +9,7 @@ public static class VistasPuntoVenta
 {
     public const string Vender = "vender";
     public const string Entrada = "entrada";
+    public const string Ingresadas = "ingresadas";
     public const string Consultar = "consultar";
     public const string Caja = "caja";
     public const string VentasDia = "ventas-dia";
@@ -23,6 +24,7 @@ public static class VistasPuntoVenta
     [
         new(Vender, "Vender", "Cobrar con la pistola e imprimir el tiquete. Siempre va: es lo básico del Punto de venta."),
         new(Entrada, "Entrada", "Crear prendas y sus colores, y registrar devoluciones y cambios."),
+        new(Ingresadas, "Prendas ingresadas", "Lo que llegó cada día, para revisarlo y corregirlo. La ve quien tenga permiso de ver el inventario."),
         new(Consultar, "Consultar", "Ver el precio de una prenda y cuántas quedan."),
         new(Caja, "Caja", "Base, quién tiene la caja, lo vendido hoy y cerrar caja."),
         new(VentasDia, "Ventas del día", "Historial de lo vendido por turno."),

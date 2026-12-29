@@ -329,6 +329,12 @@
         ["Buscar por prenda", "Escanea la etiqueta o escribe el nombre (ej. Pantalón) y verás cada referencia con el total que se vendió entre todos sus colores y tallas. Tócala para desplegar sus ventas una por una: fecha, color, talla, tiquete, quién la vendió y cuántas. «Desde» y «Hasta» son opcionales: sin fechas busca en todas; con las dos (o una sola), solo en esos días. No cuenta lo devuelto ni las ventas eliminadas."],
         ["Imprimir", "Imprime en el rollo de la impresora POS las prendas del día escogido."]
       ])),
+      ...siHay("ingresadas", paso("Prendas ingresadas", [
+        ["Quién la ve", "Los administradores y quien tenga «Puede ver el inventario» en su usuario."],
+        ["Desde · Hasta", "Llega en hoy. Escoge otras fechas para ver lo que llegó esos días. La más reciente sale primero."],
+        ["Tipo", "Nueva: se creó con «Prenda nueva». Existente: llegaron más de una que ya tenías. Corrección: se quitaron unidades (en negativo) o se ajustó la cantidad. No salen las devoluciones de clientes."],
+        ["Corregir", "Si registraste algo dos veces, tócalo en la fila que sobra: abre la ventana con las unidades que entraron ya escritas; cámbialas si sobran menos y pulsa Eliminar. Se restan del inventario y aquí queda una fila «Corrección». La fila original no se borra."]
+      ])),
       ...siHay("inventario", paso("Inventario", [
         ["Quién la ve", "Los administradores y quien tenga «Puede ver el inventario» en su usuario (Administración › Usuarios)."],
         ["Buscar · Categoría · Talla · Color · Solo las que se acaban", "Filtra la tabla. Los totales de abajo son de lo que se ve: escoge un color para saber cuántas tienes de él."],
