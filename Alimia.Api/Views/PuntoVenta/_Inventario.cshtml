@@ -7,11 +7,16 @@
 }
 @if (datos.Filas.Count > 0)
 {
-  <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-    <span class="fw-semibold me-1">Total de prendas: @Formatos.Numero(datos.TotalHay)</span>
+  <p class="fw-semibold mb-1">Total de prendas: @Formatos.Numero(datos.TotalHay)</p>
+  <div class="row row-cols-2 row-cols-md-3 row-cols-lg-4 row-cols-xxl-6 gx-4 gy-0 mb-3">
     @foreach (var c in datos.PorCategoria)
     {
-      <span class="badge rounded-pill bg-body-tertiary text-body border fw-normal">@c.Categoria: <strong>@Formatos.Numero(c.Hay)</strong></span>
+      <div class="col">
+        <div class="d-flex justify-content-between align-items-end gap-2 h-100 py-1 border-bottom small">
+          <span class="text-break">@c.Categoria</span>
+          <strong class="celda-numero">@Formatos.Numero(c.Hay)</strong>
+        </div>
+      </div>
     }
   </div>
 }
