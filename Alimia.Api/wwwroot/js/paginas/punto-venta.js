@@ -503,20 +503,32 @@ function terminarLlegada({ ventana, prefijo, id, cantidad, aviso, titulo }) {
 const sumarUnidades = (id, datos) => api(`/api/puntoventa/prendas/${id}/unidades`, { method: "POST", body: JSON.stringify(datos) });
 const avisoExistencias = r => `${r.nombre}: ahora hay ${numero(r.hay)}.`;
 
-// La ventana «Sumar unidades» la abren Entrada (al escoger la prenda) y el Inventario (+), que después vuelve a pedir su tabla.
+// La ventana «Sumar unidades»: el Inventario (+) la abre con la prenda y después vuelve a pedir su tabla; Entrada la abre
+// sin prenda y se escoge ahí mismo.
+let prendaASumar = null;
 let alSumarUnidades = null;
-function abrirSumarUnidades({ id, nombre, hay }, alTerminar = null) {
+function elegirPrendaASumar(prenda) {
+  prendaASumar = prenda;
+  el("sExistencias").hidden = !prenda;
+  el("sHay").textContent = prenda?.hay ?? "";
+}
+
+function abrirSumarUnidades(prenda = null, alTerminar = null) {
   alSumarUnidades = alTerminar;
   abrirVentana("modalSumarUnidades", () => {
-    el("formSumarUnidades").dataset.id = id;
-    el("tituloSumarUnidades").textContent = `Sumar a ${nombre}`;
-    el("sHay").textContent = hay;
+    elegirPrendaASumar(prenda);
+    el("tituloSumarUnidades").textContent = prenda ? `Sumar a ${prenda.nombre}` : "Ingresar prenda existente";
+    if (el("grupoExistente")) {
+      el("grupoExistente").hidden = !!prenda;
+      el("prendaExistente").disabled = !!prenda;
+      el("prendaExistente").setCustomValidity("");
+    }
   });
 }
 
 el("formSumarUnidades")?.addEventListener("submit", async e => {
   e.preventDefault();
-  const id = el("formSumarUnidades").dataset.id;
+  const { id } = prendaASumar;
   const cantidad = Number(el("sCantidad").value);
   await enviando(el("sumarUnidadesBoton"), async () => {
     const r = await sumarUnidades(id, { cantidad, costo: valorPesos(el("sCosto")) });
@@ -528,24 +540,36 @@ el("formSumarUnidades")?.addEventListener("submit", async e => {
 if (el("formPrenda")) {
   el("nuevaPrenda").addEventListener("click", () => abrirVentana("modalPrenda"));
 
-  // Prenda que ya tienes: al escogerla se abre «Sumar unidades»; el campo queda vacío para la siguiente.
-  const limpiarExistente = () => { el("prendaExistente").value = ""; };
+  // Ingresar prenda existente: lo escrito solo vale si es la prenda elegida de la lista (lo revisa el validador común).
+  el("ingresarExistente").addEventListener("click", () => abrirSumarUnidades());
+  const campoExistente = el("prendaExistente");
+  campoExistente.addEventListener("input", () =>
+    campoExistente.setCustomValidity(campoExistente.value === prendaASumar?.nombre ? "" : "Elige la prenda de la lista."));
+  // La pistola termina en Enter: que no envíe el formulario antes de escoger.
+  campoExistente.addEventListener("keydown", e => { if (e.key === "Enter") e.preventDefault(); });
+
   let prendasExistentes = [];
+  const mostrarElegida = () => {
+    campoExistente.value = prendaASumar?.nombre ?? "";
+    campoExistente.setCustomValidity("");
+  };
   crearBuscadorInsumos({
-    entrada: el("prendaExistente"),
+    entrada: campoExistente,
     lista: el("prendaExistenteLista"),
     buscar: async texto => {
-      const r = await api(`/api/puntoventa/prendas?${new URLSearchParams({ buscar: texto })}`);
+      const r = await api(`/api/puntoventa/prendas?${new URLSearchParams({ buscar: texto === prendaASumar?.nombre ? "" : texto })}`);
       prendasExistentes = r.elementos;
       // Al lado del nombre, cuántas hay (en vez del código, que en las prendas es el de barras).
       return { elementos: r.elementos.map(p => ({ id: p.id, nombre: p.nombre, codigo: `Hay ${numero(p.hay)}`, unidadMedida: "" })), total: r.totalCoincidencias };
     },
     alElegir: ({ id, nombre }) => {
-      limpiarExistente();
-      abrirSumarUnidades({ id, nombre, hay: numero(prendasExistentes.find(p => p.id === id).hay) });
+      elegirPrendaASumar({ id, nombre, hay: numero(prendasExistentes.find(p => p.id === id).hay) });
+      mostrarElegida();
+      el("sCantidad").focus();
     },
-    alSalir: limpiarExistente,
-    alFallar: error => mostrarMensaje("prendaExistenteMensaje", error.message)
+    alSalir: mostrarElegida,
+    elegidoId: () => prendaASumar && Number(prendaASumar.id),
+    alFallar: error => mostrarMensaje("sumarUnidadesMensaje", error.message)
   });
 
   // Si ya hay una prenda con ese nombre, color y talla, se pregunta y lo que llegó se le suma (mismo código, sin otra fila).

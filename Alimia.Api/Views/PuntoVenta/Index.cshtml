@@ -49,16 +49,9 @@
       <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
         <h2 class="h6 fw-semibold card-title mb-0 me-auto">Llegó mercancía</h2>
         <button class="btn btn-outline-primary btn-sm" type="button" id="abrirDevoluciones"><icono nombre="recibo" /> Devoluciones</button>
+        <button class="btn btn-outline-primary btn-sm" type="button" id="ingresarExistente"><icono nombre="mas" /> Ingresar prenda existente</button>
         <button class="btn btn-primary btn-sm" type="button" id="nuevaPrenda"><icono nombre="mas" /> Prenda nueva</button>
       </div>
-      @* Lo que vuelve a llegar no se registra otra vez: se escoge y se abre «Sumar unidades». *@
-      <label class="form-label small fw-semibold mt-3 mb-1" for="prendaExistente">Prenda que ya tienes</label>
-      <div class="buscador-insumo buscador-completo">
-        <input id="prendaExistente" class="form-control" type="search" autocomplete="off" placeholder="Escógela o escribe: camisa azul M"
-               role="combobox" aria-expanded="false" aria-controls="prendaExistenteLista" aria-autocomplete="list">
-        <ul class="dropdown-menu w-100 shadow-sm" id="prendaExistenteLista" role="listbox" aria-label="Prendas que ya tienes"></ul>
-      </div>
-      <div id="prendaExistenteMensaje" class="alert d-none mt-3" role="alert"></div>
     </div>
   </section>
   @* Los colores que se escogen al crear o editar una prenda: cada tienda los crea con su nombre y su tono. *@
@@ -335,12 +328,25 @@ var hoy = FormularioInvarianteFactory.ParaCampo(Model.VentasVendedor.Desde);
 </ventana>
 }
 
-@* Llegaron más de una prenda que ya existe: se suman a la misma fila, con su mismo código. Se abre desde Entrada y desde el Inventario. *@
+@* Llegaron más de una prenda que ya existe: se suman a la misma fila, con su mismo código. Desde Entrada se escoge aquí
+   la prenda; desde el Inventario (+) ya viene escogida. *@
 @if (Model.Ve(VistasPuntoVenta.Entrada) || Model.Inventario is not null)
 {
 <ventana id="modalSumarUnidades" titulo="Sumar unidades" titulo-id="tituloSumarUnidades" formulario="formSumarUnidades" desplazable="true">
   <div class="modal-body">
-    <p class="small text-body-secondary">Hay <strong id="sHay"></strong>. Lo que llegó se suma a esta misma prenda.</p>
+    @if (Model.Ve(VistasPuntoVenta.Entrada))
+    {
+      <div class="mb-3" id="grupoExistente">
+        <label class="form-label" for="prendaExistente">Prenda *</label>
+        <div class="buscador-insumo buscador-completo">
+          <input id="prendaExistente" class="form-control" type="search" autocomplete="off" required placeholder="Escógela o escribe: camisa azul M"
+                 data-error="Elige la prenda de la lista." role="combobox" aria-expanded="false" aria-controls="prendaExistenteLista"
+                 aria-autocomplete="list" data-enfocar>
+          <ul class="dropdown-menu w-100 shadow-sm" id="prendaExistenteLista" role="listbox" aria-label="Prendas que ya tienes"></ul>
+        </div>
+      </div>
+    }
+    <p class="small text-body-secondary" id="sExistencias">Hay <strong id="sHay"></strong>. Lo que llegó se suma a esta misma prenda.</p>
     <div class="row g-3">
       <div class="col-6"><label class="form-label" for="sCantidad">¿Cuántas llegaron? *</label>
         <input id="sCantidad" class="form-control" type="number" inputmode="numeric" min="1" max="9999" step="1" required value="1"
